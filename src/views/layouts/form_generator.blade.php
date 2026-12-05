@@ -20,6 +20,7 @@
     $success_message = $success_message ?? 'Data berhasil disimpan.';
     $ajax = $ajax ?? false;
     $errors = $errors ?? session('errors', new \Illuminate\Support\ViewErrorBag);
+    $has_rich_text = false;
 @endphp
 
 <div class="lz-form-wrapper" id="{{ $form_id }}-wrapper">
@@ -436,15 +437,25 @@
                                         {{ $required ? 'required' : '' }}
                                     >{{ $oldVal }}</textarea>
 
-                                @elseif($type === 'rich-text' || $type === 'editor' || $type === 'content')
+                                @elseif($type === 'rich-text')
+                                    @php
+                                        $has_rich_text = true;
+                                        $richVal = function_exists('strip_summernote_wrap') ? strip_summernote_wrap($oldVal) : $oldVal;
+                                        $richPlaceholder = $placeholder ?: ('Ketik ' . $label . ' di sini...');
+                                        $richHeight = $meta['height'] ?? 240;
+                                    @endphp
                                     <textarea 
                                         name="{{ $inputName }}" 
                                         id="{{ $inputId }}" 
                                         rows="{{ $meta['rows'] ?? 6 }}" 
-                                        placeholder="{{ $placeholder }}"
-                                        class="lz-form-control {{ $errors->has($errorKey) ? 'is-invalid' : '' }}"
+                                        placeholder="{{ $richPlaceholder }}"
+                                        data-lz-richtext="1"
+                                        data-placeholder="{{ $richPlaceholder }}"
+                                        data-height="{{ $richHeight }}"
+                                        data-required="{{ $required ? '1' : '0' }}"
+                                        class="lz-form-control lz-rich-text {{ $errors->has($errorKey) ? 'is-invalid' : '' }}"
                                         {{ $required ? 'required' : '' }}
-                                    >{{ $oldVal }}</textarea>
+                                    >{{ $richVal }}</textarea>
 
                                 @elseif($type === 'select' || $type === 'option' || $type === 'category' || $type === 'category_id')
                                     <select 
@@ -572,6 +583,314 @@
             </form>
         </div>
     </div>
+
+    @if($has_rich_text)
+        <style>
+            .lz-form-wrapper .note-editor.note-frame {
+                border: 1px solid #cbd5e1;
+                border-radius: 0.5rem;
+                overflow: hidden;
+                background-color: #ffffff;
+                transition: border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
+            }
+            .lz-form-wrapper .note-editor.note-frame:focus-within {
+                border-color: #0d9488;
+                box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.15);
+            }
+            .lz-form-wrapper .lz-rich-text.is-invalid + .note-editor.note-frame {
+                border-color: #ef4444;
+                box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
+            }
+            .lz-form-wrapper .note-editor .note-toolbar {
+                background-color: #f8fafc;
+                border-bottom: 1px solid #e2e8f0;
+                padding: 0.375rem 0.5rem;
+            }
+            .lz-form-wrapper .note-editor .note-editing-area .note-editable {
+                background-color: #ffffff;
+                color: #1e293b;
+                font-size: 0.875rem;
+                line-height: 1.6;
+                padding: 0.75rem 0.875rem;
+            }
+            .lz-form-wrapper .note-editor .note-editable p { margin: 0 0 0.5rem 0; }
+            .lz-form-wrapper .note-editor .note-editable ul { list-style-type: disc; padding-left: 1.5rem; margin: 0.5rem 0; }
+            .lz-form-wrapper .note-editor .note-editable ol { list-style-type: decimal; padding-left: 1.5rem; margin: 0.5rem 0; }
+            .lz-form-wrapper .note-editor .note-editable h1 { font-size: 1.5rem; font-weight: 700; margin: 0.5rem 0; }
+            .lz-form-wrapper .note-editor .note-editable h2 { font-size: 1.25rem; font-weight: 700; margin: 0.5rem 0; }
+            .lz-form-wrapper .note-editor .note-editable h3 { font-size: 1.125rem; font-weight: 600; margin: 0.5rem 0; }
+            .lz-form-wrapper .note-editor .note-editable h4,
+            .lz-form-wrapper .note-editor .note-editable h5,
+            .lz-form-wrapper .note-editor .note-editable h6 { font-size: 1rem; font-weight: 600; margin: 0.5rem 0; }
+            .lz-form-wrapper .note-editor .note-editable blockquote { border-left: 3px solid #cbd5e1; padding-left: 0.75rem; margin: 0.5rem 0; color: #475569; }
+            .lz-form-wrapper .note-editor .note-statusbar {
+                background-color: #f8fafc;
+                border-top: 1px solid #e2e8f0;
+            }
+            .dark .lz-form-wrapper .note-editor.note-frame,
+            [data-theme="dark"] .lz-form-wrapper .note-editor.note-frame {
+                border-color: #334155;
+                background-color: #0f172a;
+            }
+            .dark .lz-form-wrapper .note-editor .note-toolbar,
+            [data-theme="dark"] .lz-form-wrapper .note-editor .note-toolbar,
+            .dark .lz-form-wrapper .note-editor .note-statusbar,
+            [data-theme="dark"] .lz-form-wrapper .note-editor .note-statusbar {
+                background-color: #1e293b;
+                border-color: #334155;
+            }
+            .dark .lz-form-wrapper .note-editor .note-editing-area .note-editable,
+            [data-theme="dark"] .lz-form-wrapper .note-editor .note-editing-area .note-editable {
+                background-color: #0f172a;
+                color: #f1f5f9;
+            }
+            .dark .lz-form-wrapper .note-editor .note-btn,
+            [data-theme="dark"] .lz-form-wrapper .note-editor .note-btn {
+                background-color: #334155;
+                border-color: #475569;
+                color: #f1f5f9;
+            }
+        </style>
+        <script>
+            (function() {
+                var form = document.getElementById('{{ $form_id }}');
+                if (!form) return;
+
+                function ensureCss(href) {
+                    if (document.querySelector('link[href="' + href + '"]')) return;
+                    var link = document.createElement('link');
+                    link.rel = 'stylesheet';
+                    link.href = href;
+                    document.head.appendChild(link);
+                }
+
+                function loadScript(src) {
+                    return new Promise(function(resolve, reject) {
+                        var existing = document.querySelector('script[src="' + src + '"]');
+                        if (existing) {
+                            if (existing.dataset.lzLoaded === '1') return resolve();
+                            existing.addEventListener('load', resolve);
+                            existing.addEventListener('error', reject);
+                            return;
+                        }
+                        var s = document.createElement('script');
+                        s.src = src;
+                        s.onload = function() {
+                            s.dataset.lzLoaded = '1';
+                            resolve();
+                        };
+                        s.onerror = reject;
+                        document.head.appendChild(s);
+                    });
+                }
+
+                function ensureSummernote() {
+                    if (window.jQuery && window.jQuery.fn && typeof window.jQuery.fn.summernote === 'function') {
+                        return Promise.resolve(window.jQuery);
+                    }
+                    if (!window.__lzSummernotePromise) {
+                        ensureCss('https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.css');
+                        var jqPromise = (window.jQuery)
+                            ? Promise.resolve()
+                            : loadScript('https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js');
+                        window.__lzSummernotePromise = jqPromise.then(function() {
+                            if (window.jQuery && window.jQuery.fn && typeof window.jQuery.fn.summernote === 'function') {
+                                return window.jQuery;
+                            }
+                            return loadScript('https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-lite.min.js').then(function() {
+                                return window.jQuery;
+                            });
+                        });
+                    }
+                    return window.__lzSummernotePromise;
+                }
+
+                function sanitizePastedHtml(html) {
+                    var clean = html
+                        .replace(/<!--[\s\S]*?-->/gi, '')
+                        .replace(/<xml[\s\S]*?<\/xml>/gi, '')
+                        .replace(/<style[\s\S]*?<\/style>/gi, '')
+                        .replace(/<script[\s\S]*?<\/script>/gi, '')
+                        .replace(/<meta[^>]*>/gi, '')
+                        .replace(/<link[^>]*>/gi, '')
+                        .replace(/<\/?\w+:[^>]*>/gi, '')
+                        .replace(/<img[^>]*\/?>/gi, '');
+
+                    var container = document.createElement('div');
+                    container.innerHTML = clean;
+
+                    function sanitizeNode(node) {
+                        if (!node) return;
+                        if (node.nodeType === 1) {
+                            var tagName = node.tagName.toLowerCase();
+
+                            if (tagName === 'img' || tagName === 'font' || tagName === 'center' || tagName === 'o:p' || tagName === 'w:sdt') {
+                                var parent = node.parentNode;
+                                if (parent) {
+                                    while (node.firstChild) {
+                                        parent.insertBefore(node.firstChild, node);
+                                    }
+                                    parent.removeChild(node);
+                                }
+                                return;
+                            }
+
+                            var attrs = Array.from(node.attributes);
+                            for (var i = 0; i < attrs.length; i++) {
+                                var attrName = attrs[i].name.toLowerCase();
+                                if (tagName === 'a') {
+                                    if (attrName !== 'href' && attrName !== 'target') {
+                                        node.removeAttribute(attrs[i].name);
+                                    } else if (attrName === 'href' && /^\s*(javascript|vbscript|data\s*:\s*text\/html):/i.test(attrs[i].value || '')) {
+                                        node.setAttribute('href', '#');
+                                    }
+                                } else {
+                                    node.removeAttribute(attrs[i].name);
+                                }
+                            }
+
+                            if (tagName === 'div') {
+                                var p = document.createElement('p');
+                                while (node.firstChild) {
+                                    p.appendChild(node.firstChild);
+                                }
+                                if (node.parentNode) {
+                                    node.parentNode.replaceChild(p, node);
+                                    node = p;
+                                }
+                            }
+
+                            var children = Array.from(node.childNodes);
+                            for (var j = 0; j < children.length; j++) {
+                                sanitizeNode(children[j]);
+                            }
+                        }
+                    }
+
+                    var rootNodes = Array.from(container.childNodes);
+                    for (var k = 0; k < rootNodes.length; k++) {
+                        sanitizeNode(rootNodes[k]);
+                    }
+
+                    return container.innerHTML;
+                }
+
+                function initEditors($) {
+                    var textareas = form.querySelectorAll('textarea[data-lz-richtext="1"]');
+                    textareas.forEach(function(el) {
+                        var $el = $(el);
+                        if ($el.data('summernote')) return;
+
+                        var placeholder = el.getAttribute('data-placeholder') || '';
+                        var height = parseInt(el.getAttribute('data-height') || '240', 10) || 240;
+
+                        // Hindari error native HTML5 "not focusable" pada textarea tersembunyi
+                        el.removeAttribute('required');
+
+                        $el.summernote({
+                            height: height,
+                            placeholder: placeholder,
+                            disableDragAndDrop: true,
+                            toolbar: [
+                                ['style', ['bold', 'italic', 'underline']],
+                                ['para', [ 'ul', 'ol']]
+                            ],
+                            callbacks: {
+                                onChange: function(contents) {
+                                    el.value = $el.summernote('isEmpty') ? '' : contents;
+                                    if (el.value.trim() !== '') {
+                                        el.classList.remove('is-invalid');
+                                        var grp = el.closest('.lz-form-group');
+                                        if (grp) {
+                                            var errEl = grp.querySelector('.lz-form-error[data-lz-rt-err="1"]');
+                                            if (errEl) errEl.remove();
+                                        }
+                                    }
+                                },
+                                onPaste: function(e) {
+                                    var event = e.originalEvent || e;
+                                    var clipboardData = event.clipboardData || window.clipboardData;
+                                    if (!clipboardData) return;
+                                    var html = clipboardData.getData('text/html');
+                                    if (html && html.trim().length > 0) {
+                                        e.preventDefault();
+                                        $el.summernote('pasteHTML', sanitizePastedHtml(html));
+                                    }
+                                }
+                            }
+                        });
+                    });
+                }
+
+                form.addEventListener('submit', function(e) {
+                    var $ = window.jQuery;
+                    var textareas = form.querySelectorAll('textarea[data-lz-richtext="1"]');
+                    var firstInvalid = null;
+
+                    textareas.forEach(function(el) {
+                        var grp = el.closest('.lz-form-group');
+                        if (grp) {
+                            var oldErr = grp.querySelector('.lz-form-error[data-lz-rt-err="1"]');
+                            if (oldErr) oldErr.remove();
+                        }
+
+                        if ($ && $(el).data('summernote')) {
+                            var $el = $(el);
+                            el.value = $el.summernote('isEmpty') ? '' : $el.summernote('code');
+                        }
+
+                        if (el.getAttribute('data-required') === '1' && el.value.trim() === '') {
+                            el.classList.add('is-invalid');
+                            if (grp) {
+                                var errDiv = document.createElement('div');
+                                errDiv.className = 'lz-form-error';
+                                errDiv.setAttribute('data-lz-rt-err', '1');
+                                errDiv.textContent = 'Isian ini wajib diisi.';
+                                grp.appendChild(errDiv);
+                            }
+                            if (!firstInvalid) firstInvalid = el;
+                        }
+                    });
+
+                    if (firstInvalid) {
+                        e.preventDefault();
+                        e.stopImmediatePropagation();
+                        if ($ && $(firstInvalid).data('summernote')) {
+                            $(firstInvalid).summernote('focus');
+                        } else {
+                            firstInvalid.focus();
+                        }
+                    }
+                });
+
+                form.addEventListener('reset', function() {
+                    var $ = window.jQuery;
+                    if (!$) return;
+                    setTimeout(function() {
+                        form.querySelectorAll('textarea[data-lz-richtext="1"]').forEach(function(el) {
+                            var $el = $(el);
+                            if ($el.data('summernote')) {
+                                $el.summernote('code', '');
+                            }
+                            el.value = '';
+                        });
+                    }, 0);
+                });
+
+                function start() {
+                    ensureSummernote().then(initEditors).catch(function() {
+                        // Fallback ke textarea biasa jika gagal memuat library
+                    });
+                }
+
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', start);
+                } else {
+                    start();
+                }
+            })();
+        </script>
+    @endif
 
     @if($ajax)
         <script>
