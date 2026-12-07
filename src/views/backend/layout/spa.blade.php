@@ -13,13 +13,16 @@
     3. Menahan callback DOMContentLoaded (document & window), $(fn), dan window load
        sampai semua script halaman siap, lalu menjalankannya dengan urutan yang sama
        seperti browser: DOMContentLoaded -> $(fn) -> load.
-    4. Menampilkan pesan flash, menjaga scroll sidebar, dan memuat ulang penuh
-       saat tombol back/forward ditekan.
+    4. Menampilkan pesan flash, menjaga scroll sidebar, dan menangani tombol
+       back/forward: admin memuat ulang penuh; front mengambil ulang halaman lewat
+       Livewire (tanpa salinan DOM lama) lalu memulihkan posisi scroll.
     5. Mode front: link & form GET internal otomatis lewat Livewire.navigate,
        atribut <html> hasil JS (mis. class dark) dipertahankan, dan halaman tujuan
        yang bukan SPA dimuat ulang penuh.
     6. Jika request navigate gagal (mis. redirect ke domain lain yang tidak bisa
        diikuti fetch), pindah halaman secara biasa agar link tidak tampak mati.
+       Di front, tujuan yang bukan halaman SPA (error 500, halaman plugin) juga
+       dibuka secara biasa agar back/forward tetap berfungsi.
 
     jQuery opsional: jika belum ada saat runtime dimuat, hook dipasang ketika
     jQuery selesai dimuat.
@@ -443,7 +446,25 @@
     // ditolak browser (CORS) dan Livewire diam saja selama browser online, sehingga
     // link tampak mati. Jika request navigate untuk tujuan yang sedang dibuka gagal,
     // pindah halaman secara biasa agar browser yang mengikuti redirect-nya.
+    //
+    // Mode front: jika halaman tujuan bukan halaman SPA (tanpa CmsSpa.pageEnd, mis.
+    // halaman error 500 atau halaman plugin), jangan ditukar ke body. Halaman seperti itu
+    // tidak punya Livewire, dan jika masuk lewat pushState lalu dimuat ulang, entri
+    // history sebelumnya ikut memakai dokumen itu sehingga back/forward hanya mengganti
+    // URL tanpa mengganti isi. Buka secara biasa agar mendapat dokumennya sendiri.
     var navTarget = null;
+    var SPA_MARKER = 'CmsSpa.pageEnd';
+
+    function leaveTo(dest) {
+        // URL sama dengan yang sedang dibuka (mis. setelah back/forward): ganti entri ini.
+        if (dest === window.location.href) window.location.replace(dest);
+        else window.location.href = dest;
+    }
+
+    function abortError() {
+        try { return new DOMException('Halaman tujuan dibuka tanpa SPA', 'AbortError'); }
+        catch (e) { var err = new Error('Halaman tujuan dibuka tanpa SPA'); err.name = 'AbortError'; return err; }
+    }
 
     function samePage(a, b) {
         return a.origin === b.origin && a.pathname === b.pathname && a.search === b.search;
@@ -471,9 +492,22 @@
                 var dest = navTarget.href;
                 navTarget = null;
                 log('navigate gagal, pindah halaman biasa:', dest, err);
-                window.location.href = dest;
+                leaveTo(dest);
             });
-            return result;
+            if (!front) return result;
+            return result.then(function (resp) {
+                if (!navTarget || !samePage(navTarget, requested)) return resp;
+                return resp.clone().text().then(function (html) {
+                    if (html.indexOf(SPA_MARKER) > -1) return resp;
+                    var dest = navTarget.href;
+                    navTarget = null;
+                    log('tujuan bukan halaman SPA (status ' + resp.status + '), pindah halaman biasa:', dest);
+                    leaveTo(dest);
+                    // AbortError: Livewire membatalkan navigasi dengan rapi (progress bar
+                    // disembunyikan, body tidak ditukar).
+                    throw abortError();
+                }, function () { return resp; });
+            });
         };
     }
 
@@ -520,6 +554,120 @@
         });
     }
 
+    // --- Front: tombol back/forward ---------------------------------------------
+    // Bawaan Livewire memulihkan halaman dari salinan HTML saat halaman ditinggalkan.
+    // Salinan itu berisi DOM yang sudah diubah JS (slider, menu, plugin) tanpa listener-nya,
+    // sehingga halaman rusak atau terinisialisasi dua kali. Di mode front, kunci salinannya
+    // dibuat tidak ditemukan agar Livewire memakai jalurnya sendiri untuk kasus itu:
+    // mengambil HTML baru dari server tanpa menambah entri history.
+    // Karena halaman dimuat ulang dari atas, posisi scroll dicatat per URL dan dipulihkan
+    // sendiri (scrollRestoration = manual, termasuk untuk anchor # dan muat ulang penuh).
+    // Catatan: bergantung pada state history Livewire 4 (state.alpine.snapshotIdx /
+    // documentId); jika berubah, Livewire memakai salinan (cached) dan runtime memuat ulang penuh.
+    var SCROLL_KEY = 'cms-spa-scroll';
+    var SCROLL_LIMIT = 50;
+    var scrollMemo = {};
+    var restoreY = null;      // posisi scroll yang dipulihkan setelah back/forward
+    var navigating = false;   // jangan catat scroll selama halaman sedang berganti
+    var currentDoc = docIdOf(window.history.state);
+
+    function docIdOf(state) {
+        return state && state.alpine ? state.alpine.documentId : undefined;
+    }
+
+    function scrollTop() {
+        return Math.round(window.scrollY || window.pageYOffset || 0);
+    }
+
+    function rememberScroll(href, y) {
+        if (!href) return;
+        delete scrollMemo[href];
+        scrollMemo[href] = typeof y === 'number' ? y : scrollTop();
+    }
+
+    function persistScroll() {
+        var keys = Object.keys(scrollMemo);
+        while (keys.length > SCROLL_LIMIT) delete scrollMemo[keys.shift()];
+        try { sessionStorage.setItem(SCROLL_KEY, JSON.stringify(scrollMemo)); } catch (e) {}
+    }
+
+    function restoreScroll(final) {
+        if (restoreY === null) return;
+        if (!final || scrollTop() < restoreY - 2) window.scrollTo(0, restoreY);
+        if (final) restoreY = null;
+    }
+
+    if (front) {
+        try { scrollMemo = JSON.parse(sessionStorage.getItem(SCROLL_KEY) || '{}') || {}; } catch (e) { scrollMemo = {}; }
+        try { if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual'; } catch (e) {}
+
+        var scrollQueued = false;
+        window.addEventListener('scroll', function () {
+            if (scrollQueued || navigating) return;
+            scrollQueued = true;
+            window.requestAnimationFrame(function () {
+                scrollQueued = false;
+                if (!navigating) rememberScroll(window.location.href);
+            });
+        }, { passive: true });
+
+        // Fase capture: jalan sebelum listener popstate milik Livewire.
+        window.addEventListener('popstate', function (e) {
+            var alpine = e.state && e.state.alpine;
+            var href = window.location.href;
+
+            if (!alpine || !alpine.snapshotIdx) {
+                // Entri anchor (#) biasa: Livewire tidak menanganinya, pulihkan scroll sendiri.
+                if (typeof scrollMemo[href] === 'number') {
+                    window.scrollTo(0, scrollMemo[href]);
+                } else if (window.location.hash) {
+                    var id = window.location.hash.slice(1);
+                    try { id = decodeURIComponent(id); } catch (err) {}
+                    var target = document.getElementById(id);
+                    if (target) target.scrollIntoView();
+                }
+                return;
+            }
+
+            // Dokumen yang sama (anchor lewat wire:navigate): biarkan Livewire.
+            if (alpine.documentId && alpine.documentId === currentDoc) return;
+
+            navigating = true;
+            persistScroll();
+            restoreY = typeof scrollMemo[href] === 'number' && scrollMemo[href] > 0 ? scrollMemo[href] : null;
+            alpine.snapshotIdx = 'cms-fresh-' + Date.now();
+            log('back/forward: ambil ulang', href, 'scroll', restoreY);
+        }, true);
+
+        window.addEventListener('pagehide', function () {
+            rememberScroll(window.location.href);
+            persistScroll();
+        });
+
+        // Dipulihkan dari bfcache (mis. back setelah halaman error dibuka secara biasa).
+        window.addEventListener('pageshow', function (e) {
+            if (!e.persisted) return;
+            navigating = false;
+            restoreY = null;
+            navTarget = null;
+            currentDoc = docIdOf(window.history.state);
+        });
+
+        // Muat ulang penuh / kembali dari situs lain: browser tidak memulihkan scroll
+        // (mode manual), jadi pulihkan dari catatan.
+        var navType = '';
+        try {
+            var navEntry = window.performance && performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+            navType = navEntry ? navEntry.type : '';
+        } catch (e) {}
+        if ((navType === 'reload' || navType === 'back_forward') && scrollMemo[window.location.href] > 0) {
+            var initialY = scrollMemo[window.location.href];
+            window.addEventListener('load', function () {
+                if (scrollTop() < 10) window.scrollTo(0, initialY);
+            });
+        }
+    }
+
     // --- Lifecycle -----------------------------------------------------------
     window.CmsSpa = {
         debug: false,
@@ -548,21 +696,37 @@
                     }
                     release();
                     showFlash();
+                    if (front) {
+                        // Ulangi pemulihan scroll setelah script halaman jalan (tinggi
+                        // halaman bisa bertambah), lalu catat scroll halaman ini lagi.
+                        restoreScroll(true);
+                        navigating = false;
+                    }
                     document.dispatchEvent(new CustomEvent('cms:page-ready'));
                 });
         }
     };
 
     document.addEventListener('livewire:navigate', function (e) {
-        // Back/forward: muat ulang penuh dari server alih-alih memakai snapshot
-        // HTML lama (plugin jQuery di snapshot sudah dalam keadaan terinisialisasi).
-        if (e.detail && e.detail.history) {
+        var d = e.detail || {};
+        // Back/forward dari salinan HTML lama (plugin di salinan sudah terinisialisasi):
+        // muat ulang penuh. Di front, salinan sengaja dilewati (lihat popstate di atas)
+        // sehingga yang datang ke sini adalah pengambilan ulang biasa (cached: false).
+        if (d.history && !(front && d.cached === false)) {
             navTarget = null;
+            navigating = false;
+            restoreY = null;
             e.preventDefault();
             window.location.reload();
             return;
         }
-        try { navTarget = e.detail && e.detail.url ? new URL(String(e.detail.url), document.baseURI) : null; } catch (err) { navTarget = null; }
+        if (front && !d.history) {
+            rememberScroll(window.location.href);
+            persistScroll();
+            restoreY = null;
+            navigating = true;
+        }
+        try { navTarget = d.url ? new URL(String(d.url), document.baseURI) : null; } catch (err) { navTarget = null; }
     });
 
     document.addEventListener('livewire:navigating', function (e) {
@@ -576,6 +740,7 @@
                 e.detail.onSwap(function () {
                     serverHtml = readAttrs(document.documentElement);
                     applyHtmlDiff(diff);
+                    restoreScroll(false);
                 });
             }
         }
@@ -586,10 +751,13 @@
     });
 
     document.addEventListener('livewire:navigated', function () {
+        currentDoc = docIdOf(window.history.state);
         if (pageEnded) return;
         // Halaman tujuan tidak memakai runtime ini (redirect ke login, halaman plugin,
-        // template non-SPA): admin cukup lepaskan callback, front muat ulang penuh.
-        if (front) { window.location.reload(); return; }
+        // template non-SPA): admin cukup lepaskan callback, front buka ulang secara biasa.
+        // replace(), bukan reload(): reload membuat entri history sebelumnya ikut memakai
+        // dokumen halaman ini, sehingga back/forward tidak lagi mengganti isi halaman.
+        if (front) { window.location.replace(window.location.href); return; }
         release();
     });
 })(window, document);
