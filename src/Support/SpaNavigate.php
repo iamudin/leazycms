@@ -12,7 +12,78 @@ class SpaNavigate
 {
     public static function enabled(): bool
     {
-        return (bool) config('modules.spa_navigate') && class_exists(\Livewire\Livewire::class);
+        return (bool) config('modules.spa_navigate') && static::livewireInstalled();
+    }
+
+    /** Livewire terpasang di vendor (syarat kedua toggle SPA di /setting). */
+    public static function livewireInstalled(): bool
+    {
+        return class_exists(\Livewire\Livewire::class);
+    }
+
+    /**
+     * Folder tujuan publish aset Livewire. Memakai public_path() seperti Livewire sendiri,
+     * sehingga ikut PUBLIC_PATH (mis. public_html) bila diatur.
+     */
+    public static function livewireAssetsPath(): string
+    {
+        return public_path('vendor/livewire');
+    }
+
+    /** Aset JS Livewire sudah dipublish ke public/vendor/livewire. */
+    public static function livewireAssetsPublished(): bool
+    {
+        return is_file(static::livewireAssetsPath() . '/manifest.json');
+    }
+
+    /**
+     * Hapus folder public/vendor/livewire (dipanggil saat kedua toggle SPA dimatikan).
+     * Livewire tetap bisa menyajikan JS-nya lewat route PHP bila masih dipakai.
+     * Mengembalikan true jika folder sudah tidak ada.
+     */
+    public static function unpublishLivewireAssets(): bool
+    {
+        $path = static::livewireAssetsPath();
+
+        try {
+            if (is_link($path)) {
+                // Symlink: hapus tautannya saja, jangan isi folder tujuannya.
+                unlink($path);
+            } elseif (is_dir($path)) {
+                \Illuminate\Support\Facades\File::deleteDirectory($path);
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        clearstatcache();
+
+        return !file_exists($path) && !is_link($path);
+    }
+
+    /**
+     * Jalankan `php artisan livewire:publish --assets` jika aset belum dipublish.
+     * Mengembalikan true jika aset tersedia setelahnya.
+     */
+    public static function publishLivewireAssets(): bool
+    {
+        if (static::livewireAssetsPublished()) {
+            return true;
+        }
+        if (!static::livewireInstalled()) {
+            return false;
+        }
+
+        try {
+            // Perintah `livewire:publish` hanya didaftarkan Livewire saat berjalan di console, jadi
+            // gagal bila dipanggil dari request web (/setting). Tag `livewire:assets` selalu terdaftar;
+            // ini sama persis dengan yang dijalankan `php artisan livewire:publish --assets`.
+            \Illuminate\Support\Facades\Artisan::call('vendor:publish', ['--tag' => 'livewire:assets', '--force' => true]);
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return static::livewireAssetsPublished();
     }
 
     /** Request yang dikirim oleh `wire:navigate` (fetch HTML halaman berikutnya). */
@@ -109,19 +180,14 @@ class SpaNavigate
     /* ---------------------------------------------------------------------
      | Frontend (template di resources/views/template/{nama})
      |
-     | Aktif jika env CMS_SPA_FRONTEND menyala, Livewire terpasang, dan template
-     | aktif menyatakan siap dengan "spa": true di theme.json. Template tanpa
-     | penanda itu tetap memakai reload penuh seperti biasa.
+     | Aktif untuk semua template jika env CMS_SPA_FRONTEND menyala dan Livewire
+     | terpasang (diatur dari /setting di domain utama). Penanda "spa" di
+     | theme.json tidak dipakai lagi.
      * --------------------------------------------------------------------- */
-
-    /** @var array<string, bool> */
-    protected static array $templateSpa = [];
 
     public static function frontendEnabled(): bool
     {
-        return (bool) config('modules.spa_navigate_frontend')
-            && class_exists(\Livewire\Livewire::class)
-            && static::templateSupportsSpa((string) template());
+        return (bool) config('modules.spa_navigate_frontend') && static::livewireInstalled();
     }
 
     /**
@@ -141,21 +207,6 @@ class SpaNavigate
     public static function templatePageRendered(): bool
     {
         return (bool) request()->attributes->get('cms_spa_template_page');
-    }
-
-    public static function templateSupportsSpa(string $template): bool
-    {
-        if ($template === '' || str_contains($template, '..')) {
-            return false;
-        }
-
-        if (!array_key_exists($template, static::$templateSpa)) {
-            $path = resource_path('views/template/' . $template . '/theme.json');
-            $json = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
-            static::$templateSpa[$template] = is_array($json) && !empty($json['spa']);
-        }
-
-        return static::$templateSpa[$template];
     }
 
     /**

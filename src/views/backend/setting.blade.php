@@ -243,6 +243,34 @@
                                                     data-on="Production" data-off="Local" data-toggle="toggle"
                                                     data-onstyle="outline-success" data-offstyle="outline-danger" data-size="sm"></div>
                                         </div>
+                                        @if (\Leazycms\Web\Support\SpaNavigate::livewireInstalled())
+                                            <div class="list-group-item py-2">
+                                                <div class="pull-right"><input name="spa_navigate" data-width="100" {{ config('modules.spa_navigate') ? 'checked' : '' }}
+                                                        title="Ubah status SPA panel admin" type="checkbox" class="toggle-status"
+                                                        data-on="Active" data-off="Inactive" data-toggle="toggle"
+                                                        data-onstyle="outline-success" data-offstyle="outline-danger" data-size="sm"></div>
+                                                <strong for="" class="text-muted">SPA Panel Admin</strong>
+                                                <small class="text-muted d-block" style="font-size: 11px;">Pindah halaman panel admin tanpa
+                                                    reload penuh (<code>CMS_SPA_NAVIGATE</code>).</small>
+                                            </div>
+                                            <div class="list-group-item py-2">
+                                                <div class="pull-right"><input name="spa_navigate_frontend" data-width="100" {{ config('modules.spa_navigate_frontend') ? 'checked' : '' }}
+                                                        title="Ubah status SPA frontend" type="checkbox" class="toggle-status"
+                                                        data-on="Active" data-off="Inactive" data-toggle="toggle"
+                                                        data-onstyle="outline-success" data-offstyle="outline-danger" data-size="sm"></div>
+                                                <strong for="" class="text-muted">SPA Frontend</strong>
+                                                <small class="text-muted d-block" style="font-size: 11px;">Pindah halaman website tanpa reload
+                                                    penuh di semua template (<code>CMS_SPA_FRONTEND</code>). Berlaku untuk seluruh
+                                                    tenant.</small>
+                                            </div>
+                                            <div class="list-group-item py-2">
+                                                <small class="text-muted d-block" style="font-size: 11px;"><i class="fa fa-info-circle"></i>
+                                                    Aset Livewire
+                                                    <strong>{{ \Leazycms\Web\Support\SpaNavigate::livewireAssetsPublished() ? 'sudah' : 'belum' }}</strong>
+                                                    dipublish. Aset dipublish otomatis ke <code>public/vendor/livewire</code> saat salah satu
+                                                    SPA aktif, dan foldernya dihapus saat keduanya nonaktif.</small>
+                                            </div>
+                                        @endif
                                     </div>
                                     <h6 for="" style="border-bottom:1px dashed #000"> <i class="fa fa-image"></i>
                                         Optimasi Media (Compress & Resize)</h6>
@@ -537,6 +565,9 @@
                         }
 
                         notif('Berhasil menyimpan pengaturan!', 'success');
+                        if (response && typeof response === 'object' && response.warning) {
+                            notif(response.warning, 'warning');
+                        }
                         $btn.html(originalText).removeAttr('disabled');
 
                         if (typeof response === 'string' && response.includes('<html')) {

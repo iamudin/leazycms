@@ -65,15 +65,17 @@ class PollingController extends Controller implements HasMiddleware
     }
     public function datatable(Request $request)
     {
-        $data =  PollingTopic::with(['options' => function ($query) {
-            $query->withCount('responses');
-        }]);
+        $data = PollingTopic::with([
+            'options' => function ($query) {
+                $query->withCount('responses');
+            }
+        ]);
         return DataTables::of($data)
             ->addIndexColumn()
             ->addColumn('action', function ($row) {
                 $btn = '<div class="btn-group">';
-                $btn .= '<a href="' . route('polling.edit', $row->id) . '"  class="btn btn-warning btn-sm "><i class="fa fa-edit"></i></a>';
-                $btn .=  '<button onclick="deleteAlert(\'' . route('polling.destroy', $row->id) . '\')" class="btn btn-danger btn-sm "><i class="fa fa-trash"></i></button>' ;
+                $btn .= '<a wire:navigate href="' . route('polling.edit', $row->id) . '"  class="btn btn-warning btn-sm "><i class="fa fa-edit"></i></a>';
+                $btn .= '<button onclick="deleteAlert(\'' . route('polling.destroy', $row->id) . '\')" class="btn btn-danger btn-sm "><i class="fa fa-trash"></i></button>';
                 $btn .= '</div>';
                 return $btn;
             })
@@ -83,10 +85,10 @@ class PollingController extends Controller implements HasMiddleware
                 $p = '<h6>Jumlah  <b class="float-right">' . $total . '</b></h6>';
                 $p .= '<ul class="p-0 m-0" style="list-style:none;">';
                 foreach ($row->options as $option) {
-                    $persen = $option->responses_count ? $option->responses_count / $total * 100 : 0 ;
+                    $persen = $option->responses_count ? $option->responses_count / $total * 100 : 0;
                     $p .= '<li><small>' . $option->name . '  <b class="float-right">' . $option->responses_count . '</b></small><br>
                     <div class="progress">
-  <div class="progress-bar ' . $this->persen($persen) . ' progress-bar-striped progress-bar-animated" role="progressbar" style="width: ' . $persen . '%;" aria-valuenow="' . $persen . '" aria-valuemin="0" aria-valuemax="100">' . ($persen ? round($persen, 2) :0 ). '%</div>
+  <div class="progress-bar ' . $this->persen($persen) . ' progress-bar-striped progress-bar-animated" role="progressbar" style="width: ' . $persen . '%;" aria-valuenow="' . $persen . '" aria-valuemin="0" aria-valuemax="100">' . ($persen ? round($persen, 2) : 0) . '%</div>
 </div>
 
                     </li>';
@@ -114,60 +116,60 @@ class PollingController extends Controller implements HasMiddleware
     public function indexOption(PollingTopic $polling)
     {
 
-        return view('cms::backend.polling.option.index', ['data'=>$polling->options,'option'=>null, 'polling' => $polling]);
+        return view('cms::backend.polling.option.index', ['data' => $polling->options, 'option' => null, 'polling' => $polling]);
     }
-    public function editOption(PollingTopic $polling,PollingOption $option)
+    public function editOption(PollingTopic $polling, PollingOption $option)
     {
-        return view('cms::backend.polling.option.index', ['data'=>$polling->options->where('id','!=',$option->id), 'option' => $option,'polling'=>$polling]);
+        return view('cms::backend.polling.option.index', ['data' => $polling->options->where('id', '!=', $option->id), 'option' => $option, 'polling' => $polling]);
     }
     public function destroyOption(PollingOption $option)
     {
         return $option->delete();
     }
-    public function updateOption(Request $request,PollingTopic $polling,PollingOption $option)
+    public function updateOption(Request $request, PollingTopic $polling, PollingOption $option)
     {
         $option->update([
-            'name'=>$request->name
+            'name' => $request->name
         ]);
 
-        if($request->hasFile('image')){
+        if ($request->hasFile('image')) {
 
-           $image =  $option->addFile([
-                'file'=>$request->file('image'),
-                'purpose'=>'image_polling_'.$option->id,
-                'mime_type'=> ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+            $image = $option->addFile([
+                'file' => $request->file('image'),
+                'purpose' => 'image_polling_' . $option->id,
+                'mime_type' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
             ]);
 
             $option->update([
-                'image'=>$image
+                'image' => $image
             ]);
         } elseif ($request->has('image') && is_string($request->image)) {
             $option->update(['image' => strip_tags($request->image)]);
         }
-        return back()->with('success','Berhasil Update Opsi');
+        return back()->with('success', 'Berhasil Update Opsi');
 
     }
-    public function storeOption(Request $request,PollingTopic $polling)
+    public function storeOption(Request $request, PollingTopic $polling)
     {
         $result = $polling->options()->create([
-            'name'=>$request->name
+            'name' => $request->name
         ]);
 
-        if($request->hasFile('image')){
+        if ($request->hasFile('image')) {
 
-           $image =  $result->addFile([
-                'file'=>$request->file('image'),
-                'purpose'=>'image_polling_'.$result->id,
-                'mime_type'=>['image/jpeg','image/png','image/webp','image/gif']
+            $image = $result->addFile([
+                'file' => $request->file('image'),
+                'purpose' => 'image_polling_' . $result->id,
+                'mime_type' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
             ]);
 
             $result->update([
-                'image'=>$image
+                'image' => $image
             ]);
         } elseif ($request->has('image') && is_string($request->image)) {
             $result->update(['image' => strip_tags($request->image)]);
         }
-        return back()->with('success','Berhasil Menambah Opsi');
+        return back()->with('success', 'Berhasil Menambah Opsi');
 
     }
     public function create()

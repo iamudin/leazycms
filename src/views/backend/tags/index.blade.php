@@ -2,11 +2,12 @@
 @section('content')
     <div class="row">
         <div class="col-lg-12 mb-3">
-            <h3 style="font-weight:normal;float:left"><i class="fa fa-hashtag aria-hidden="true"></i> Tags
+            <h3 style="font-weight:normal;float:left"><i class="fa fa-hashtag aria-hidden=" true"></i> Tags
             </h3>
             <div class="pull-right">
 
-                <a href="{{route('panel.dashboard')}}" class="btn btn-outline-danger btn-sm"> <i class="fa fa-undo" aria-hidden></i> Kembali</a>
+                <a wire:navigate href="{{route('panel.dashboard')}}" class="btn btn-outline-danger btn-sm"> <i
+                        class="fa fa-undo" aria-hidden></i> Kembali</a>
             </div>
         </div>
         <div class="col-lg-4">
@@ -33,7 +34,7 @@
         </div>
     </div>
     <script type="text/javascript">
-        window.addEventListener('DOMContentLoaded', function() {
+        window.addEventListener('DOMContentLoaded', function () {
             var table = $('.datatable').DataTable({
                 responsive: true,
                 processing: true,
@@ -42,53 +43,53 @@
                 ajax: {
                     method: "POST",
                     url: "{{ route('tag') }}",
-                    data: function (d){
-                 d._token = "{{csrf_token()}}";
-                 @if(request()->segment(4) && request()->segment(4)=='edit')
-                 d.edit_id = '{{request()->segment(3)}}';
-                 @endif
-                    }
+                    data: function (d) {
+                        d._token = "{{csrf_token()}}";
+                        @if(request()->segment(4) && request()->segment(4) == 'edit')
+                            d.edit_id = '{{request()->segment(3)}}';
+                        @endif
+                        }
                 },
                 lengthMenu: [10, 20],
                 deferRender: true,
                 columns: [{
-                        className: 'text-center',
-                        data: 'DT_RowIndex',
-                        name: 'DT_RowIndex',
-                        orderable: false,
-                        searchable: false
-                    },
-                    {
-                        data: 'name',
-                        name: 'name',
-                        orderable: false,
-                        searchable: true
-                    },
-                    {
-                        data: 'description',
-                        name: 'description',
-                        orderable: false,
-                        searchable: true
-                    },
+                    className: 'text-center',
+                    data: 'DT_RowIndex',
+                    name: 'DT_RowIndex',
+                    orderable: false,
+                    searchable: false
+                },
+                {
+                    data: 'name',
+                    name: 'name',
+                    orderable: false,
+                    searchable: true
+                },
+                {
+                    data: 'description',
+                    name: 'description',
+                    orderable: false,
+                    searchable: true
+                },
 
-                    {
-                        data: 'posts_count',
-                        name: 'posts_count',
-                        orderable: false,
-                        searchable: false
-                    },
-                    {
-                        data: 'visited',
-                        name: 'visited',
-                        orderable: false,
-                        searchable: false
-                    },
-                    {
-                        data: 'action',
-                        name: 'action',
-                        orderable: false,
-                        searchable: false
-                    },
+                {
+                    data: 'posts_count',
+                    name: 'posts_count',
+                    orderable: false,
+                    searchable: false
+                },
+                {
+                    data: 'visited',
+                    name: 'visited',
+                    orderable: false,
+                    searchable: false
+                },
+                {
+                    data: 'action',
+                    name: 'action',
+                    orderable: false,
+                    searchable: false
+                },
                 ],
                 responsive: true,
 

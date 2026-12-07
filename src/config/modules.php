@@ -1638,9 +1638,9 @@ return [
     'multitenant_installed' => env('MULTITENANT_INSTALLED', false),
     'cloud_key' => env('CLOUD_TEMPLATE_KEY', null),
     'allow_parking_domain' => env('ALLOW_PARKING_DOMAIN', true),
-    // Uji coba navigasi SPA panel admin (butuh livewire/livewire terpasang)
+    // Navigasi SPA panel admin (butuh livewire/livewire terpasang). Diatur dari /setting domain utama.
     'spa_navigate' => env('CMS_SPA_NAVIGATE', false),
-    // Uji coba navigasi SPA frontend; hanya berlaku untuk template dengan "spa": true di theme.json
+    // Navigasi SPA frontend untuk semua template. Diatur dari /setting domain utama.
     'spa_navigate_frontend' => env('CMS_SPA_FRONTEND', false),
 ];
 //hanya untuk configßß

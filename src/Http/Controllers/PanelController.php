@@ -1593,6 +1593,11 @@ if(!is_main_domain()){
                     rewrite_env(['APP_ENV' => 'local']);
                 }
 
+                // Navigasi SPA (Livewire): disimpan ke .env, hanya bisa diubah dari domain utama.
+                if (\Leazycms\Web\Support\SpaNavigate::livewireInstalled()) {
+                    $spaWarning = $this->saveSpaSettings($request);
+                }
+
                 if (!app()->routesAreCached()) {
                     if ($request->admin_path) {
                         if (admin_path() != $request->admin_path) {
@@ -1620,12 +1625,14 @@ if(!is_main_domain()){
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'status' => 'success',
-                    'message' => 'Pengaturan berhasil diperbarui',
+                    'message' => 'Pengaturan berhasil diperbarui' . (!empty($spaWarning) ? '. ' . $spaWarning : ''),
+                    'warning' => $spaWarning ?? null,
                     'parked_domain' => $newParkedDomain ?? null
                 ]);
             }
 
-            return to_route('setting')->with('success', 'Pengaturan berhasil diperbarui');
+            $redirect = to_route('setting')->with('success', 'Pengaturan berhasil diperbarui');
+            return !empty($spaWarning) ? $redirect->with('warning', $spaWarning) : $redirect;
         }
         if (config('modules.multisite_enabled') && !is_main_domain()) {
             $token = get_option('parked_domain_token');
@@ -1635,6 +1642,75 @@ if(!is_main_domain()){
             }
         }
         return view('cms::backend.setting', $data);
+    }
+
+    /**
+     * Simpan toggle SPA (CMS_SPA_NAVIGATE & CMS_SPA_FRONTEND) ke .env. Jika salah satu aktif
+     * dan aset Livewire belum dipublish, jalankan `php artisan livewire:publish --assets`.
+     * Mengembalikan pesan peringatan jika publish gagal.
+     */
+    private function saveSpaSettings(Request $request): ?string
+    {
+        $admin = $request->boolean('spa_navigate');
+        $front = $request->boolean('spa_navigate_frontend');
+
+        $changes = [];
+        if ($admin !== (bool) config('modules.spa_navigate')) {
+            $changes['CMS_SPA_NAVIGATE'] = $admin ? 'true' : 'false';
+        }
+        if ($front !== (bool) config('modules.spa_navigate_frontend')) {
+            $changes['CMS_SPA_FRONTEND'] = $front ? 'true' : 'false';
+        }
+
+        $warning = null;
+        if ($admin || $front) {
+            if (!\Leazycms\Web\Support\SpaNavigate::publishLivewireAssets()) {
+                $warning = 'Aset Livewire gagal dipublish otomatis. Jalankan "php artisan livewire:publish --assets" di server.';
+            }
+        } elseif (!\Leazycms\Web\Support\SpaNavigate::unpublishLivewireAssets()) {
+            // Kedua SPA nonaktif: aset Livewire di public tidak dibutuhkan lagi.
+            $warning = 'Folder aset Livewire (public/vendor/livewire) gagal dihapus. Hapus manual di server.';
+        }
+
+        if ($changes && !$this->writeEnv($changes)) {
+            $warning = trim($warning . ' Pengaturan SPA gagal disimpan karena file .env tidak dapat ditulis.');
+        }
+
+        return $warning;
+    }
+
+    /**
+     * Tulis nilai ke .env lalu terapkan. Jika config di-cache, cache dibangun ulang. Jika .env
+     * terenkripsi, file dienkripsi ulang (dan .env dihapus lagi bila sebelumnya memang tidak ada).
+     */
+    private function writeEnv(array $pairs): bool
+    {
+        $envFile = app()->environmentFilePath();
+        $encryptedFile = $envFile . '.encrypted';
+        $envKey = config('modules.env_key');
+        $hadEnv = file_exists($envFile);
+        $wasEncrypted = file_exists($encryptedFile);
+
+        if (!$hadEnv && $wasEncrypted) {
+            Artisan::call('env:decrypt', ['--force' => true, '--key' => $envKey]);
+        }
+        if (!file_exists($envFile) || !is_writable($envFile)) {
+            return false;
+        }
+
+        rewrite_env($pairs);
+
+        if (app()->configurationIsCached()) {
+            Artisan::call('config:cache');
+        }
+        if ($wasEncrypted) {
+            Artisan::call('env:encrypt', ['--force' => true, '--key' => $envKey]);
+            if (!$hadEnv && file_exists($envFile)) {
+                unlink($envFile);
+            }
+        }
+
+        return true;
     }
 
     public function verifyDomain(Request $request)

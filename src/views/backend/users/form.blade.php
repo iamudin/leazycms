@@ -7,7 +7,8 @@
             </h3>
             <div class="pull-right">
                 @if(Route::has('user'))
-                    <a href="{{route('user')}}" class="btn btn-danger btn-sm"> <i class="fa fa-undo" aria-hidden></i> Batal</a>
+                    <a wire:navigate href="{{route('user')}}" class="btn btn-danger btn-sm"> <i class="fa fa-undo"
+                            aria-hidden></i> Batal</a>
                 @endif
             </div>
         </div>
@@ -73,10 +74,11 @@
                     <label class="mb-0">Username [ <i class="text-danger">Tanpa spasi</i> ]</label>
                     <div class="input-group">
                         <input onkeyup="this.value = this.value.replace(/\s+/g, '').toLowerCase();"
-                            class="form-control form-control-sm " name="username" id="username" type="text" placeholder="Masukkan username"
-                            value="{{$user ? $user->username : old('username')}}">
+                            class="form-control form-control-sm " name="username" id="username" type="text"
+                            placeholder="Masukkan username" value="{{$user ? $user->username : old('username')}}">
                         <div class="input-group-append">
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="generateUsername()">Generate</button>
+                            <button type="button" class="btn btn-secondary btn-sm"
+                                onclick="generateUsername()">Generate</button>
                         </div>
                     </div>
                 </div>

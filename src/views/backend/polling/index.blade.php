@@ -2,16 +2,19 @@
 @section('content')
     <div class="row">
         <div class="col-lg-12 mb-3">
-            <h3 style="font-weight:normal;float:left"><i class="fa fa-poll aria-hidden="true"></i> Polling
+            <h3 style="font-weight:normal;float:left"><i class="fa fa-poll aria-hidden=" true"></i> Polling
             </h3>
             <div class="pull-right">
                 @if(isset($showGenerateButton) && $showGenerateButton)
-                    <form action="{{ route('polling.generate_default') }}" method="POST" style="display:inline-block; margin-right: 5px;">
+                    <form action="{{ route('polling.generate_default') }}" method="POST"
+                        style="display:inline-block; margin-right: 5px;">
                         @csrf
-                        <button type="submit" class="btn btn-info btn-sm"> <i class="fa fa-magic" aria-hidden="true"></i> Generate Polling</button>
+                        <button type="submit" class="btn btn-info btn-sm"> <i class="fa fa-magic" aria-hidden="true"></i>
+                            Generate Polling</button>
                     </form>
                 @endif
-                <a href="{{route('polling.create')}}" class="btn btn-primary btn-sm"> <i class="fa fa-plus" aria-hidden></i> Tambah</a>
+                <a wire:navigate href="{{route('polling.create')}}" class="btn btn-primary btn-sm"> <i class="fa fa-plus"
+                        aria-hidden></i> Tambah</a>
             </div>
         </div>
 
@@ -34,7 +37,7 @@
         </div>
     </div>
     <script type="text/javascript">
-        window.addEventListener('DOMContentLoaded', function() {
+        window.addEventListener('DOMContentLoaded', function () {
             var table = $('.datatable').DataTable({
                 responsive: true,
                 processing: true,
@@ -50,37 +53,37 @@
                 lengthMenu: [10, 20],
                 deferRender: true,
                 columns: [{
-                        className: 'text-center',
-                        data: 'DT_RowIndex',
-                        name: 'DT_RowIndex',
-                        orderable: false,
-                        searchable: false
-                    },
-                    {
-                        data: 'title',
-                        name: 'title',
-                        orderable: false,
-                        searchable: true
-                    },
-                    {
-                        data: 'status',
-                        name: 'status',
-                        orderable: false,
-                        searchable: true
-                    },
-                    {
-                        data: 'response',
-                        name: 'response',
-                        orderable: false,
-                        searchable: false
-                    },
+                    className: 'text-center',
+                    data: 'DT_RowIndex',
+                    name: 'DT_RowIndex',
+                    orderable: false,
+                    searchable: false
+                },
+                {
+                    data: 'title',
+                    name: 'title',
+                    orderable: false,
+                    searchable: true
+                },
+                {
+                    data: 'status',
+                    name: 'status',
+                    orderable: false,
+                    searchable: true
+                },
+                {
+                    data: 'response',
+                    name: 'response',
+                    orderable: false,
+                    searchable: false
+                },
 
-                    {
-                        data: 'action',
-                        name: 'action',
-                        orderable: false,
-                        searchable: false
-                    },
+                {
+                    data: 'action',
+                    name: 'action',
+                    orderable: false,
+                    searchable: false
+                },
                 ],
                 responsive: true,
 
