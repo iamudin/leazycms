@@ -18,6 +18,8 @@
     5. Mode front: link & form GET internal otomatis lewat Livewire.navigate,
        atribut <html> hasil JS (mis. class dark) dipertahankan, dan halaman tujuan
        yang bukan SPA dimuat ulang penuh.
+    6. Jika request navigate gagal (mis. redirect ke domain lain yang tidak bisa
+       diikuti fetch), pindah halaman secara biasa agar link tidak tampak mati.
 
     jQuery opsional: jika belum ada saat runtime dimuat, hook dipasang ketika
     jQuery selesai dimuat.
@@ -88,6 +90,32 @@
         queues[kind].push(fn);
     }
 
+    // --- Inisialisasi otomatis milik library --------------------------------
+    // Library eksternal di body sering menginisialisasi elemen halaman lewat $(fn) /
+    // DOMContentLoaded / load saat pertama dimuat (mis. bootstrap4-toggle mengubah
+    // checkbox [data-toggle=toggle] jadi toggle). Di halaman berikutnya library itu
+    // dilewati karena sudah dimuat, jadi callback tersebut dicatat lalu diputar ulang.
+    var libInit = {};       // srcKey -> daftar { kind, run }
+
+    // Key library jika yang sedang dieksekusi adalah script eksternal di body
+    // (bukan kode halaman, bukan data-cms-rerun / data-navigate-once).
+    function libKey() {
+        if (depth > 0) return null;
+        var cs = document.currentScript;
+        if (!cs || !cs.src || cs.hasAttribute('data-cms-rerun') || cs.hasAttribute('data-navigate-once')) return null;
+        if (!document.body || !document.body.contains(cs)) return null;
+        var key = srcKey(cs.src);
+        return isJQueryKey(key) ? null : key;
+    }
+
+    function isJQueryKey(key) {
+        return /\/jquery(-[\d.]+)?(\.min)?\.js$/i.test(key);
+    }
+
+    function recordLibInit(key, kind, run) {
+        (libInit[key] = libInit[key] || []).push({ kind: kind, run: run });
+    }
+
     // --- jQuery: lacak listener document/window & tahan $(fn) ----------------
     function hookJQuery(jq) {
         if (!jq || !jq.fn || !jq.event || jq.__cmsSpa) return;
@@ -118,6 +146,15 @@
                     return this;
                 }
                 return origReady.call(this, w);
+            }
+            var lib = typeof fn === 'function' ? libKey() : null;
+            if (lib) {
+                var run = function () { fn.call(document, jq); };
+                recordLibInit(lib, 'ready', run);
+                if (holding) {
+                    enqueue('ready', run);
+                    return this;
+                }
             }
             return origReady.call(this, fn);
         };
@@ -160,6 +197,20 @@
                 listener = w;
             }
             tracked.native.push([target, type, listener, options]);
+        } else if (!inJqAdd && listener && (type === 'DOMContentLoaded' || (type === 'load' && this === window)) && (this === document || this === window)) {
+            var lib = libKey();
+            if (lib) {
+                var self2 = this;
+                var cb = typeof listener === 'function' ? listener : function (e) { listener.handleEvent(e); };
+                var run = function () { cb.call(self2, new Event(type)); };
+                var kind2 = type === 'load' ? 'load' : (self2 === document ? 'dclDoc' : 'dclWin');
+                recordLibInit(lib, kind2, run);
+                if (holding) {
+                    // Library dimuat di halaman hasil navigasi: event sudah lewat.
+                    enqueue(kind2, run);
+                    return;
+                }
+            }
         }
         return origAEL.call(this, type, listener, options);
     };
@@ -226,8 +277,14 @@
                 var src = el.getAttribute('src');
                 var key = src ? srcKey(src) : null;
 
-                if (key && loaded[key] && !el.hasAttribute('data-cms-rerun')) { log('skip (sudah dimuat)', src); return resolve(); }
-                if (key && /\/jquery(-[\d.]+)?(\.min)?\.js$/i.test(key) && window.jQuery) { log('skip jQuery', src); return resolve(); }
+                if (key && isJQueryKey(key) && window.jQuery) { log('skip jQuery', src); return resolve(); }
+                if (key && loaded[key] && !el.hasAttribute('data-cms-rerun')) {
+                    // Putar ulang inisialisasi otomatis library untuk halaman ini. Dibungkus
+                    // wrap() agar listener yang dipasangnya ikut dibersihkan saat pindah halaman.
+                    (libInit[key] || []).forEach(function (r) { enqueue(r.kind, wrap(r.run)); });
+                    log('skip (sudah dimuat)', src, (libInit[key] || []).length, 'init diputar ulang');
+                    return resolve();
+                }
 
                 var s = document.createElement('script');
                 Array.prototype.forEach.call(el.attributes, function (a) {
@@ -381,6 +438,45 @@
         else window.location.href = u.href;
     }
 
+    // Livewire tidak bisa mengikuti redirect ke domain lain (mis. di domain utama
+    // multisite, post milik tenant lain dialihkan ke domain tenant itu): fetch-nya
+    // ditolak browser (CORS) dan Livewire diam saja selama browser online, sehingga
+    // link tampak mati. Jika request navigate untuk tujuan yang sedang dibuka gagal,
+    // pindah halaman secara biasa agar browser yang mengikuti redirect-nya.
+    var navTarget = null;
+
+    function samePage(a, b) {
+        return a.origin === b.origin && a.pathname === b.pathname && a.search === b.search;
+    }
+
+    function isNavigateFetch(init) {
+        var h = init && init.headers;
+        if (!h) return false;
+        if (typeof h.has === 'function') return h.has('X-Livewire-Navigate');
+        return Object.prototype.hasOwnProperty.call(h, 'X-Livewire-Navigate');
+    }
+
+    if (typeof window.fetch === 'function') {
+        var nativeFetch = window.fetch;
+        window.fetch = function (input, init) {
+            var result = nativeFetch.apply(window, arguments);
+            if (!isNavigateFetch(init)) return result;
+            var requested;
+            try {
+                requested = new URL(input && typeof input === 'object' && 'url' in input ? input.url : String(input), document.baseURI);
+            } catch (e) { return result; }
+            result.catch(function (err) {
+                if (err && err.name === 'AbortError') return;
+                if (!navTarget || !samePage(navTarget, requested)) return;
+                var dest = navTarget.href;
+                navTarget = null;
+                log('navigate gagal, pindah halaman biasa:', dest, err);
+                window.location.href = dest;
+            });
+            return result;
+        };
+    }
+
     if (front) {
         // Di window (fase bubble) agar handler template di elemen/document jalan
         // lebih dulu dan e.preventDefault() mereka tetap dihormati.
@@ -461,12 +557,16 @@
         // Back/forward: muat ulang penuh dari server alih-alih memakai snapshot
         // HTML lama (plugin jQuery di snapshot sudah dalam keadaan terinisialisasi).
         if (e.detail && e.detail.history) {
+            navTarget = null;
             e.preventDefault();
             window.location.reload();
+            return;
         }
+        try { navTarget = e.detail && e.detail.url ? new URL(String(e.detail.url), document.baseURI) : null; } catch (err) { navTarget = null; }
     });
 
     document.addEventListener('livewire:navigating', function (e) {
+        navTarget = null;
         var sb = document.querySelector('.app-sidebar');
         sidebarScroll = sb ? sb.scrollTop : null;
         if (front) {

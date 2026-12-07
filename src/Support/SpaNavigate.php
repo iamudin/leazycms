@@ -79,6 +79,25 @@ class SpaNavigate
         return $out;
     }
 
+    /**
+     * Isi script dari folder public milik package (bukan salinan di public/ aplikasi),
+     * untuk disisipkan inline. Salinan di public/ bisa tertinggal versi bila aset belum
+     * dipublish ulang (mis. aplikasi yang memuat package lewat path). Mengembalikan null
+     * jika file tidak ada atau tidak aman disisipkan inline.
+     */
+    public static function packageScript(string $relativePath): ?string
+    {
+        $file = dirname(__DIR__) . '/public/' . ltrim($relativePath, '/');
+
+        if (str_contains($relativePath, '..') || ! is_file($file)) {
+            return null;
+        }
+
+        $js = (string) file_get_contents($file);
+
+        return ($js === '' || stripos($js, '</script') !== false) ? null : $js;
+    }
+
     /** Versi aset berbasis waktu modifikasi file agar URL stabil antar navigasi. */
     public static function assetVersion(string $relativePath): string
     {

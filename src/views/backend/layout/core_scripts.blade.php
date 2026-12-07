@@ -60,7 +60,15 @@
 <!-- Essential javascripts for application to work-->
 <script src="{{ url('backend/js/popper.min.js') }}"></script>
 <script src="{{ url('backend/js/bootstrap.min.js') }}"></script>
-<script src="{{ url('backend/js/main.js') }}?v={{ \Leazycms\Web\Support\SpaNavigate::assetVersion('backend/js/main.js') }}"></script>
+{{-- main.js dibaca langsung dari package agar selalu sama versinya dengan view admin.
+     Salinan lama di public/ (belum vendor:publish) mengikat handler sidebar secara
+     langsung; di mode SPA file ini dimuat di <head> sebelum sidebar ada, sehingga
+     submenu dan tombol sidebar tidak berfungsi. --}}
+@if ($cmsMainJs = \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/main.js'))
+    <script>{!! $cmsMainJs !!}</script>
+@else
+    <script src="{{ url('backend/js/main.js') }}?v={{ \Leazycms\Web\Support\SpaNavigate::assetVersion('backend/js/main.js') }}"></script>
+@endif
 <!-- The javascript plugin to display page loading on top-->
 <script src="{{ url('backend/js/plugins/pace.min.js') }}"></script>
 <!-- Page specific javascripts-->
