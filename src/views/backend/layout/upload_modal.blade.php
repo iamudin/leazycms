@@ -558,9 +558,9 @@
                         wrapper.siblings('input[type="hidden"].gmedia-hidden').remove();
                         let wrapperContainer = wrapper.closest('.media-input-wrapper');
                         if (wrapperContainer.length) {
-                            wrapperContainer.find('input[type="hidden"]').not('.gmedia-hidden').attr('disabled', 'disabled');
+                            wrapperContainer.find('input[type="hidden"]').not('.gmedia-hidden, [name="_token"], [name="_method"]').attr('disabled', 'disabled');
                         } else {
-                            wrapper.siblings('input[type="hidden"]').not('.gmedia-hidden').attr('disabled', 'disabled');
+                            wrapper.siblings('input[type="hidden"]').not('.gmedia-hidden, [name="_token"], [name="_method"]').attr('disabled', 'disabled');
                         }
                         let fieldName = $fileInput.attr('name') || $fileInput.data('name');
                         let prevWrap = $();
@@ -1280,9 +1280,9 @@
                 /* Disable existing hidden input (e.g. oldfile) in the wrapper container so it doesn't create duplicate array entries */
                 let wrapperContainer = currentFileWrapper.closest('.media-input-wrapper');
                 if (wrapperContainer.length) {
-                    wrapperContainer.find('input[type="hidden"]').not('.gmedia-hidden').attr('disabled', 'disabled');
+                    wrapperContainer.find('input[type="hidden"]').not('.gmedia-hidden, [name="_token"], [name="_method"]').attr('disabled', 'disabled');
                 } else {
-                    currentFileWrapper.siblings('input[type="hidden"]').not('.gmedia-hidden').attr('disabled', 'disabled');
+                    currentFileWrapper.siblings('input[type="hidden"]').not('.gmedia-hidden, [name="_token"], [name="_method"]').attr('disabled', 'disabled');
                 }
 
                 /* Also hide and disable any existing media-preview-wrapper on the same cell/field */
