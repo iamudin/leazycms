@@ -8,7 +8,7 @@
 
             <div class="btn-group  pull-right">
               @if(get_option('can_edit_template')=='Y' || is_main_domain())
-          <a href="{{ route('appearance.editor') }}" class="btn btn-warning btn-sm btn-md "> <i class="fa fa-code"></i>
+          <a wire:navigate href="{{ route('appearance.editor') }}" class="btn btn-warning btn-sm btn-md "> <i class="fa fa-code"></i>
             Edit Template</a>
             @endif
                 <a href="{{route('panel.dashboard')}}" class="btn btn-danger btn-sm"> <i class="fa fa-undo" aria-hidden></i> Kembali</a>
@@ -189,7 +189,7 @@
                     checkTemplateSelected();
                     });
                 </script>
-                <a href="{{ route('appearance.template_store') }}" class="btn btn-info btn-sm w-100 mb-3">
+                <a wire:navigate href="{{ route('appearance.template_store') }}" class="btn btn-info btn-sm w-100 mb-3">
                     <i class="fa fa-cloud-download-alt"></i> Pilih dari Cloud
                 </a>
 

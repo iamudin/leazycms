@@ -1,10 +1,15 @@
 (function () {
 	"use strict";
 
-	var treeviewMenu = $('.app-menu');
+	// Cegah handler terpasang dua kali jika file ini termuat ulang.
+	if (window.__cmsMainJsLoaded) return;
+	window.__cmsMainJsLoaded = true;
+
+	// Semua handler memakai delegasi ke document agar tetap berfungsi setelah
+	// header/sidebar diganti (navigasi SPA wire:navigate).
 
 	// Toggle Sidebar & Persist state to localStorage
-	$('[data-toggle="sidebar"]').click(function(event) {
+	$(document).on('click', '[data-toggle="sidebar"]', function(event) {
 		event.preventDefault();
 		$('.app').toggleClass('sidenav-toggled');
 		try {
@@ -13,13 +18,6 @@
 			}
 		} catch (e) {}
 	});
-
-	// Apply persisted sidebar state on initial load
-	try {
-		if (localStorage.getItem('sidebar_collapsed') === '1' && window.innerWidth >= 768) {
-			$('.app').addClass('sidenav-toggled');
-		}
-	} catch (e) {}
 
 	// Smart Dynamic Flyout Positioning for Mini Sidebar
 	$(document).on('mouseenter', '.sidebar-mini.sidenav-toggled .app-sidebar .app-menu > li', function() {
@@ -92,18 +90,31 @@
 	});
 
 	// Activate sidebar treeview toggle
-	$("[data-toggle='treeview']").click(function(event) {
+	$(document).on('click', "[data-toggle='treeview']", function(event) {
 		event.preventDefault();
 		if(!$(this).parent().hasClass('is-expanded')) {
-			treeviewMenu.find("[data-toggle='treeview']").parent().removeClass('is-expanded');
+			$(this).closest('.app-menu').find("[data-toggle='treeview']").parent().removeClass('is-expanded');
 		}
 		$(this).parent().toggleClass('is-expanded');
 	});
 
-	// Set initial active toggle
-	$("[data-toggle='treeview.'].is-expanded").parent().toggleClass('is-expanded');
+	// Inisialisasi per halaman: saat load awal dan setiap selesai navigasi SPA.
+	function initPage() {
+		// Apply persisted sidebar state
+		try {
+			if (localStorage.getItem('sidebar_collapsed') === '1' && window.innerWidth >= 768) {
+				$('.app').addClass('sidenav-toggled');
+			}
+		} catch (e) {}
 
-	//Activate bootstrip tooltips
-	$("[data-toggle='tooltip']").tooltip();
+		// Set initial active toggle
+		$("[data-toggle='treeview.'].is-expanded").parent().toggleClass('is-expanded');
+
+		//Activate bootstrip tooltips
+		$("[data-toggle='tooltip']").tooltip();
+	}
+
+	$(initPage);
+	document.addEventListener('livewire:navigated', initPage);
 
 })();

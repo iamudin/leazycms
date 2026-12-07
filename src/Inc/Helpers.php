@@ -3101,8 +3101,8 @@ if (!function_exists('init_meta_header')) {
                 } else {
                     $pn = $get_page_name . $page;
                 }
-            } elseif (request()->is('search') || request()->is('search/*') && get_option('disable_search') === 'N')  {
-                
+            } elseif (request()->is('search') || request()->is('search/*') && get_option('disable_search') === 'N') {
+
                 $slug = request()->slug ?? request()->segment(2);
                 if ($slug && preg_match('/^[a-zA-Z0-9\-]+$/', $slug)) {
                     $pn = 'Hasil Pencarian "' . ucwords(str_replace('-', ' ', $slug)) . '"' . $page;
@@ -3582,14 +3582,14 @@ if (!function_exists('renderTemplateFile')) {
                         $isGlobalActive = $activeEdit === '/global:modules.blade.php';
 
                         // 1. File modules dari views/template/namatemplate/
-                        echo '<li><a href="' . route('appearance.editor') . '?edit=' . enc64('/modules.blade.php') . '" style="' . ($isTplActive ? 'font-weight:bold;color:#0d6efd;' : '') . '"><i class="fab fa-laravel text-danger"></i> modules.blade.php <span class="badge badge-secondary" style="font-size:9px;" title="Template: views/template/' . template() . '/modules.blade.php">' . template() . '</span></a></li>';
+                        echo '<li><a wire:navigate href="' . route('appearance.editor') . '?edit=' . enc64('/modules.blade.php') . '" style="' . ($isTplActive ? 'font-weight:bold;color:#0d6efd;' : '') . '"><i class="fab fa-laravel text-danger"></i> modules.blade.php <span class="badge badge-secondary" style="font-size:9px;" title="Template: views/template/' . template() . '/modules.blade.php">' . template() . '</span></a></li>';
 
                         // 2. File modules dari views/template/ (Global)
-                        echo '<li><a href="' . route('appearance.editor') . '?edit=' . enc64('/global:modules.blade.php') . '" style="' . ($isGlobalActive ? 'font-weight:bold;color:#0d6efd;' : '') . '"><i class="fab fa-laravel text-primary"></i> modules.blade.php <span class="badge badge-primary" style="font-size:9px;" title="Global: views/template/modules.blade.php">Global (views/template)</span></a></li>';
+                        echo '<li><a wire:navigate href="' . route('appearance.editor') . '?edit=' . enc64('/global:modules.blade.php') . '" style="' . ($isGlobalActive ? 'font-weight:bold;color:#0d6efd;' : '') . '"><i class="fab fa-laravel text-primary"></i> modules.blade.php <span class="badge badge-primary" style="font-size:9px;" title="Global: views/template/modules.blade.php">Global (views/template)</span></a></li>';
                         continue;
                     }
                 }
-                echo '<li><a href="' . route('appearance.editor') . '?edit=' . enc64(htmlspecialchars($currentPath)) . '"><i class="fab fa-laravel text-danger"></i>  ' . htmlspecialchars($item['name']) . '</a></li>';
+                echo '<li><a wire:navigate href="' . route('appearance.editor') . '?edit=' . enc64(htmlspecialchars($currentPath)) . '"><i class="fab fa-laravel text-danger"></i>  ' . htmlspecialchars($item['name']) . '</a></li>';
             } else {
 
                 echo '<li><i class="fa fa-folder"></i> ' . htmlspecialchars($item['name']) . ' <span class="pull-right text-danger"><i class="fa fa-folder-plus pointer" onclick="folderPrompt(\'' . $currentPath . '\')" title="Create Folder"></i> &nbsp; <i class="fa fa-file-circle-plus pointer" onclick="filePrompt(\'' . $currentPath . '\')" title="Create File"></i> &nbsp; <i class="fa fa-trash pointer" title="Delete Folder" onclick="deleteDir(\'' . $currentPath . '\')"></i> </span></li>';
@@ -3832,7 +3832,8 @@ if (!function_exists('keyword_search')) {
         $searchEnabled = is_search_enabled();
         foreach (explode(',', trim($keywords ?? ' ')) as $row) {
             $row = trim($row);
-            if (empty($row)) continue;
+            if (empty($row))
+                continue;
             if ($searchEnabled) {
                 $link .= '<a href="' . url('search/' . str($row)->slug()) . '">#' . $row . '</a>, ';
             } else {
@@ -5200,19 +5201,33 @@ if (!function_exists('format_indo_date')) {
             return '';
         }
         try {
-            $dt = $date instanceof \DateTimeInterface ? $date : new \DateTime((string)$date);
+            $dt = $date instanceof \DateTimeInterface ? $date : new \DateTime((string) $date);
             $days = [
-                1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis',
-                5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'
+                1 => 'Senin',
+                2 => 'Selasa',
+                3 => 'Rabu',
+                4 => 'Kamis',
+                5 => 'Jumat',
+                6 => 'Sabtu',
+                7 => 'Minggu'
             ];
             $months = [
-                1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
-                5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
-                9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
+                1 => 'Januari',
+                2 => 'Februari',
+                3 => 'Maret',
+                4 => 'April',
+                5 => 'Mei',
+                6 => 'Juni',
+                7 => 'Juli',
+                8 => 'Agustus',
+                9 => 'September',
+                10 => 'Oktober',
+                11 => 'November',
+                12 => 'Desember'
             ];
-            $dayName = $days[(int)$dt->format('N')] ?? '';
+            $dayName = $days[(int) $dt->format('N')] ?? '';
             $dayNum = $dt->format('d');
-            $monthName = $months[(int)$dt->format('n')] ?? $dt->format('m');
+            $monthName = $months[(int) $dt->format('n')] ?? $dt->format('m');
             $year = $dt->format('Y');
 
             if ($withDay && $dayName) {
@@ -5220,7 +5235,7 @@ if (!function_exists('format_indo_date')) {
             }
             return "{$dayNum} {$monthName} {$year}";
         } catch (\Throwable $e) {
-            return (string)$date;
+            return (string) $date;
         }
     }
 }
@@ -5235,7 +5250,7 @@ if (!function_exists('get_date_selector_options')) {
      */
     function get_date_selector_options($meta, $currentVal = null)
     {
-        $meta = is_array($meta) ? $meta : (is_object($meta) ? (array)$meta : []);
+        $meta = is_array($meta) ? $meta : (is_object($meta) ? (array) $meta : []);
         $rawDates = $meta['dates'] ?? $meta['options'] ?? $meta['data'] ?? $meta['values'] ?? [];
         $withDay = !empty($meta['with_day'] ?? $meta['show_day'] ?? false);
         $options = [];
@@ -5248,17 +5263,17 @@ if (!function_exists('get_date_selector_options')) {
             $isAssoc = array_keys($rawDates) !== range(0, count($rawDates) - 1);
             foreach ($rawDates as $k => $v) {
                 if (is_array($v) || is_object($v)) {
-                    $item = (array)$v;
+                    $item = (array) $v;
                     $val = $item['value'] ?? $item['date'] ?? $k;
                     $label = $item['label'] ?? $item['text'] ?? $item['name'] ?? null;
                     if (!$label) {
                         $label = format_indo_date($val, $withDay);
                     }
-                    $options[(string)$val] = (string)$label;
+                    $options[(string) $val] = (string) $label;
                 } elseif ($isAssoc) {
-                    $options[(string)$k] = (string)$v;
+                    $options[(string) $k] = (string) $v;
                 } else {
-                    $val = (string)$v;
+                    $val = (string) $v;
                     $label = format_indo_date($val, $withDay);
                     $options[$val] = $label ?: $val;
                 }
@@ -5278,7 +5293,7 @@ if (!function_exists('get_date_selector_options')) {
                 }
                 if (is_array($allowedDays)) {
                     $allowedDays = array_map(function ($d) {
-                        return strtolower(trim((string)$d));
+                        return strtolower(trim((string) $d));
                     }, $allowedDays);
                 }
 
@@ -5294,7 +5309,7 @@ if (!function_exists('get_date_selector_options')) {
 
                 foreach ($period as $dt) {
                     if (!empty($allowedDays)) {
-                        $n = (int)$dt->format('N');
+                        $n = (int) $dt->format('N');
                         $dayAliases = $dayMap[$n] ?? [];
                         $matches = false;
                         foreach ($dayAliases as $alias) {
@@ -5318,8 +5333,8 @@ if (!function_exists('get_date_selector_options')) {
             // Buat opsi tanggal dinamis (rolling dates) dari Hari Ini s/d n hari ke depan (default 30 hari)
             $autoDates = $meta['auto_dates'] ?? true;
             if ($autoDates) {
-                $daysAhead = isset($meta['days_ahead']) ? (int)$meta['days_ahead'] : 30;
-                $daysBehind = isset($meta['days_behind']) ? (int)$meta['days_behind'] : 0;
+                $daysAhead = isset($meta['days_ahead']) ? (int) $meta['days_ahead'] : 30;
+                $daysBehind = isset($meta['days_behind']) ? (int) $meta['days_behind'] : 0;
                 $daysBehind = max(0, $daysBehind);
                 $daysAhead = max(1, $daysAhead);
 
@@ -5366,7 +5381,7 @@ if (!function_exists('get_date_selector_options')) {
 
             foreach ($vals as $cVal) {
                 if (is_string($cVal) || is_numeric($cVal)) {
-                    $cValStr = trim((string)$cVal);
+                    $cValStr = trim((string) $cVal);
                     if ($cValStr !== '' && !isset($options[$cValStr])) {
                         $options[$cValStr] = format_indo_date($cValStr, $withDay) ?: $cValStr;
                     }

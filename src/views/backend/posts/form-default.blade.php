@@ -303,9 +303,9 @@
                             {!! help('Tombol ini akan muncul ketika ' . $module->title . ' ini memiliki custom page pada tampilan. Klik untuk mulai mengedit') !!}
                         </a>
                     @endif
-                    <button type="button" onclick="location.href='{{ route(get_post_type()) }}'" class="btn btn-back-soft" data-toggle="tooltip" title="Kembali Ke Index Data">
+                    <a wire:navigate href="{{ route(get_post_type()) }}" class="btn btn-back-soft" data-toggle="tooltip" title="Kembali Ke Index Data">
                         <i class="fa fa-arrow-left mr-1"></i> Kembali
-                    </button>
+</a>
                 </div>
             </div>
 

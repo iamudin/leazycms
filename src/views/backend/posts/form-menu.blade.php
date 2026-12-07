@@ -502,8 +502,8 @@
     @push('scripts')
         <script>
 
-            const inputs = document.getElementById('link_target');
-            const listBox = document.getElementById('autocomplete-list');
+            var inputs = document.getElementById('link_target');
+            var listBox = document.getElementById('autocomplete-list');
 
             inputs.addEventListener('input', function () {
                 let query = this.value.trim();

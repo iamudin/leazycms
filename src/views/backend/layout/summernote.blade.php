@@ -1086,7 +1086,10 @@
     }
 
     var _tblStyleTarget = { table: null, tr: null, td: null };
-    let currentImage = null;
+    // Pakai var (bukan let/const) di level teratas: script ini dijalankan ulang saat
+    // navigasi wire:navigate, dan let/const global yang dideklarasi ulang membuat
+    // seluruh script gagal (SyntaxError) sehingga summernote tidak diinisialisasi.
+    var currentImage = null;
 
     $(document).ready(function () {
         $(document).on('mousedown', '.note-editable img', function () {

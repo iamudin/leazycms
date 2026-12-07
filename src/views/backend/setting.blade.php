@@ -11,8 +11,8 @@
                             <button name="save_setting" value="true" class="btn btn-primary btn-sm"> <i class="fa fa-save"
                                     aria-hidden></i> Simpan</button>
                         @endif
-                        <a href="{{ route('panel.dashboard') }}" class="btn btn-danger btn-sm"> <i class="fa fa-undo"
-                                aria-hidden></i> Kembali</a>
+                        <a wire:navigate href="{{ route('panel.dashboard') }}" class="btn btn-danger btn-sm"> <i
+                                class="fa fa-undo" aria-hidden></i> Kembali</a>
                     </div>
                 </h3>
                 @include('cms::backend.layout.error')
@@ -205,13 +205,16 @@
                                         @else
                                             <div class="list-group-item py-2">
                                                 <div class="pull-right">
-                                                    <input name="{{ $r[1] }}" data-width="100" {{ get_option($r[1]) == 'Y' ? 'checked' : '' }} title="Ubah status" type="checkbox"
-                                                        class="toggle-status" data-on="Active" data-off="Inactive" data-toggle="toggle"
-                                                        data-onstyle="outline-success" data-offstyle="outline-danger" data-size="sm">
+                                                    <input name="{{ $r[1] }}" data-width="100" {{ get_option($r[1]) == 'Y' ? 'checked' : '' }}
+                                                        title="Ubah status" type="checkbox" class="toggle-status" data-on="Active"
+                                                        data-off="Inactive" data-toggle="toggle" data-onstyle="outline-success"
+                                                        data-offstyle="outline-danger" data-size="sm">
                                                 </div>
                                                 <strong for="" class="text-muted">{{ $r[0] }}</strong>
                                                 @if ($r[1] == 'disable_search')
-                                                    <small class="text-muted d-block" style="font-size: 11px;">Jika aktif, fitur pencarian di front end dinonaktifkan &amp; akses langsung ke <code>/search/*</code> otomatis 404.</small>
+                                                    <small class="text-muted d-block" style="font-size: 11px;">Jika aktif, fitur pencarian di
+                                                        front end dinonaktifkan &amp; akses langsung ke <code>/search/*</code> otomatis
+                                                        404.</small>
                                                 @endif
                                             </div>
                                         @endif
@@ -240,18 +243,16 @@
                                         Optimasi Media (Compress & Resize)</h6>
                                     <small for="" class="text-muted">Resolusi Lebar Maksimal Gambar (Max Width)</small>
                                     <div class="input-group mb-1">
-                                        <input type="text"
-                                            oninput="this.value = this.value.replace(/[^0-9]/g, '');"
-                                            class="form-control form-control-sm"
-                                            placeholder="1500"
-                                            name="max_image_width"
+                                        <input type="text" oninput="this.value = this.value.replace(/[^0-9]/g, '');"
+                                            class="form-control form-control-sm" placeholder="1500" name="max_image_width"
                                             value="{{ get_option('max_image_width', 1500) }}">
                                         <div class="input-group-append">
                                             <span class="input-group-text font-weight-bold" style="font-size: 11px;">Pixel (px)</span>
                                         </div>
                                     </div>
                                     <small class="text-muted d-block mb-3" style="font-size: 11px;">
-                                        Batas resolusi lebar (width) maksimal saat gambar dikompresi otomatis ke format WebP saat upload media. Nilai default: <code>1500</code> px.
+                                        Batas resolusi lebar (width) maksimal saat gambar dikompresi otomatis ke format WebP saat upload
+                                        media. Nilai default: <code>1500</code> px.
                                     </small>
 
                                     @if (!app()->routesAreCached())
@@ -365,7 +366,7 @@
                                             readonly style="background-color: #f1f5f9;">
                                     </div>
                                     <small class="text-muted">Subdomain asli yang diberikan saat pertama kali mendaftar.</small>
-                                </div>                                @php
+                                </div> @php
                                     $currentParkedDomain = get_option('parked_domain');
                                     $parkedStatus = get_option('parked_domain_status');
                                     $parkedVerifiedAt = get_option('parked_domain_verified_at');
@@ -377,7 +378,9 @@
                                         <i class="fa fa-check-circle fa-2x mr-3 text-success"></i>
                                         <div>
                                             <strong>Domain Kustom Terverifikasi & Aktif!</strong>
-                                            <div class="small">Domain <code>{{ $currentParkedDomain }}</code> telah berhasil diverifikasi dan terhubung ke website Anda {{ $parkedVerifiedAt ? 'sejak ' . $parkedVerifiedAt : '' }}.</div>
+                                            <div class="small">Domain <code>{{ $currentParkedDomain }}</code> telah berhasil diverifikasi
+                                                dan terhubung ke website Anda {{ $parkedVerifiedAt ? 'sejak ' . $parkedVerifiedAt : '' }}.
+                                            </div>
                                         </div>
                                     </div>
                                 @elseif (!empty($currentParkedDomain) && $parkedStatus === 'failed')
@@ -385,27 +388,35 @@
                                         <i class="fa fa-exclamation-circle fa-2x mr-3 text-danger"></i>
                                         <div>
                                             <strong>Verifikasi DNS TXT Tertunda / Gagal</strong>
-                                            <div class="small">Record verifikasi belum terdeteksi. Silakan periksa pengaturan TXT record pada DNS domain Anda dan klik <em>Cek & Verifikasi Domain</em> kembali.</div>
+                                            <div class="small">Record verifikasi belum terdeteksi. Silakan periksa pengaturan TXT record
+                                                pada DNS domain Anda dan klik <em>Cek & Verifikasi Domain</em> kembali.</div>
                                         </div>
                                     </div>
                                 @endif
 
                                 <div class="form-group mb-3">
-                                    <label class="font-weight-bold text-dark small mb-1">Domain Kustom / Parkir Domain (Custom Domain)</label>
+                                    <label class="font-weight-bold text-dark small mb-1">Domain Kustom / Parkir Domain (Custom
+                                        Domain)</label>
                                     <div class="input-group">
                                         <div class="input-group-prepend">
                                             <span class="input-group-text bg-white"><i class="fa fa-globe text-primary"></i></span>
                                         </div>
-                                        <input type="text" name="parked_domain" id="input_parked_domain" class="form-control font-weight-bold"
+                                        <input type="text" name="parked_domain" id="input_parked_domain"
+                                            class="form-control font-weight-bold"
                                             placeholder="contoh: namasekolah.sch.id atau bisnisanda.com"
                                             value="{{ $currentParkedDomain }}">
                                         <div class="input-group-append">
-                                            <button type="button" class="btn btn-primary" id="btn-verify-domain" onclick="verifyCustomDomain()">
-                                                <i class="fa fa-shield" id="icon-verify-domain"></i> <span id="text-verify-domain">Cek & Verifikasi Domain</span>
+                                            <button type="button" class="btn btn-primary" id="btn-verify-domain"
+                                                onclick="verifyCustomDomain()">
+                                                <i class="fa fa-shield" id="icon-verify-domain"></i> <span id="text-verify-domain">Cek &
+                                                    Verifikasi Domain</span>
                                             </button>
                                         </div>
                                     </div>
-                                    <small class="text-muted d-block mt-1">Masukkan nama domain kustom pribadi tanpa <code>http://</code> atau <code>https://</code>. <em>Dilarang menggunakan subdomain dari {{ parse_url(config('app.url'), PHP_URL_HOST) }}</em>. Kosongkan lalu klik <strong>Simpan Perubahan</strong> jika ingin kembali menggunakan subdomain bawaan.</small>
+                                    <small class="text-muted d-block mt-1">Masukkan nama domain kustom pribadi tanpa
+                                        <code>http://</code> atau <code>https://</code>. <em>Dilarang menggunakan subdomain dari
+                                            {{ parse_url(config('app.url'), PHP_URL_HOST) }}</em>. Kosongkan lalu klik <strong>Simpan
+                                            Perubahan</strong> jika ingin kembali menggunakan subdomain bawaan.</small>
                                 </div>
 
                                 <div class="card bg-light border p-3 rounded mb-3">
@@ -413,7 +424,9 @@
                                         <i class="fa fa-server text-danger mr-1"></i> Panduan Konfigurasi DNS di Registrar Domain Anda:
                                     </h6>
                                     <p class="small text-muted mb-2">
-                                        Sebelum domain dapat aktif dan disimpan, Anda <strong>wajib melakukan verifikasi kepemilikan domain</strong> dengan menambahkan DNS record berikut pada DNS Management registrar domain Anda:
+                                        Sebelum domain dapat aktif dan disimpan, Anda <strong>wajib melakukan verifikasi kepemilikan
+                                            domain</strong> dengan menambahkan DNS record berikut pada DNS Management registrar domain
+                                        Anda:
                                     </p>
                                     <div class="table-responsive bg-white rounded border">
                                         <table class="table table-sm table-bordered m-0 small">
@@ -429,8 +442,11 @@
                                                 <tr class="table-warning">
                                                     <td><span class="badge badge-warning">TXT</span></td>
                                                     <td><code>_webprofile</code></td>
-                                                    <td><code style="word-break: break-all;">wp-domain-verification={{ $parkedToken }}</code></td>
-                                                    <td><strong>Wajib untuk verifikasi</strong> kepemilikan domain (klik tombol <em>Cek & Verifikasi Domain</em> di atas)</td>
+                                                    <td><code
+                                                            style="word-break: break-all;">wp-domain-verification={{ $parkedToken }}</code>
+                                                    </td>
+                                                    <td><strong>Wajib untuk verifikasi</strong> kepemilikan domain (klik tombol <em>Cek
+                                                            & Verifikasi Domain</em> di atas)</td>
                                                 </tr>
                                                 <tr>
                                                     <td><span class="badge badge-primary">A Record</span></td>
@@ -449,7 +465,9 @@
                                         </table>
                                     </div>
                                     <div class="alert alert-warning small mt-2 mb-0 py-2">
-                                        <i class="fa fa-exclamation-triangle"></i> <strong>Catatan Otomatis:</strong> Setelah domain berhasil diverifikasi dan tersimpan, pengunjung yang mengakses subdomain bawaan lama akan <strong>otomatis dialihkan (redirect)</strong> ke domain kustom Anda.
+                                        <i class="fa fa-exclamation-triangle"></i> <strong>Catatan Otomatis:</strong> Setelah domain
+                                        berhasil diverifikasi dan tersimpan, pengunjung yang mengakses subdomain bawaan lama akan
+                                        <strong>otomatis dialihkan (redirect)</strong> ke domain kustom Anda.
                                     </div>
                                 </div>
                             </div>
@@ -582,7 +600,7 @@
                         _token: "{{ csrf_token() }}",
                         domain: domainVal
                     },
-                    success: function(res) {
+                    success: function (res) {
                         btn.prop('disabled', false);
                         icon.attr('class', 'fa fa-check-circle');
                         text.text('Terverifikasi');
@@ -592,11 +610,11 @@
                         } else {
                             alert(msg);
                         }
-                        setTimeout(function() {
+                        setTimeout(function () {
                             location.reload();
                         }, 1200);
                     },
-                    error: function(xhr) {
+                    error: function (xhr) {
                         btn.prop('disabled', false);
                         icon.attr('class', 'fa fa-shield');
                         text.text(origText);

@@ -4,7 +4,7 @@
         <div class="col-lg-12 mb-3">
             <h3 style="font-weight:normal;float:left"><i class="fa fa-shield-alt" aria-hidden="true"></i> Blocked IP</h3>
             <div class="pull-right">
-                <a href="{{ route('panel.dashboard') }}" class="btn btn-danger btn-sm"><i class="fa fa-undo"
+                <a wire:navigate href="{{ route('panel.dashboard') }}" class="btn btn-danger btn-sm"><i class="fa fa-undo"
                         aria-hidden="true"></i> Kembali</a>
             </div>
         </div>

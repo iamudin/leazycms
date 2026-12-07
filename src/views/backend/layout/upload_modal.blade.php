@@ -253,9 +253,9 @@
 </div>
 
 <script>
-    let currentFileInput = null;
-    let currentFileWrapper = null;
-    let currentTextInput = null;
+    var currentFileInput = null;
+    var currentFileWrapper = null;
+    var currentTextInput = null;
     window.currentSummernoteObj = null;
     window.gmediaTags = window.gmediaTags || {};
 

@@ -888,18 +888,18 @@
         </script>
         <script>
             // State Media Manager
-            let currentCategory = 'all';
-            let currentExtension = 'all';
-            let currentSearch = '';
-            let currentSort = 'time_desc';
-            let currentHost = '{{ request('host', 'all') }}';
-            let currentPage = 1;
-            let lastPage = 1;
-            let isLoading = false;
-            let cropper = null;
-            let activeEditingFile = null;
-            let currentPreviewUrl = '';
-            let tenantDiskLimit = @json($diskInfo ?? null);
+            var currentCategory = 'all';
+            var currentExtension = 'all';
+            var currentSearch = '';
+            var currentSort = 'time_desc';
+            var currentHost = '{{ request('host', 'all') }}';
+            var currentPage = 1;
+            var lastPage = 1;
+            var isLoading = false;
+            var cropper = null;
+            var activeEditingFile = null;
+            var currentPreviewUrl = '';
+            var tenantDiskLimit = @json($diskInfo ?? null);
 
             function formatFileSize(bytes) {
                 if (!bytes || bytes <= 0) return '0 B';
@@ -950,7 +950,7 @@
                 }
             }
 
-            const ROUTES = {
+            var ROUTES = {
                 list: "{{ route('media-manager.list') }}",
                 upload: "{{ route('media-manager.upload') }}",
                 checkUsage: "{{ url(admin_path() . '/media-manager/check-usage') }}",
@@ -1407,7 +1407,7 @@
             // ==========================================
             // PREVIEW MODAL
             // ==========================================
-            const mmExtensions = {
+            var mmExtensions = {
                 image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'ico', 'svg'],
                 pdf: ['pdf'],
                 video: ['mp4', 'webm', 'ogg', 'mkv', 'avi', 'mov'],
@@ -1786,8 +1786,8 @@
                 cropper.rotate(deg);
             }
 
-            let scaleX = 1;
-            let scaleY = 1;
+            var scaleX = 1;
+            var scaleY = 1;
             function flipEditor(axis) {
                 if (!cropper) return;
                 if (axis === 'x') {

@@ -5,7 +5,7 @@
             <h3 id="page-title-text" style="font-weight:normal;float:left"><i class="fa fa-globe" aria-hidden="true"></i>
                 {{ $tenant ? 'Edit Tenant' : 'Tambah Tenant' }}</h3>
             <div class="pull-right">
-                <a href="{{ route('tenant.index') }}" class="btn btn-danger btn-sm"> <i class="fa fa-undo" aria-hidden></i>
+                <a wire:navigate href="{{ route('tenant.index') }}" class="btn btn-danger btn-sm"> <i class="fa fa-undo" aria-hidden></i>
                     Batal</a>
             </div>
         </div>

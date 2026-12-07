@@ -100,7 +100,7 @@
 }
 </style>
 <!-- Navbar-->
-<header class="app-header"><a href="{{ route('panel.dashboard') }}" class="app-header__logo"
+<header class="app-header"><a wire:navigate href="{{ route('panel.dashboard') }}" class="app-header__logo"
         style="color: var(--header-font, #fff) !important; background:transparent">
 
             @if(get_option('logo') && media(get_option('logo'))->isExists())
@@ -144,10 +144,10 @@
             <ul class="dropdown-menu settings-menu dropdown-menu-right">
                 @if(request()->user()->level=='admin')
 
-                <li><a class="dropdown-item" href="{{ route('setting') }}"><i class="fa fa-gear fa-lg"></i> Setting</a>
+                <li><a wire:navigate class="dropdown-item" href="{{ route('setting') }}"><i class="fa fa-gear fa-lg"></i> Setting</a>
                 </li>
 @endif
-                <li><a class="dropdown-item" href="{{ route('user.account') }}"><i class="fa fa-user fa-lg"></i> Profile</a>
+                <li><a wire:navigate class="dropdown-item" href="{{ route('user.account') }}"><i class="fa fa-user fa-lg"></i> Profile</a>
                 </li>
 
 

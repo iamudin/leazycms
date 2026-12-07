@@ -728,13 +728,13 @@ class PostController extends Controller implements HasMiddleware
                 switch ($type) {
                     case 'currency':
                         $val = $request->$fieldname;
-                        $custom_field[$fieldname] = ($val !== null && $val !== '') ? preg_replace('/[^0-9]/', '', (string)$val) : null;
+                        $custom_field[$fieldname] = ($val !== null && $val !== '') ? preg_replace('/[^0-9]/', '', (string) $val) : null;
                         break;
                     case 'toggle':
                         $val = $request->$fieldname;
                         $onText = is_array($meta) ? ($meta['on'] ?? 'True') : ($meta->on ?? 'True');
-                        $onLower = strtolower(trim((string)$onText));
-                        $valLower = strtolower(trim((string)$val));
+                        $onLower = strtolower(trim((string) $onText));
+                        $valLower = strtolower(trim((string) $val));
                         $custom_field[$fieldname] = (in_array($valLower, ['true', '1', 'on', 'yes', $onLower], true) || $val === true || $val === 1) ? 'true' : 'false';
                         break;
                     case 'file':
@@ -761,7 +761,7 @@ class PostController extends Controller implements HasMiddleware
                             $cleanVals = [];
                             foreach ($val as $item) {
                                 if (is_string($item) || is_numeric($item)) {
-                                    $trimmed = trim(strip_tags((string)$item));
+                                    $trimmed = trim(strip_tags((string) $item));
                                     if ($trimmed !== '') {
                                         $cleanVals[] = $trimmed;
                                     }
@@ -1026,9 +1026,9 @@ class PostController extends Controller implements HasMiddleware
             $type = is_array($meta) ? ($meta['type'] ?? null) : (is_object($meta) ? ($meta->type ?? null) : null);
             if ($type === 'date-selector') {
                 $fKey = _us($cf[0]);
-                $metaArr = is_array($meta) ? $meta : (is_object($meta) ? (array)$meta : []);
+                $metaArr = is_array($meta) ? $meta : (is_object($meta) ? (array) $meta : []);
                 $hasPredefined = !empty($metaArr['dates']) || !empty($metaArr['options']) || !empty($metaArr['data']) || !empty($metaArr['values']) || !empty($metaArr['start_date']) || !empty($metaArr['from']);
-                $allowTags = isset($metaArr['tags']) ? (bool)$metaArr['tags'] : (isset($metaArr['allow_custom']) ? (bool)$metaArr['allow_custom'] : !$hasPredefined);
+                $allowTags = isset($metaArr['tags']) ? (bool) $metaArr['tags'] : (isset($metaArr['allow_custom']) ? (bool) $metaArr['allow_custom'] : !$hasPredefined);
                 $placeholder = $metaArr['placeholder'] ?? ('-- Pilih ' . $cf[0] . ' --');
 
                 $date_selector_meta[$fKey] = [
@@ -1227,7 +1227,7 @@ class PostController extends Controller implements HasMiddleware
                             $rawVal = $decoded;
                         }
                     }
-                    $selectedValues = is_array($rawVal) ? $rawVal : ($rawVal !== '' && $rawVal !== null ? (array)$rawVal : []);
+                    $selectedValues = is_array($rawVal) ? $rawVal : ($rawVal !== '' && $rawVal !== null ? (array) $rawVal : []);
                     $selectedValues = array_values(array_filter(array_map('trim', array_map('strval', $selectedValues))));
                     sort($selectedValues);
 
@@ -1285,8 +1285,8 @@ class PostController extends Controller implements HasMiddleware
                     $offText = $toggle_meta[$field]['off'] ?? 'False';
                     $onStyle = $toggle_meta[$field]['onstyle'] ?? 'outline-success';
                     $offStyle = $toggle_meta[$field]['offstyle'] ?? 'outline-danger';
-                    $onLower = strtolower(trim((string)$onText));
-                    $valLower = strtolower(trim((string)$rawVal));
+                    $onLower = strtolower(trim((string) $onText));
+                    $valLower = strtolower(trim((string) $rawVal));
                     $isChecked = in_array($valLower, ['true', '1', 'on', 'yes', $onLower], true) || $rawVal === true;
                     return '<input type="checkbox"
                         class="toggle-custom-field btn btn-primary"
@@ -1418,9 +1418,9 @@ class PostController extends Controller implements HasMiddleware
 
                 // Default
                 if (is_array($value)) {
-                    return '<span>' . e(implode(', ', array_map(fn($v) => is_scalar($v) ? (string)$v : json_encode($v), $value))) . '</span>';
+                    return '<span>' . e(implode(', ', array_map(fn($v) => is_scalar($v) ? (string) $v : json_encode($v), $value))) . '</span>';
                 }
-                return '<span>' . e(Str::limit(strip_tags((string)$value), 30)) . '</span>';
+                return '<span>' . e(Str::limit(strip_tags((string) $value), 30)) . '</span>';
             });
         }
 
@@ -1465,7 +1465,7 @@ class PostController extends Controller implements HasMiddleware
             $btn = '<div class="btn-group float-right">';
             $btn .= $current_module->web->detail == true && $row->status == "publish" ? '<a title="Lihat di website" href="' . $row->link . '" target="_blank"  class="btn btn-primary btn-sm"> <i class="fa fa-globe"></i></a>' : '';
             if (empty($row->deleted_at)) {
-                $btn .= Route::has($row->type . '.edit') ? '<a title="Edit data" href="' . route(get_post_type() . '.edit', $row->id) . '"  class="btn btn-warning btn-sm"> <i class="fa fa-edit"></i> </a>' : '';
+                $btn .= Route::has($row->type . '.edit') ? '<a wire:navigate title="Edit data" href="' . route(get_post_type() . '.edit', $row->id) . '"  class="btn btn-warning btn-sm"> <i class="fa fa-edit"></i> </a>' : '';
                 $hasPrintLayout = !empty(is_array($current_module->datatable ?? null) ? ($current_module->datatable['print_layout'] ?? null) : ($current_module->datatable->print_layout ?? null));
                 if ($hasPrintLayout) {
                     $printRoute = Route::has(get_post_type() . '.print_detail') ? route(get_post_type() . '.print_detail', $row->id) : route('post.print_detail', $row->id);
@@ -1719,8 +1719,8 @@ class PostController extends Controller implements HasMiddleware
         }
 
         $val = $request->value;
-        $valLower = strtolower(trim((string)$val));
-        $onLower = strtolower(trim((string)$onText));
+        $valLower = strtolower(trim((string) $val));
+        $onLower = strtolower(trim((string) $onText));
         $boolVal = (in_array($valLower, ['true', '1', 'on', 'yes', $onLower], true) || $val === true || $val === 1) ? 'true' : 'false';
 
         $data_field = $post->data_field ?? [];
@@ -1794,7 +1794,7 @@ class PostController extends Controller implements HasMiddleware
         $val = [];
         foreach ($rawVal as $item) {
             if (is_string($item) || is_numeric($item)) {
-                $itemClean = trim(strip_tags((string)$item));
+                $itemClean = trim(strip_tags((string) $item));
                 if ($itemClean !== '') {
                     $val[] = $itemClean;
                 }

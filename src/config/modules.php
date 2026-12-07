@@ -1637,6 +1637,8 @@ return [
     'sub_app_enabled' => env('SUB_APP_ENABLED', false),
     'multitenant_installed' => env('MULTITENANT_INSTALLED', false),
     'cloud_key' => env('CLOUD_TEMPLATE_KEY', null),
-    'allow_parking_domain' => env('ALLOW_PARKING_DOMAIN', true)
+    'allow_parking_domain' => env('ALLOW_PARKING_DOMAIN', true),
+    // Uji coba navigasi SPA panel admin (butuh livewire/livewire terpasang)
+    'spa_navigate' => env('CMS_SPA_NAVIGATE', false),
 ];
 //hanya untuk configßß

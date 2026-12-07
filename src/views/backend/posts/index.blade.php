@@ -40,10 +40,10 @@
             ->when(!$canSeeAll, fn($q) => $q->whereBelongsTo($user))
             ->withTrashed()
             ->selectRaw("
-                                                                                                                                                              SUM(deleted_at IS NULL AND status = 'publish') as publish,
-                                                                                                                                                              SUM(deleted_at IS NULL AND status = 'draft') as draft,
-                                                                                                                                                              SUM(deleted_at IS NOT NULL) as trash
-                                                                                                                                                          ")->first();
+                                                                                                                                                                                  SUM(deleted_at IS NULL AND status = 'publish') as publish,
+                                                                                                                                                                                  SUM(deleted_at IS NULL AND status = 'draft') as draft,
+                                                                                                                                                                                  SUM(deleted_at IS NOT NULL) as trash
+                                                                                                                                                                              ")->first();
 
           $publish = $counts->publish ?? 0;
           $draft = $counts->draft ?? 0;
@@ -82,7 +82,7 @@
         </div>
         @if(current_module()->form->category)
           @if(auth()->user()->isAdmin() || !auth()->user()->hasRole('category' . current_module()->name, 'index', true))
-            <a href="{{ route(get_post_type() . '.category') }}" class="col-6 col-md-4 col-lg-3 mb-3"
+            <a wire:navigate href="{{ route(get_post_type() . '.category') }}" class="col-6 col-md-4 col-lg-3 mb-3"
               style="text-decoration: none;">
               <div
                 style="position: relative; overflow: hidden; background: linear-gradient(135deg, #6f42c1 0%, #59359a 100%); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: none; transition: all 0.2s;"
@@ -119,7 +119,8 @@
     </div>
     <div class="col-lg-12">
       @include('cms::backend.layout.error')
-      <div class="d-flex flex-wrap align-items-center justify-content-between mb-3" style="position: relative; z-index: 10; gap: 10px;">
+      <div class="d-flex flex-wrap align-items-center justify-content-between mb-3"
+        style="position: relative; z-index: 10; gap: 10px;">
         <div class="bulkaction" style="display: none;">
           <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
             <span class="badge badge-primary px-2 py-1 font-weight-bold" id="bulk-selected-badge"
@@ -147,25 +148,26 @@
           @endif
           @if(Route::has(get_post_type() . '.create'))
             @if(auth()->user()->isAdmin() || !auth()->user()->hasRole(get_post_type(), 'create', true))
-              <a href="{{route(get_post_type() . '.create')}}" class="btn btn-primary btn-sm d-inline-flex align-items-center">
+              <a wire:navigate href="{{route(get_post_type() . '.create')}}"
+                class="btn btn-primary btn-sm d-inline-flex align-items-center">
                 <i class="fa fa-plus mr-1" aria-hidden="true"></i> Tambah {{ $module->title }} Baru
               </a>
             @endif
           @endif
           @if(in_array('delete', $module->route) && (auth()->user()->isAdmin() || !auth()->user()->hasRole(get_post_type(), 'delete', true)))
-            <button type="button" id="btn-restore-all-trigger"
-              class="btn btn-info btn-sm d-none align-items-center"
-              data-toggle="modal" data-target="#modal-restore-all"
-              title="Pulihkan semua data yang berada di kotak sampah">
+            <button type="button" id="btn-restore-all-trigger" class="btn btn-info btn-sm d-none align-items-center"
+              data-toggle="modal" data-target="#modal-restore-all" title="Pulihkan semua data yang berada di kotak sampah">
               <i class="fas fa-trash-restore mr-1"></i> Pulihkan Semua Data
             </button>
           @endif
           <div class="btn-group filter-action-group" role="group">
-            <button type="button" class="btn btn-sm btn-warning d-inline-flex align-items-center" data-toggle="modal" data-target="#filter-modal">
+            <button type="button" class="btn btn-sm btn-warning d-inline-flex align-items-center" data-toggle="modal"
+              data-target="#filter-modal">
               <i class="fas fa-filter mr-1"></i> Filter
             </button>
             @if(in_array('delete', $module->route) && (auth()->user()->isAdmin() || !auth()->user()->hasRole(get_post_type(), 'delete', true)))
-              <button type="button" class="btn btn-sm btn-warning dropdown-toggle dropdown-toggle-split d-inline-flex align-items-center justify-content-center"
+              <button type="button"
+                class="btn btn-sm btn-warning dropdown-toggle dropdown-toggle-split d-inline-flex align-items-center justify-content-center"
                 data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Opsi lainnya">
                 <span class="sr-only">Toggle Dropdown</span>
               </button>
@@ -190,7 +192,7 @@
           box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
         }
 
-        .filter-action-group > .btn-warning {
+        .filter-action-group>.btn-warning {
           background: transparent !important;
           color: #212529 !important;
           box-shadow: none !important;
@@ -198,12 +200,12 @@
           transition: background-color 0.2s ease;
         }
 
-        .filter-action-group > .btn-warning:hover,
-        .filter-action-group > .btn-warning:focus {
+        .filter-action-group>.btn-warning:hover,
+        .filter-action-group>.btn-warning:focus {
           background: rgba(0, 0, 0, 0.07) !important;
         }
 
-        .filter-action-group > .dropdown-toggle-split {
+        .filter-action-group>.dropdown-toggle-split {
           margin-left: 0 !important;
           border-left: 1px solid rgba(0, 0, 0, 0.14) !important;
           padding-left: 0.5rem !important;
@@ -567,7 +569,7 @@
         let ext = $(this).data('ext');
         let tag = $(this).data('tag') || (window.gmediaTags && window.gmediaTags[file.split('/').pop().split('?')[0]]) || '';
         if (!tag && $(this).data('size') && typeof window.gmediaMd5 === 'function') {
-            tag = window.gmediaMd5(String($(this).data('size')));
+          tag = window.gmediaMd5(String($(this).data('size')));
         }
         let tagParam = tag ? (file.includes('?') ? '&tag=' + tag : '?tag=' + tag) : '';
         let url = file + tagParam;
@@ -588,13 +590,13 @@
         } else {
 
           content = `
-                                                                                                                                                                                                                                                                                                                                                                              <div class="text-center">
-                                                                                                                                                                                                                                                                                                                                                                                  <p>File tidak dapat dilihat.</p>
-                                                                                                                                                                                                                                                                                                                                                                                  <a href="${url}" class="btn btn-primary" download>
-                                                                                                                                                                                                                                                                                                                                                                                      Download File
-                                                                                                                                                                                                                                                                                                                                                                                  </a>
-                                                                                                                                                                                                                                                                                                                                                                              </div>
-                                                                                                                                                                                                                                                                                                                                                                          `;
+                                                                                                                                                                                                                                                                                                                                                                                      <div class="text-center">
+                                                                                                                                                                                                                                                                                                                                                                                          <p>File tidak dapat dilihat.</p>
+                                                                                                                                                                                                                                                                                                                                                                                          <a href="${url}" class="btn btn-primary" download>
+                                                                                                                                                                                                                                                                                                                                                                                              Download File
+                                                                                                                                                                                                                                                                                                                                                                                          </a>
+                                                                                                                                                                                                                                                                                                                                                                                      </div>
+                                                                                                                                                                                                                                                                                                                                                                                  `;
         }
 
         $('#mediaContent').html(content);
@@ -650,20 +652,20 @@
                   if (c.link) contactHtml += `<a href="${c.link}" target="_blank" class="text-muted ml-1" title="${c.link}"><i class="fa fa-link"></i></a>`;
 
                   $("#commentList").append(`
-                                                                      <li class="list-group-item">
-                                                                        <strong>
-                                                                          <i class="fa fa-user"></i> ${c.name} ${contactHtml}
-                                                                          <span class="float-right ml-2"> <code><i class="fa fa-calendar"></i> ${new Date(c.created_at).toLocaleDateString("id-ID", {
+                                                                              <li class="list-group-item">
+                                                                                <strong>
+                                                                                  <i class="fa fa-user"></i> ${c.name} ${contactHtml}
+                                                                                  <span class="float-right ml-2"> <code><i class="fa fa-calendar"></i> ${new Date(c.created_at).toLocaleDateString("id-ID", {
                     day: "numeric", month: "long", year: "numeric"
                   }) + " " + new Date(c.created_at).toLocaleTimeString("id-ID", {
                     hour: "2-digit", minute: "2-digit"
                   })}</code></span>
-                                                                        </strong>
-                                                                        <br>
-                                                                        <div style="font-size:0.9em; margin-top:5px;">${c.content}</div>
-                                                                        ${metaHtml}
-                                                                      </li>
-                                                                    `);
+                                                                                </strong>
+                                                                                <br>
+                                                                                <div style="font-size:0.9em; margin-top:5px;">${c.content}</div>
+                                                                                ${metaHtml}
+                                                                              </li>
+                                                                            `);
                 });
 
                 // Render pagination
@@ -1148,7 +1150,7 @@
             @if(config('modules.multisite_enabled') && is_main_domain())
               postData.tenant_id = $("#tenant_id").val();
             @endif
-          }
+                  }
           return postData;
         }
 
