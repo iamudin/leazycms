@@ -33,7 +33,7 @@ class SpaNavigate
     {
         $html = (string) $html;
 
-        if ($html === '' || ! static::enabled() || ! static::isNavigateRequest()) {
+        if ($html === '' || !static::enabled() || !static::isNavigateRequest()) {
             return $html;
         }
 
@@ -52,7 +52,7 @@ class SpaNavigate
             if (preg_match('#\btype\s*=\s*(["\']?)([^"\'\s>]+)\1#i', $attrs, $t)) {
                 $type = strtolower($t[2]);
 
-                if (! in_array($type, ['text/javascript', 'application/javascript', 'module'], true)) {
+                if (!in_array($type, ['text/javascript', 'application/javascript', 'module'], true)) {
                     return $m[0]; // JSON, template, dll. biarkan.
                 }
 
@@ -89,7 +89,7 @@ class SpaNavigate
     {
         $file = dirname(__DIR__) . '/public/' . ltrim($relativePath, '/');
 
-        if (str_contains($relativePath, '..') || ! is_file($file)) {
+        if (str_contains($relativePath, '..') || !is_file($file)) {
             return null;
         }
 
@@ -149,10 +149,10 @@ class SpaNavigate
             return false;
         }
 
-        if (! array_key_exists($template, static::$templateSpa)) {
+        if (!array_key_exists($template, static::$templateSpa)) {
             $path = resource_path('views/template/' . $template . '/theme.json');
             $json = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
-            static::$templateSpa[$template] = is_array($json) && ! empty($json['spa']);
+            static::$templateSpa[$template] = is_array($json) && !empty($json['spa']);
         }
 
         return static::$templateSpa[$template];
@@ -166,18 +166,9 @@ class SpaNavigate
     public static function frontendExcludedPaths(): array
     {
         $paths = [
-            admin_path(), 'login', 'logout', 'register', 'password', 'forgot-password',
-            'reset-password', 'livewire', 'api', 'lz-track', 'lz-tts', 'captcha',
-            'captcha-image', 'favicon',
         ];
 
-        foreach ((array) config('modules.custom_web_route', []) as $route) {
-            $paths[] = explode('{', (string) ($route['path'] ?? ''))[0];
-        }
 
-        $paths = array_map(fn ($p) => strtolower(trim((string) $p, "/ \t")), $paths);
-        $paths = array_unique(array_filter($paths, fn ($p) => $p !== '' && ! str_contains($p, ',')));
-        sort($paths);
 
         // Buang path yang sudah tercakup prefix lain (mis. "e-office/login" oleh "e-office").
         $out = [];
@@ -189,7 +180,7 @@ class SpaNavigate
                     break;
                 }
             }
-            if (! $covered) {
+            if (!$covered) {
                 $out[] = $p;
             }
         }
@@ -208,8 +199,10 @@ class SpaNavigate
      */
     public static function injectFrontend(string $html): string
     {
-        if (! preg_match('#<head\b[^>]*>#i', $html, $head, PREG_OFFSET_CAPTURE)
-            || ! preg_match('#<body\b[^>]*>#i', $html, $body, PREG_OFFSET_CAPTURE)) {
+        if (
+            !preg_match('#<head\b[^>]*>#i', $html, $head, PREG_OFFSET_CAPTURE)
+            || !preg_match('#<body\b[^>]*>#i', $html, $body, PREG_OFFSET_CAPTURE)
+        ) {
             return $html;
         }
 
@@ -258,7 +251,7 @@ class SpaNavigate
             }
 
             $path = $parts['path'] ?? '';
-            if (! preg_match('#^/template/[^/]+/#i', $path) || preg_match('#\.min\.js$#i', $path)) {
+            if (!preg_match('#^/template/[^/]+/#i', $path) || preg_match('#\.min\.js$#i', $path)) {
                 return $tag;
             }
 
