@@ -3,7 +3,9 @@
     "description": "Build Easy Cms Laravel",
     "type": "library",
     "license": "MIT",
-    "keywords": ["PHP"],
+    "keywords": [
+        "PHP"
+    ],
     "autoload": {
         "psr-4": {
             "Leazycms\\Web\\": "src/"
@@ -16,7 +18,6 @@
         }
     ],
     "extra": {
-
         "laravel": {
             "providers": [
                 "Leazycms\\Web\\CmsServiceProvider"
@@ -26,16 +27,16 @@
     "minimum-stability": "stable",
     "require": {
         "leazycms/flc": "*",
-        "yajra/laravel-datatables-oracle":"*",
+        "yajra/laravel-datatables-oracle": "*",
         "intervention/image-laravel": "*",
-        "stevebauman/location":"*",
+        "stevebauman/location": "*",
         "nesbot/carbon": "*",
-        "spatie/laravel-backup":"*",
+        "spatie/laravel-backup": "*",
         "league/flysystem-aws-s3-v3": "*",
-        "opcodesio/log-viewer":"*",
+        "opcodesio/log-viewer": "*",
         "setasign/fpdf": "*",
-        "barryvdh/laravel-dompdf":"*",
-        "setasign/fpdi":"*"
+        "barryvdh/laravel-dompdf": "*",
+        "setasign/fpdi": "*",
+        "livewire/livewire": "*"
     }
-
 }
