@@ -100,6 +100,13 @@ class Web
         if (str($response->headers->get('Content-Type'))->lower() == 'text/html; charset=utf-8') {
             $content = $response->getContent();
 
+            // Navigasi SPA frontend (wire:navigate) untuk template yang mendukung.
+            $spaFront = \Leazycms\Web\Support\SpaNavigate::frontendEnabled()
+                && \Leazycms\Web\Support\SpaNavigate::templatePageRendered()
+                && !is_custom_web_route_matched()
+                && $request->segment(1) != 'docs';
+            $spaNavigateRequest = $spaFront && \Leazycms\Web\Support\SpaNavigate::isNavigateRequest();
+
             $disableSeo = config('modules.disable_dynamic_seo');
             if (!$disableSeo) {
                 $currentRouteName = \Illuminate\Support\Facades\Route::currentRouteName();
@@ -229,10 +236,11 @@ document.addEventListener("lazybeforeunveil", function(e){
             }
 
             if (
-                
+                // Navigasi SPA memakai progress bar Livewire, bukan preloader layar penuh.
+                !$spaNavigateRequest &&
                 strpos($content, '<body') !== false &&
                 strpos($content, 'page-preloader') === false &&
-                strpos($content, 'circular-spinner') === false && 
+                strpos($content, 'circular-spinner') === false &&
                 strpos($content, 'error-code') === false
             ) {
                 $content = preg_replace(
@@ -241,6 +249,12 @@ document.addEventListener("lazybeforeunveil", function(e){
                     $content,
                     1
                 );
+            }
+
+            if ($spaFront) {
+                $content = \Leazycms\Web\Support\SpaNavigate::injectFrontend($content);
+                // HTML untuk request navigate berbeda (script di-defer): jangan sampai tertukar di cache.
+                $response->setVary('X-Livewire-Navigate', false);
             }
 
             if ($request->segment(1) == 'docs') {

@@ -290,6 +290,7 @@ class CmsServiceProvider extends ServiceProvider
         $kernel->appendMiddlewareToGroup('web', RateLimit::class);
 
         $this->registerResources();
+        \Leazycms\Web\Support\SpaNavigate::registerTemplateMarker();
         $this->registerMigrations();
         $this->defineAssetPublishing();
         $this->cmsHandler();

@@ -1640,5 +1640,7 @@ return [
     'allow_parking_domain' => env('ALLOW_PARKING_DOMAIN', true),
     // Uji coba navigasi SPA panel admin (butuh livewire/livewire terpasang)
     'spa_navigate' => env('CMS_SPA_NAVIGATE', false),
+    // Uji coba navigasi SPA frontend; hanya berlaku untuk template dengan "spa": true di theme.json
+    'spa_navigate_frontend' => env('CMS_SPA_FRONTEND', false),
 ];
 //hanya untuk configßß
