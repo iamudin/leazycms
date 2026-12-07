@@ -1091,7 +1091,7 @@ if(!is_main_domain()){
             ['Cache Web Pages', 'cache_web'],
             ['Default JQuery Min', 'default_jquery'],
             ['Jump To Top Button', 'top_button'],
-            ['Accesibility Widget', 'accessibility_widget'],
+            ['Widget Aksesibilitas', 'accessibility_widget'],
             ['Float Button Whatsapp', 'float_btn_whatsapp'],
             ['Disable Pencarian Konten', 'disable_search'],
         ), is_main_domain() ? [['Brand Footer Watermark', 'footer_brand_status']] : []);

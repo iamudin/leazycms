@@ -722,6 +722,7 @@ class TenantController extends Controller implements HasMiddleware
             Cache::forget("tenant:{$activeParkedDomain}:options");
         }
         Cache::forget("tenant:{$tenant->id}:parked_domain");
+        Cache::forget("tenant_domain_{$tenant->id}");
 
         Cache::forget("tenant:{$oldDomain}");
         Cache::forget("tenant:{$domain}");

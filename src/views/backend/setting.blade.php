@@ -211,6 +211,11 @@
                                                         data-offstyle="outline-danger" data-size="sm">
                                                 </div>
                                                 <strong for="" class="text-muted">{{ $r[0] }}</strong>
+                                                @if ($r[1] == 'accessibility_widget')
+                                                    <small class="text-muted d-block" style="font-size: 11px;">Menampilkan tombol aksesibilitas di
+                                                        front end (ukuran teks, kontras, pembaca suara, dll). Nonaktifkan untuk
+                                                        menyembunyikannya.</small>
+                                                @endif
                                                 @if ($r[1] == 'disable_search')
                                                     <small class="text-muted d-block" style="font-size: 11px;">Jika aktif, fitur pencarian di
                                                         front end dinonaktifkan &amp; akses langsung ke <code>/search/*</code> otomatis

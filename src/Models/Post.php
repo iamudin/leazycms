@@ -349,9 +349,31 @@ class Post extends BaseModel
     {
         return $this->created_at->format('Y');
     }
+    /**
+     * URL publik post. Saat multisite aktif, domain diambil dari tenant pemilik post
+     * (atau tenant aktif jika post tidak punya tenant_id): parked domain jika ada,
+     * selain itu domain tenant.
+     */
     public function getLinkAttribute()
     {
-        return !config('modules.multisite_enabled') ? url($this->url ?? '/') : ($this->tenant ? (request()->secure() ? 'https://' : 'http://') . $this->tenant->domain . '/' . $this->url : url($this->url ?? '/'));
+        $path = ltrim((string) ($this->url ?? ''), '/');
+
+        if (!config('modules.multisite_enabled')) {
+            return url($path);
+        }
+
+        $tenantId = $this->tenant_id;
+        if (empty($tenantId) && app()->has('tenant') && function_exists('tenant') && tenant()) {
+            $tenantId = tenant()->id;
+        }
+
+        $domain = Tenant::activeDomainOf($tenantId);
+        if (!$domain || strcasecmp($domain, request()->getHost()) === 0) {
+            return url($path);
+        }
+
+        $scheme = parse_url(url('/'), PHP_URL_SCHEME) ?: 'https';
+        return $scheme . '://' . $domain . ($path !== '' ? '/' . $path : '');
     }
     public function getMonthAttribute()
     {

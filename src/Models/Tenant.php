@@ -27,6 +27,70 @@ class Tenant extends Model
         return $this->hasMany(Post::class, 'tenant_id');
     }
 
+    /**
+     * Parked domain tenant yang aktif (status verified, atau tanpa status untuk data lama).
+     * Memakai cache yang sama dengan IdentifyTenant; cache dibersihkan saat parked domain diubah.
+     */
+    public static function parkedDomainOf($tenantId): ?string
+    {
+        if (empty($tenantId)) {
+            return null;
+        }
+
+        $domain = \Illuminate\Support\Facades\Cache::rememberForever(
+            "tenant:{$tenantId}:parked_domain",
+            function () use ($tenantId) {
+                $status = Option::withoutGlobalScope('tenant')
+                    ->where('tenant_id', $tenantId)
+                    ->where('name', 'parked_domain_status')
+                    ->value('value');
+
+                if ($status !== 'verified' && !is_null($status)) {
+                    return '';
+                }
+
+                return Option::withoutGlobalScope('tenant')
+                    ->where('tenant_id', $tenantId)
+                    ->where('name', 'parked_domain')
+                    ->value('value') ?: '';
+            }
+        );
+
+        return $domain ?: null;
+    }
+
+    /**
+     * Domain publik aktif tenant: parked domain jika ada, selain itu domain tenant.
+     * Disimpan per request agar pemanggilan berulang (mis. $post->link di foreach) tidak
+     * membaca cache berkali-kali.
+     */
+    public static function activeDomainOf($tenantId): ?string
+    {
+        if (empty($tenantId)) {
+            return null;
+        }
+
+        static $resolved = [];
+        if (array_key_exists($tenantId, $resolved)) {
+            return $resolved[$tenantId];
+        }
+
+        $domain = self::parkedDomainOf($tenantId);
+
+        if (!$domain) {
+            $current = app()->has('tenant') && function_exists('tenant') ? tenant() : null;
+            if ($current && $current->id == $tenantId) {
+                $domain = $current->domain;
+            } else {
+                $domain = \Illuminate\Support\Facades\Cache::rememberForever("tenant_domain_{$tenantId}", function () use ($tenantId) {
+                    return self::whereKey($tenantId)->value('domain') ?: '';
+                }) ?: null;
+            }
+        }
+
+        return $resolved[$tenantId] = $domain ?: null;
+    }
+
     public static function resolveByHost(?string $host): ?self
     {
         if (empty($host)) {
