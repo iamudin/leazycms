@@ -138,10 +138,10 @@ class TenantController extends Controller implements HasMiddleware
             })
             ->addColumn('action', function ($row) {
                 $btn = '<div class="btn-group">';
-                $btn .= '<a target="_blank" href="http://' . $row->domain . '" class="btn btn-info btn-sm" title="Kunjungi Website"><i class="fa fa-globe"></i></a>';
+                $btn .= '<a wire:navigate target="_blank" href="http://' . $row->domain . '" class="btn btn-info btn-sm" title="Kunjungi Website"><i class="fa fa-globe"></i></a>';
                 $btn .= $row->id !== 1 ? '<a target="_blank" href="' . route('tenant.login', $row->id) . '" class="btn btn-primary btn-sm " title="Auto Login ke Admin"> <i class="fa fa-sign-in"></i> </a>' : '';
-                $btn .= '<a href="' . route('tenant.edit', $row->id) . '" class="btn btn-warning btn-sm" title="Edit Tenant"><i class="fa fa-edit"></i></a>';
-                $btn .= $row->id !== 1 ? '<button onclick="deleteAlert(\'' . route('tenant.destroy', $row->id) . '\')" class="btn btn-danger btn-sm " title="Hapus Tenant"><i class="fa fa-trash"></i></button>' : '';
+                $btn .= '<a wire:navigate href="' . route('tenant.edit', $row->id) . '" class="btn btn-warning btn-sm" title="Edit Tenant"><i class="fa fa-edit"></i></a>';
+                $btn .= $row->id !== 1 ? '<button  onclick="deleteAlert(\'' . route('tenant.destroy', $row->id) . '\')" class="btn btn-danger btn-sm " title="Hapus Tenant"><i class="fa fa-trash"></i></button>' : '';
                 $btn .= '</div>';
                 return $btn;
             })
@@ -871,17 +871,17 @@ class TenantController extends Controller implements HasMiddleware
             ->where('o.value', $domain)
             ->where(function ($q) {
                 $q->where('o.name', 'like', '%-domain')
-                  ->orWhere('o.name', 'like', '%custom_domain%')
-                  ->orWhere(function ($sub) {
-                      $sub->where('o.name', 'parked_domain')
-                          ->whereNotExists(function ($s) {
-                              $s->select(DB::raw(1))
-                                ->from('options as s_opt')
-                                ->whereColumn('s_opt.tenant_id', 'o.tenant_id')
-                                ->where('s_opt.name', 'parked_domain_status')
-                                ->where('s_opt.value', 'released');
-                          });
-                  });
+                    ->orWhere('o.name', 'like', '%custom_domain%')
+                    ->orWhere(function ($sub) {
+                        $sub->where('o.name', 'parked_domain')
+                            ->whereNotExists(function ($s) {
+                                $s->select(DB::raw(1))
+                                    ->from('options as s_opt')
+                                    ->whereColumn('s_opt.tenant_id', 'o.tenant_id')
+                                    ->where('s_opt.name', 'parked_domain_status')
+                                    ->where('s_opt.value', 'released');
+                            });
+                    });
             });
 
         if ($excludeTenantId) {
@@ -890,7 +890,7 @@ class TenantController extends Controller implements HasMiddleware
                     $q->whereNotNull('o.tenant_id');
                 } else {
                     $q->where('o.tenant_id', '!=', $excludeTenantId)
-                      ->orWhereNull('o.tenant_id');
+                        ->orWhereNull('o.tenant_id');
                 }
             });
         }
@@ -1018,7 +1018,7 @@ class TenantController extends Controller implements HasMiddleware
             <div class="form-group mb-2">
                 <label class="font-weight-bold mb-1">Brand Logo / Icon Master</label>
                 ' . $logoPreviewHtml . '
-                <input value="'. $logoUrl .'" type="text" name="brand_logo" id="brandLogoFileInput" class="form-control-file form-control-sm" placeholder="URL atau path gambar..." onchange="let v=this.value.trim(); if(v && !v.match(/\.(webp|ico|gif|png)$/i)){ alert(\'Format didukung hanya .webp, .ico, .gif, atau .png!\'); this.value=\'\'; }">
+                <input value="' . $logoUrl . '" type="text" name="brand_logo" id="brandLogoFileInput" class="form-control-file form-control-sm" placeholder="URL atau path gambar..." onchange="let v=this.value.trim(); if(v && !v.match(/\.(webp|ico|gif|png)$/i)){ alert(\'Format didukung hanya .webp, .ico, .gif, atau .png!\'); this.value=\'\'; }">
                 <small class="text-muted">Format didukung: PNG, GIF, WEBP, ICO (Rasio 1:1 atau proporsional logo).</small>
             </div>
         </form>
@@ -1108,11 +1108,11 @@ class TenantController extends Controller implements HasMiddleware
             foreach ($ads as $ad) {
                 if (!empty($ad['image'])) {
                     $cleanAds[] = [
-                        'title'    => strip_tags($ad['title'] ?? ''),
-                        'link'     => filter_var($ad['link'] ?? '', FILTER_SANITIZE_URL) ?: '#',
-                        'image'    => strip_tags($ad['image'] ?? ''),
+                        'title' => strip_tags($ad['title'] ?? ''),
+                        'link' => filter_var($ad['link'] ?? '', FILTER_SANITIZE_URL) ?: '#',
+                        'image' => strip_tags($ad['image'] ?? ''),
                         'category' => in_array($ad['category'] ?? '', ['in_article', 'in_feed', 'widget_calendar', 'all']) ? $ad['category'] : 'in_article',
-                        'status'   => isset($ad['status']) && in_array($ad['status'], [1, '1', true, 'true', 'on', 'active'], true) ? 1 : 0,
+                        'status' => isset($ad['status']) && in_array($ad['status'], [1, '1', true, 'true', 'on', 'active'], true) ? 1 : 0,
                     ];
                 }
             }

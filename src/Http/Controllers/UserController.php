@@ -106,7 +106,7 @@ class UserController extends Controller implements HasMiddleware
                 $btn = '<div class="btn-group">';
                 $btn .= '<a target="_blank" href="' . url($row->url ?? '/') . '"  class="btn btn-info btn-sm"><i class="fa fa-globe"></i></a>';
 
-                $btn .= '<a href="' . route('user.edit', $row->id) . '"  class="btn btn-warning btn-sm"><i class="fa fa-pencil"></i></a>';
+                $btn .= '<a wire:navigate href="' . route('user.edit', $row->id) . '"  class="btn btn-warning btn-sm"><i class="fa fa-pencil"></i></a>';
                 $btn .= $row->posts->count() == 0 ? '<button onclick="deleteAlert(\'' . route('user.destroy', $row->id) . '\')" class="btn btn-danger btn-sm"><i class="fa fa-trash"></i></button>' : '';
                 $btn .= '</div>';
                 return $btn;

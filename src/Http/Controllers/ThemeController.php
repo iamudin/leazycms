@@ -43,7 +43,7 @@ class ThemeController extends Controller implements HasMiddleware
             ->addIndexColumn()
             ->addColumn('action', function ($row) {
                 $btn = '<div class="btn-group">';
-                $btn .= '<a href="' . route('theme.edit', $row->id) . '" class="btn btn-warning btn-sm " title="Edit"><i class="fa  fa-edit"></i></a>';
+                $btn .= '<a  wire:navigate href="' . route('theme.edit', $row->id) . '" class="btn btn-warning btn-sm " title="Edit"><i class="fa  fa-edit"></i></a>';
                 $btn .= '<button onclick="updateTheme(' . $row->id . ')" class="btn btn-info btn-sm " title="Update dari Git"><i class="fa fa-refresh"></i></button>';
                 $btn .= '<button onclick="deleteAlert(\'' . route('theme.destroy', $row->id) . '\')" class="btn btn-danger btn-sm " title="Hapus"><i class="fa fa-trash"></i></button>';
                 $btn .= '</div>';
@@ -113,7 +113,7 @@ class ThemeController extends Controller implements HasMiddleware
             'path' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/', 'not_regex:/\.\./', 'unique:themes,path,' . $theme->id],
             'git' => 'required|url',
             'status' => 'required|in:active,inactive',
-              'preview' => 'nullable|string',
+            'preview' => 'nullable|string',
             'demo_url' => 'nullable|url',
             'category' => 'nullable|string',
             'description' => 'nullable|string',

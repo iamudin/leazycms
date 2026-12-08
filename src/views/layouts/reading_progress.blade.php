@@ -39,107 +39,100 @@
 
 <script>
 (function () {
-    if (window.__readingProgressInitialized) return;
-    window.__readingProgressInitialized = true;
-
-    function initReadingProgressBar() {
-        const container = document.getElementById('readingProgressContainer');
-        const bar = document.getElementById('readingProgressBar');
-        if (!container || !bar) return;
-
-        let ticking = false;
-
-        function updateProgress() {
-            const target = document.querySelector('.summernote-content');
-            if (!target) {
-                container.classList.remove('is-active');
-                bar.style.width = '0%';
-                bar.classList.remove('is-finished');
-                return;
-            }
-
-            const rect = target.getBoundingClientRect();
-            const windowHeight = window.innerHeight || document.documentElement.clientHeight;
-
-            // Deteksi header sticky/fixed jika ada
-            let headerOffset = 0;
-            const header = document.querySelector('header.sticky, header.fixed, nav.sticky, nav.fixed, #main-navbar');
-            if (header) {
-                const headerRect = header.getBoundingClientRect();
-                headerOffset = Math.max(0, headerRect.bottom);
-            }
-
-            // Posisi awal pembacaan (.summernote-content) relatif terhadap batas baca atas
-            const startPoint = rect.top - headerOffset;
-
-            // Sebelum mencapai .summernote-content: sembunyikan progress bar (0%)
-            if (startPoint > 0) {
-                container.classList.remove('is-active');
-                bar.style.width = '0%';
-                bar.classList.remove('is-finished');
-                return;
-            }
-
-            // Tampilkan progress bar saat mulai memasuki .summernote-content
-            container.classList.add('is-active');
-
-            const targetHeight = target.offsetHeight;
-            const availableHeight = Math.max(1, windowHeight - headerOffset);
-
-            // Total jarak scroll dari awal div sampai selesai div penutupnya:
-            // Konten panjang: selesai saat dasar div penutup mencapai dasar viewport
-            // Konten pendek: selesai saat div penutup telah terlewati
-            let totalScrollable = targetHeight > availableHeight
-                ? (targetHeight - availableHeight)
-                : targetHeight;
-
-            if (totalScrollable <= 0) totalScrollable = 1;
-
-            const scrolled = Math.max(0, -startPoint);
-            let percentage = (scrolled / totalScrollable) * 100;
-
-            // Jika posisi scroll telah mencapai bagian paling bawah halaman
-            const doc = document.documentElement;
-            const body = document.body;
-            const scrollTop = window.pageYOffset || doc.scrollTop || (body ? body.scrollTop : 0) || 0;
-            const scrollHeight = Math.max(
-                body ? body.scrollHeight : 0, doc ? doc.scrollHeight : 0,
-                body ? body.offsetHeight : 0, doc ? doc.offsetHeight : 0
-            );
-            if (scrollTop + windowHeight >= scrollHeight - 3) {
-                percentage = 100;
-            }
-
-            percentage = Math.min(100, Math.max(0, percentage));
-            bar.style.width = percentage + '%';
-
-            if (percentage >= 99) {
-                bar.classList.add('is-finished');
-            } else {
-                bar.classList.remove('is-finished');
-            }
-        }
-
-        window.addEventListener('scroll', function () {
-            if (!ticking) {
-                window.requestAnimationFrame(function () {
-                    updateProgress();
-                    ticking = false;
-                });
-                ticking = true;
-            }
-        }, { passive: true });
-
-        window.addEventListener('resize', updateProgress, { passive: true });
-        window.addEventListener('load', updateProgress);
-        document.addEventListener('lazyloaded', updateProgress);
-        updateProgress();
+    var prev = window.__readingProgress;
+    if (prev && typeof prev.teardown === 'function') {
+        prev.teardown();
     }
 
+    var ticking = false;
+
+    function reset(container, bar) {
+        container.classList.remove('is-active');
+        bar.style.width = '0%';
+        bar.classList.remove('is-finished');
+    }
+
+    function updateProgress() {
+        var container = document.getElementById('readingProgressContainer');
+        var bar = document.getElementById('readingProgressBar');
+        if (!container || !bar) return;
+
+        var target = document.querySelector('.summernote-content');
+        if (!target) {
+            reset(container, bar);
+            return;
+        }
+
+        var rect = target.getBoundingClientRect();
+        var windowHeight = window.innerHeight || document.documentElement.clientHeight;
+
+        var headerOffset = 0;
+        var header = document.querySelector('header.sticky, header.fixed, nav.sticky, nav.fixed, #main-navbar');
+        if (header) {
+            headerOffset = Math.max(0, header.getBoundingClientRect().bottom);
+        }
+
+        var startPoint = rect.top - headerOffset;
+        if (startPoint > 0) {
+            reset(container, bar);
+            return;
+        }
+
+        container.classList.add('is-active');
+
+        var targetHeight = target.offsetHeight;
+        var availableHeight = Math.max(1, windowHeight - headerOffset);
+        var totalScrollable = targetHeight > availableHeight ? (targetHeight - availableHeight) : targetHeight;
+        if (totalScrollable <= 0) totalScrollable = 1;
+
+        var percentage = (Math.max(0, -startPoint) / totalScrollable) * 100;
+
+        var doc = document.documentElement;
+        var body = document.body;
+        var scrollTop = window.pageYOffset || doc.scrollTop || (body ? body.scrollTop : 0) || 0;
+        var scrollHeight = Math.max(
+            body ? body.scrollHeight : 0, doc ? doc.scrollHeight : 0,
+            body ? body.offsetHeight : 0, doc ? doc.offsetHeight : 0
+        );
+        if (scrollTop + windowHeight >= scrollHeight - 3) {
+            percentage = 100;
+        }
+
+        percentage = Math.min(100, Math.max(0, percentage));
+        bar.style.width = percentage + '%';
+        bar.classList.toggle('is-finished', percentage >= 99);
+    }
+
+    function onScroll() {
+        if (ticking) return;
+        ticking = true;
+        window.requestAnimationFrame(function () {
+            ticking = false;
+            updateProgress();
+        });
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', updateProgress, { passive: true });
+    window.addEventListener('load', updateProgress);
+    document.addEventListener('lazyloaded', updateProgress);
+    document.addEventListener('cms:page-ready', updateProgress);
+
+    window.__readingProgress = {
+        update: updateProgress,
+        teardown: function () {
+            window.removeEventListener('scroll', onScroll, { passive: true });
+            window.removeEventListener('resize', updateProgress, { passive: true });
+            window.removeEventListener('load', updateProgress);
+            document.removeEventListener('lazyloaded', updateProgress);
+            document.removeEventListener('cms:page-ready', updateProgress);
+        }
+    };
+
     if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initReadingProgressBar);
+        document.addEventListener('DOMContentLoaded', updateProgress);
     } else {
-        initReadingProgressBar();
+        updateProgress();
     }
 })();
 </script>
