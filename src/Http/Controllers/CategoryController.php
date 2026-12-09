@@ -114,7 +114,7 @@ class CategoryController extends Controller implements HasMiddleware
 
             ]);
         }
-        if ($request->ajax()) {
+        if ($request->ajax() || $request->wantsJson()) {
             return response()->json([
                 'success' => true,
                 'data' => $data,
@@ -164,7 +164,15 @@ class CategoryController extends Controller implements HasMiddleware
         }
         $category->update($data);
 
-        return to_route(get_post_type() . '.category')->with('success', 'Kategori ' . current_module()->title . ' berhasil ditambah');
+        if ($request->ajax() || $request->wantsJson()) {
+            return response()->json([
+                'success' => true,
+                'data' => $category->fresh(),
+                'message' => 'Kategori berhasil diperbarui'
+            ]);
+        }
+
+        return to_route(get_post_type() . '.category')->with('success', 'Kategori ' . current_module()->title . ' berhasil diperbarui');
     }
     public function destroy(Request $request, Category $category)
     {

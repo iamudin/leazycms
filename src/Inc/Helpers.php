@@ -2352,6 +2352,48 @@ if (!function_exists('custom_field_without_break')) {
             ->reject(fn($item) => ($item[1]->type ?? null) === 'break');
     }
 }
+if (!function_exists('parse_coordinate')) {
+    /**
+     * Baca titik koordinat dari teks bebas menjadi [lat, lng], atau null bila tidak valid.
+     * Menerima "1.4726, 102.1133", "1.4726 102.1133", "1,4726; 102,1133" (koma desimal)
+     * dan tautan Google Maps / OpenStreetMap yang memuat koordinat (@lat,lng / q=lat,lng / mlat=..&mlon=..).
+     */
+    function parse_coordinate($value): ?array
+    {
+        if (is_array($value)) {
+            $value = implode(',', array_slice(array_values($value), 0, 2));
+        }
+        $text = trim(urldecode((string) $value));
+        if ($text === '') {
+            return null;
+        }
+        $lat = $lng = null;
+        if (preg_match('/mlat=(-?\d+(?:\.\d+)?).*?mlon=(-?\d+(?:\.\d+)?)/i', $text, $m)
+            || preg_match('/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/', $text, $m)
+            || preg_match('/[?&](?:q|query|ll|destination|center)=(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/i', $text, $m)
+            || preg_match('/(?<![\d.,])(-?\d{1,2},\d+)\s*[;\s]\s*(-?\d{1,3},\d+)(?![\d.,])/', $text, $m)
+            || preg_match('/(?<![\d.])(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)(?![\d.])/', $text, $m)) {
+            $lat = (float) str_replace(',', '.', $m[1]);
+            $lng = (float) str_replace(',', '.', $m[2]);
+        }
+        if ($lat === null || abs($lat) > 90 || abs($lng) > 180 || ($lat == 0.0 && $lng == 0.0)) {
+            return null;
+        }
+        return [$lat, $lng];
+    }
+}
+if (!function_exists('format_coordinate')) {
+    /** [lat, lng] atau teks koordinat menjadi "lat, lng" (maks. 7 desimal, ±1 cm); null bila tidak valid. */
+    function format_coordinate($value): ?string
+    {
+        $c = (is_array($value) && count($value) === 2 && is_numeric($value[0] ?? null)) ? [(float) $value[0], (float) $value[1]] : parse_coordinate($value);
+        if (!$c) {
+            return null;
+        }
+        $fmt = fn($n) => rtrim(rtrim(number_format($n, 7, '.', ''), '0'), '.');
+        return $fmt($c[0]) . ', ' . $fmt($c[1]);
+    }
+}
 if (!function_exists('parse_currency_number')) {
     function parse_currency_number($value): float
     {

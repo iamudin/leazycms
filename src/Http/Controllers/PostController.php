@@ -730,6 +730,11 @@ class PostController extends Controller implements HasMiddleware
                         $val = $request->$fieldname;
                         $custom_field[$fieldname] = ($val !== null && $val !== '') ? preg_replace('/[^0-9]/', '', (string) $val) : null;
                         break;
+                    case 'coordinate':
+                        // Simpan seragam "lat, lng"; teks yang tak terbaca tetap disimpan apa adanya agar tidak hilang.
+                        $val = trim(strip_tags((string) $request->$fieldname));
+                        $custom_field[$fieldname] = $val === '' ? null : (format_coordinate($val) ?? $val);
+                        break;
                     case 'toggle':
                         $val = $request->$fieldname;
                         $onText = is_array($meta) ? ($meta['on'] ?? 'True') : ($meta->on ?? 'True');
@@ -1052,6 +1057,17 @@ class PostController extends Controller implements HasMiddleware
             ->values()
             ->all();
 
+        $coordinate_fields = collect($rawCustomFields)
+            ->filter(function ($field) {
+                $meta = $field[1] ?? null;
+                $type = is_array($meta) ? ($meta['type'] ?? null) : (is_object($meta) ? ($meta->type ?? null) : null);
+                return $type === 'coordinate';
+            })
+            ->pluck(0)
+            ->map(fn($label) => _us($label))
+            ->values()
+            ->all();
+
         if ($customColumns && !is_array($customColumns)) {
             $customColumns = [_us($customColumns)];
         } elseif (is_array($customColumns)) {
@@ -1217,7 +1233,7 @@ class PostController extends Controller implements HasMiddleware
             return '<img class="rounded lazyload" src="/shimmer.gif" style="width:100%" data-src="' . $row->thumbnail . '?size=small"/>';
         });
         foreach ($customColumns as $field) {
-            $dt->addColumn($field, function ($row) use ($field, $custom_field, $badge_fields, $toggle_fields, $toggle_meta, $summary_columns, $currency_fields, $date_selector_fields, $date_selector_meta) {
+            $dt->addColumn($field, function ($row) use ($field, $custom_field, $badge_fields, $toggle_fields, $toggle_meta, $summary_columns, $currency_fields, $date_selector_fields, $date_selector_meta, $coordinate_fields) {
 
                 if (in_array($field, $date_selector_fields)) {
                     $rawVal = $row->data_field[$field] ?? [];
@@ -1307,6 +1323,16 @@ class PostController extends Controller implements HasMiddleware
                 }
 
                 $value = $row->data_field[$field];
+
+                if (in_array($field, $coordinate_fields)) {
+                    $c = parse_coordinate($value);
+                    if (!$c) {
+                        return '<span class="text-danger" title="Format koordinat tidak terbaca"><i class="fa fa-exclamation-triangle"></i> ' . e(\Illuminate\Support\Str::limit((string) $value, 30)) . '</span>';
+                    }
+                    $url = 'https://www.openstreetmap.org/?mlat=' . $c[0] . '&mlon=' . $c[1] . '#map=17/' . $c[0] . '/' . $c[1];
+                    return '<a href="' . e($url) . '" target="_blank" rel="noopener" class="text-nowrap" title="Buka di OpenStreetMap"><i class="fa fa-map-marker text-danger"></i> '
+                        . number_format($c[0], 5, '.', '') . ', ' . number_format($c[1], 5, '.', '') . '</a>';
+                }
 
                 if (isset($summary_columns[$field]) || in_array($field, $currency_fields)) {
                     $isCurrency = in_array($field, $currency_fields) || (($summary_columns[$field]['type'] ?? '') === 'currency');

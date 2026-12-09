@@ -522,7 +522,7 @@
                 @endpush
                 @push('scripts')
                     <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/bootstrap-select.min.js"></script>
-                    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-*.min.js"></script>
+                    <script src="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/js/i18n/defaults-id_ID.min.js"></script>
                 @endpush
             @endif
 
@@ -815,7 +815,7 @@
                             <a href="javascript:void(0)" data-toggle="modal" data-target="#addCategoryModal" class="text-primary font-weight-bold" style="text-decoration: none; font-size: 11.5px;">
                                 <i class="fa fa-plus-circle mr-1"></i> Tambah Baru
                             </a>
-                            <a href="{{ route($post->type.'.category') }}" class="text-muted" style="text-decoration: none; font-size: 11.5px;">
+                            <a wire:navigate href="{{ route($post->type.'.category') }}" class="text-muted" style="text-decoration: none; font-size: 11.5px;">
                                 <i class="fa fa-cog mr-1"></i> Kelola Kategori
                             </a>
                         </div>

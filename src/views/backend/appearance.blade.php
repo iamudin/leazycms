@@ -338,6 +338,7 @@
                             @elseif ($fieldType === 'file')
                             
                                 <small class="font-weight-bold text-dark">{{ str($fieldName)->headline() }}</small><br>
+                                <div class="template-file-field" data-field="{{ $fieldSlug }}">
                                     @if (media_exists($savedVal))
                                         <div class="media-preview-wrapper">
                                         <a href="{{ $savedVal }}" target="_blank"
@@ -350,6 +351,7 @@
                                         <input @if (isset($field[3])) required @endif type="file" accept="{{ $fieldExtra ?? 'image/*' }}"
                                             class="compress-image form-control-sm form-control-file mb-2" name="{{ $fieldSlug }}">
                                         </div>
+                                </div>
                             @elseif($fieldType === 'break')
                                 <div class="sub-section-header mt-4 mb-3 pt-3 border-top w-100">
                                     <div class="d-flex align-items-center">
@@ -364,7 +366,7 @@
                                 </div>
                               @if($fieldName=='Logo')
                               <small>Preview</small>
-                              <img src="{{ url('logo.webp') }}?time={{ time() }}" alt="Logo Preview" style="height: auto;display: flex;margin: auto;width:100%">
+                              <img src="{{ url('logo.webp') }}?time={{ time() }}" alt="Logo Preview" class="template-logo-preview" style="height: auto;display: flex;margin: auto;width:100%">
                               @endif
                             @elseif($fieldType === 'color')
                                 @php
@@ -493,6 +495,107 @@
                 if (target === '#konfigurasi') {
                     initAppearanceToggles($(target));
                 }
+            });
+
+            /* Simpan pengaturan template via AJAX */
+            function appearanceNotif(message, type) {
+                if (typeof notif === 'function') {
+                    notif(message, type);
+                } else {
+                    alert(message);
+                }
+            }
+
+            function reloadAppearancePreview() {
+                var iframe = document.querySelector('.preview');
+                if (!iframe) return;
+                var stamp = Date.now();
+                try {
+                    var url = new URL(iframe.contentWindow.location.href);
+                    url.searchParams.delete('preview_preload');
+                    url.searchParams.delete('preview_color');
+                    url.searchParams.set('reload', stamp);
+                    iframe.contentWindow.location.replace(url.toString());
+                } catch (err) {
+                    iframe.src = iframe.src.split('?')[0] + '?reload=' + stamp;
+                }
+                var logo = document.querySelector('.template-logo-preview');
+                if (logo) {
+                    var logoSrc = @json(url('logo.webp')) + '?time=' + stamp;
+                    logo.setAttribute('data-src', logoSrc);
+                    logo.setAttribute('src', logoSrc);
+                }
+            }
+
+            function renderTemplateFileField($box, value) {
+                var name = $box.data('field');
+                var $oldInput = $box.find('input[type="file"]').first();
+                var $input = $('<input type="file" class="compress-image form-control-sm form-control-file mb-2">')
+                    .attr('name', name)
+                    .attr('accept', $oldInput.attr('accept') || 'image/*')
+                    .prop('required', $oldInput.prop('required'));
+                var $inputWrapper = $('<div class="media-input-wrapper"></div>').append($input);
+
+                $box.empty();
+                if (value) {
+                    var $link = $('<a target="_blank" class="btn btn-sm btn-outline-primary mb-2"></a>')
+                        .attr('href', value)
+                        .text(value.split('/').pop());
+                    var $remove = $('<i title="Hapus File" class="fa fa-trash text-danger pointer btn-remove-media"></i>')
+                        .attr('data-field', name);
+                    $box.append($('<div class="media-preview-wrapper"></div>').append($link, ' ', $remove, '<br>'));
+                    $inputWrapper.css('display', 'none');
+                }
+                $box.append($inputWrapper);
+                if (typeof window.initGlobalFilePickers === 'function') {
+                    window.initGlobalFilePickers();
+                }
+            }
+
+            $('form.template-setting').on('submit', function (e) {
+                e.preventDefault();
+                var form = this;
+                var $form = $(form);
+                var $btn = $form.find('button[type="submit"]');
+                if ($btn.prop('disabled')) return;
+
+                var btnHtml = $btn.html();
+                $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
+
+                $.ajax({
+                    url: $form.attr('action'),
+                    method: 'POST',
+                    data: new FormData(form),
+                    processData: false,
+                    contentType: false,
+                    dataType: 'json',
+                    headers: { 'Accept': 'application/json' }
+                }).done(function (res) {
+                    $.each((res && res.files) || {}, function (field, value) {
+                        var $box = $form.find('.template-file-field').filter(function () {
+                            return $(this).data('field') === field;
+                        });
+                        if ($box.length) {
+                            renderTemplateFileField($box, value);
+                        }
+                    });
+                    appearanceNotif((res && res.message) || 'Berhasil diupdate', 'success');
+                    reloadAppearancePreview();
+                }).fail(function (xhr) {
+                    var message = 'Gagal menyimpan pengaturan.';
+                    var json = xhr.responseJSON || {};
+                    if (xhr.status === 419) {
+                        message = 'Sesi telah berakhir, silakan muat ulang halaman.';
+                    } else if (json.errors) {
+                        var firstKey = Object.keys(json.errors)[0];
+                        message = firstKey ? json.errors[firstKey][0] : (json.message || message);
+                    } else if (json.message) {
+                        message = json.message;
+                    }
+                    appearanceNotif(message, 'danger');
+                }).always(function () {
+                    $btn.prop('disabled', false).html(btnHtml);
+                });
             });
         });
     </script>

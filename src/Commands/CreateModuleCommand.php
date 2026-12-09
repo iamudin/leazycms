@@ -372,6 +372,7 @@ class CreateModuleCommand extends Command
             'file' => 'Upload Berkas / Gambar / Dokumen (File)',
             'select' => 'Pilihan Dropdown (Select Box)',
             'toggle' => 'Saklar Ya/Tidak (Toggle Switch: true / false)',
+            'coordinate' => 'Titik Koordinat Peta (lintang, bujur + pemilih OpenStreetMap)',
             'break' => 'Pemisah Bagian Form (Section Break Header)',
         ];
 

@@ -943,8 +943,12 @@ if(!is_main_domain()){
                             'self_upload' => true,
                         ]);
                         $option->updateOrCreate(['name' => $key], ['value' => $value, 'autoload' => 1]);
-                    } elseif ($request->has($key) && is_string($request->$key)) {
-                        $option->updateOrCreate(['name' => $key], ['value' => strip_tags($request->$key), 'autoload' => 1]);
+                    } elseif ($request->request->has($key)) {
+                        // Path dari media library, atau string kosong (jadi null) saat file dihapus.
+                        // Input file yang tidak diisi hanya ada di $_FILES, jadi tidak masuk cabang ini.
+                        $raw = $request->request->get($key);
+                        $value = is_string($raw) && trim($raw) !== '' ? strip_tags(trim($raw)) : null;
+                        $option->updateOrCreate(['name' => $key], ['value' => $value, 'autoload' => 1]);
                     }
                 } elseif ($fieldType === 'toggle') {
                     $rawVal = $request->input($key);
@@ -2011,6 +2015,7 @@ if(!is_main_domain()){
             }
             if ($request->template_setting) {
                 $ar_ta = config('modules.config.option.template') ?? [];
+                $savedFiles = [];
                 if ($ar_ta) {
 
                     foreach ($ar_ta as $field) {
@@ -2038,8 +2043,14 @@ if(!is_main_domain()){
                                 ]);
 
                                 $option->updateOrCreate(['name' => $key], ['value' => $value, 'autoload' => 1]);
-                            } elseif ($request->has($key) && is_string($request->$key)) {
-                                $option->updateOrCreate(['name' => $key], ['value' => strip_tags($request->$key), 'autoload' => 1]);
+                                $savedFiles[$key] = $value;
+                            } elseif ($request->request->has($key)) {
+                                // Path dari media library, atau string kosong (jadi null) saat file dihapus.
+                                // Input file yang tidak diisi hanya ada di $_FILES, jadi tidak masuk cabang ini.
+                                $raw = $request->request->get($key);
+                                $value = is_string($raw) && trim($raw) !== '' ? strip_tags(trim($raw)) : null;
+                                $option->updateOrCreate(['name' => $key], ['value' => $value, 'autoload' => 1]);
+                                $savedFiles[$key] = $value;
                             }
                         } elseif ($fieldType === 'toggle') {
                             $rawVal = $request->input($key);
@@ -2078,6 +2089,15 @@ if(!is_main_domain()){
 
                     }
                     cache()->forget('tenant:' . tenant()->domain . ':options');
+                }
+
+                if ($request->ajax() || $request->wantsJson()) {
+                    return response()->json([
+                        'success' => true,
+                        'message' => 'Berhasil diupdate',
+                        // Nilai file yang baru disimpan, agar preview di form bisa diperbarui tanpa reload.
+                        'files' => array_map(fn ($v) => $v && media_exists($v) ? $v : null, $savedFiles),
+                    ]);
                 }
 
                 return back()->with('success', 'Berhasil diupdate');

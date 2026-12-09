@@ -82,12 +82,24 @@
 
             var origAdd = jq.event.add;
             jq.event.add = function (elem, types, handler, data, selector) {
+                var isWinLoad = elem === window && typeof types === 'string' && /(^|\s)load(\.|\s|$)/.test(types);
                 if ((elem === document || elem === window) && isPageContext()) {
                     var fn = handler && handler.handler ? handler.handler : handler;
                     tracked.jq.push([jq, elem, types, fn, selector]);
 
-                    if (holding && elem === window && typeof types === 'string' && /(^|\s)load(\.|\s|$)/.test(types)) {
+                    if (holding && isWinLoad) {
                         enqueue('load', function () { fn.call(window, jq.Event('load')); });
+                    }
+                } else if (isWinLoad) {
+                    // Library eksternal yang memasang init lewat $(window).on('load'), mis. data-api
+                    // bootstrap-select ($('.selectpicker').selectpicker()). Saat navigasi SPA event load
+                    // tidak terjadi lagi, jadi init dicatat lalu diputar ulang seperti addEventListener('load').
+                    var lib = libKey();
+                    if (lib) {
+                        var lfn = handler && handler.handler ? handler.handler : handler;
+                        var run = function () { lfn.call(window, jq.Event('load')); };
+                        recordLibInit(lib, 'load', run);
+                        if (holding) enqueue('load', run);
                     }
                 }
                 inJqAdd = true;

@@ -175,6 +175,8 @@ class DummyGenerator
                             $generatedFields[$fieldKey] = fake()->date();
                         } elseif ($fieldType == 'phone') {
                             $generatedFields[$fieldKey] = fake('id_ID')->phoneNumber();
+                        } elseif ($fieldType == 'coordinate') {
+                            $generatedFields[$fieldKey] = format_coordinate([fake()->latitude(-8, 5), fake()->longitude(96, 140)]);
                         } elseif ($fieldType == 'url') {
                             $generatedFields[$fieldKey] = fake()->url();
                         } elseif ($fieldType == 'textarea') {
@@ -255,6 +257,8 @@ class DummyGenerator
                                 $generatedFields[$fieldKey] = fake()->date();
                             } elseif ($fieldType == 'phone') {
                                 $generatedFields[$fieldKey] = fake('id_ID')->phoneNumber();
+                            } elseif ($fieldType == 'coordinate') {
+                                $generatedFields[$fieldKey] = format_coordinate([fake()->latitude(-8, 5), fake()->longitude(96, 140)]);
                             } elseif ($fieldType == 'url') {
                                 $generatedFields[$fieldKey] = fake()->url();
                             } elseif ($fieldType == 'textarea') {
@@ -630,6 +634,8 @@ class DummyGenerator
                             $generatedFields[$fieldKey] = fake()->date();
                         } elseif ($fieldType == 'phone') {
                             $generatedFields[$fieldKey] = fake('id_ID')->phoneNumber();
+                        } elseif ($fieldType == 'coordinate') {
+                            $generatedFields[$fieldKey] = format_coordinate([fake()->latitude(-8, 5), fake()->longitude(96, 140)]);
                         } elseif ($fieldType == 'url') {
                             $generatedFields[$fieldKey] = fake()->url();
                         } elseif ($fieldType == 'textarea') {
@@ -707,6 +713,8 @@ class DummyGenerator
                                 $generatedFields[$fieldKey] = fake()->date();
                             } elseif ($fieldType == 'phone') {
                                 $generatedFields[$fieldKey] = fake('id_ID')->phoneNumber();
+                            } elseif ($fieldType == 'coordinate') {
+                                $generatedFields[$fieldKey] = format_coordinate([fake()->latitude(-8, 5), fake()->longitude(96, 140)]);
                             } elseif ($fieldType == 'url') {
                                 $generatedFields[$fieldKey] = fake()->url();
                             } elseif ($fieldType == 'textarea') {

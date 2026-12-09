@@ -3,7 +3,7 @@
         @php
             $rawType = is_array($r[1] ?? null) ? ($r[1]['type'] ?? null) : (is_object($r[1] ?? null) ? ($r[1]->type ?? null) : null);
             $type = is_array($rawType) ? 'option' : ($rawType ?: 'text');
-            $isFullWidth = in_array($type, ['textarea', 'rich-text', 'break']);
+            $isFullWidth = in_array($type, ['textarea', 'rich-text', 'break', 'coordinate']);
             $colClass = $isFullWidth ? 'col-12' : 'col-md-6';
         @endphp
 
@@ -54,6 +54,8 @@
                     @include('cms::backend.posts.custom_field.font-awesome')
                 @elseif ($type == 'toggle')
                     @include('cms::backend.posts.custom_field.toggle')
+                @elseif ($type == 'coordinate')
+                    @include('cms::backend.posts.custom_field.coordinate')
                 @elseif ($type == 'select' || is_array($rawType))
                     @include('cms::backend.posts.custom_field.option')
                 @endif
