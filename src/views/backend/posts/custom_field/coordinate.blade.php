@@ -301,7 +301,11 @@
                         if (e.key === 'Enter') { e.preventDefault(); doSearch(); }
                         if (e.key === 'Escape') hideResults();
                     });
-                    document.addEventListener('click', function (e) { if (!el.querySelector('.cf-coord-search').contains(e.target)) hideResults(); });
+                    document.addEventListener('click', function outside(e) {
+                        // Field bisa diganti HTML baru (mis. setelah simpan AJAX); lepas pendengar milik elemen lama.
+                        if (!el.isConnected) { document.removeEventListener('click', outside); return; }
+                        if (!el.querySelector('.cf-coord-search').contains(e.target)) hideResults();
+                    });
 
                     el.querySelector('[data-cf-act="search"]').addEventListener('click', doSearch);
                     el.querySelector('[data-cf-act="clear"]').addEventListener('click', function () {
@@ -348,6 +352,10 @@
                         say(el, 'Nilai tersimpan "' + input.value.trim() + '" bukan format koordinat yang dikenali. Pilih ulang titiknya di peta.', 'error');
                     }
                 }
+
+                // Dipanggil ulang setelah field diganti HTML baru tanpa memuat ulang halaman
+                // (form-default mengganti #custom-fields-container setelah simpan AJAX).
+                window.initCoordinateFields = function () { tries = 0; boot(); };
 
                 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
             })();

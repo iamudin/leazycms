@@ -1134,6 +1134,9 @@
                             if (typeof window.initDateSelectorForm === 'function') {
                                 window.initDateSelectorForm('#custom-fields-container');
                             }
+                            if (typeof window.initCoordinateFields === 'function') {
+                                window.initCoordinateFields();
+                            }
                         }
 
                         // Update Looping Data Container
