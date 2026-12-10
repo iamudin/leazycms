@@ -1,370 +1,279 @@
+{{--
+    Cetakan PDF satu data (dompdf). Tersedia: $post, $module, $data, $title.
+    Template bisa memakai desain sendiri lewat berkas {modul}.print.blade.php.
+
+    Batasan dompdf yang perlu diingat saat menyunting:
+    - Jangan reset margin lewat '*': margin @page ikut hilang dan isi terpotong di tepi kertas.
+    - Baris tabel tidak bisa dipecah antarhalaman: teks panjang harus di luar tabel, kalau tidak sebagian isinya hilang.
+--}}
+@php
+    $clean = fn($text) => trim((string) $text);
+
+    // Kop
+    $siteName = get_option('nama_organisasi') ?: config('app.name');
+    $logo = get_option('logo_organisasi') ? media(get_option('logo_organisasi'))->url() : media(get_option('logo'))->url();
+    $contact = implode('  |  ', array_filter([$clean(get_option('alamat')), get_option('telepon') ? 'Telp. ' . $clean(get_option('telepon')) : null]));
+
+    // Identitas
+    $dataField = (array) ($post->data_field ?? []);
+    $noReg = $dataField['no_pendaftaran'] ?? $dataField['nomor_pendaftaran'] ?? $dataField['kode_pendaftaran'] ?? null;
+    $titleLabel = $module->datatable->data_title ?? 'Judul';
+    $photo = !empty($post->media) ? $post->thumbnail : null;
+    $photo = $photo === noimage() ? null : $photo;
+
+    // Field modul dalam bentuk seragam: [label, kunci, meta]
+    $fields = collect($module->form->custom_field ?? [])->map(function ($row) {
+        $row = (array) $row;
+        $meta = $row[1] ?? [];
+        return [$row[0] ?? '', _us($row[0] ?? ''), is_string($meta) ? ['type' => $meta] : (array) $meta];
+    });
+    if ($fields->isEmpty()) {
+        $fields = collect($dataField)
+            ->except(['no_pendaftaran', 'nomor_pendaftaran', 'kode_pendaftaran', 'id_pendaftaran', 'last_editor', 'captcha', '_captcha'])
+            ->map(fn($value, $key) => [\Illuminate\Support\Str::headline($key), $key, []])->values();
+    }
+
+    // Status yang diisi petugas (mis. 'Status Laporan') lebih berarti daripada status terbit
+    $statusField = $fields->first(fn($f) => !empty($f[2]['admin_only']) && str_starts_with($f[1], 'status'));
+    if ($statusField) {
+        $choices = array_values((array) (is_array($statusField[2]['type'] ?? null) ? $statusField[2]['type'] : ($statusField[2]['options'] ?? [])));
+        $statusLabel = $statusField[0];
+        $statusText = custom_field_text($dataField[$statusField[1]] ?? null, $statusField[2]) ?: ($choices[0] ?? 'Belum diisi');
+    } else {
+        $statusLabel = 'Status Data';
+        $statusText = $post->status === 'publish' ? 'Dipublikasi' : 'Draft';
+    }
+
+    $identity = array_filter([
+        $titleLabel => $noReg && $clean($post->title) !== $clean($noReg) ? $post->title : null,
+        'Kategori' => $post->category?->name,
+        is_string($module->form->post_parent[0] ?? null) ? $module->form->post_parent[0] : 'Induk' => $post->parent?->title,
+        'Dibuat pada' => $post->created_at?->translatedFormat('d F Y, H:i'),
+        $statusLabel => $statusText,
+    ]);
+
+    // Berkas: gambar ditampilkan, selain itu cukup ditandai karena nama berkasnya acak
+    $fileCell = function ($path) {
+        $ext = strtolower(pathinfo((string) $path, PATHINFO_EXTENSION));
+        return in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'])
+            ? ['image', media($path)->url() ?: null]
+            : ['text', 'Terlampir' . ($ext ? ' (' . strtoupper($ext) . ')' : '')];
+    };
+
+    // Susun isian menjadi potongan: judul bagian, tabel, atau teks panjang di luar tabel
+    $blocks = [];
+    foreach ($fields as [$label, $key, $meta]) {
+        $type = $meta['type'] ?? 'text';
+        if ($type === 'break') {
+            $blocks[] = ['heading', $label];
+            continue;
+        }
+        if ($statusField && $key === $statusField[1]) {
+            continue;
+        }
+        $value = $dataField[$key] ?? $dataField[$label] ?? null;
+        if (in_array($type, ['file', 'image'], true) || (is_string($value) && str_starts_with($value, '/media/'))) {
+            $cell = is_string($value) && $value !== '' ? $fileCell($value) : ['text', ''];
+        } else {
+            $cell = ['text', custom_field_text($value, $meta)];
+            if (mb_strlen($cell[1]) > 500 || substr_count($cell[1], "\n") > 7) {
+                $blocks[] = ['long', $label, array_filter(array_map('trim', explode("\n", $cell[1])), 'strlen')];
+                continue;
+            }
+        }
+        $last = array_key_last($blocks);
+        if ($last === null || $blocks[$last][0] !== 'rows') {
+            $blocks[] = ['rows', []];
+            $last = array_key_last($blocks);
+        }
+        $blocks[$last][1][] = [$label, ...$cell];
+    }
+    if ($blocks && $blocks[0][0] !== 'heading') {
+        array_unshift($blocks, ['heading', 'Rincian Data']);
+    }
+
+    // Data berulang, mis. riwayat prestasi
+    $loopColumns = collect($module->form->looping_data ?? [])->map(fn($c) => (array) $c)->reject(fn($c) => ($c[0] ?? 'Sort') === 'Sort')->values();
+    $loopRows = $loopColumns->isEmpty() ? collect() : collect($post->data_loop ?? [])->map(fn($r) => (array) $r);
+
+    // Atribut dibuang supaya gaya tempelan dari editor tidak merusak cetakan
+    $content = preg_replace('/<(\w+)[^>]*>/', '<$1>', strip_tags((string) $post->content, '<p><br><ul><ol><li><strong><em><b><i>'));
+@endphp
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
-    <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
     <title>{{ $post->title ?? 'Detail Data' }}</title>
     <style>
-        @page {
-            margin: 1.5cm 1.5cm 1.5cm 1.5cm;
-        }
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-        body {
-            font-family: 'DejaVu Sans', Arial, Helvetica, sans-serif;
-            font-size: 9.5pt;
-            color: #1f2937;
-            background: #ffffff;
-            line-height: 1.5;
-        }
-        .kop-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 5px;
-        }
-        .kop-table td {
-            border: none;
-            padding: 0;
-            vertical-align: middle;
-        }
-        .kop-title {
-            font-size: 16pt;
-            font-weight: bold;
-            color: #0f172a;
-            text-transform: uppercase;
-            letter-spacing: -0.01em;
-            text-align: center;
-        }
-        .kop-sub {
-            font-size: 9pt;
-            color: #475569;
-            text-align: center;
-            margin-top: 3px;
-        }
-        .kop-divider {
-            border-top: 2px solid #0f172a;
-            border-bottom: 1px solid #0f172a;
-            height: 3px;
-            margin: 8px 0 16px 0;
-        }
-        .doc-header {
-            text-align: center;
-            margin-bottom: 18px;
-        }
-        .doc-title {
-            font-size: 12pt;
-            font-weight: bold;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: #0d9488;
-        }
-        .doc-subtitle {
-            font-size: 9pt;
-            color: #64748b;
-            margin-top: 2px;
-        }
-        .reg-box {
-            width: 100%;
-            background-color: #f0fdfa;
-            border: 1px solid #99f6e4;
-            border-radius: 6px;
-            padding: 10px 14px;
-            margin-bottom: 16px;
-        }
-        .reg-box table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .reg-box td {
-            border: none;
-            padding: 0;
-            vertical-align: middle;
-        }
-        .reg-label {
-            font-size: 8pt;
-            font-weight: bold;
-            color: #0d9488;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-        .reg-number {
-            font-size: 13pt;
-            font-weight: bold;
-            color: #0f766e;
-            font-family: monospace;
-        }
-        .section-header {
-            font-size: 10pt;
-            font-weight: bold;
-            color: #0d9488;
-            border-bottom: 1px solid #e2e8f0;
-            padding-bottom: 4px;
-            margin: 16px 0 8px 0;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-        }
-        table.detail-table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-bottom: 14px;
-            font-size: 9pt;
-        }
-        table.detail-table td {
-            padding: 6px 8px;
-            border: 1px solid #e2e8f0;
-            vertical-align: top;
-        }
-        table.detail-table td.field-name {
-            width: 32%;
-            background-color: #f8fafc;
-            color: #475569;
-            font-weight: 600;
-        }
-        table.detail-table td.field-val {
-            width: 68%;
-            color: #0f172a;
-        }
-        .badge {
-            display: inline-block;
-            padding: 2px 6px;
-            font-size: 7.5pt;
-            font-weight: bold;
-            border-radius: 3px;
-        }
-        .badge-publish {
-            background-color: #dcfce7;
-            color: #15803d;
-            border: 1px solid #86efac;
-        }
-        .badge-draft {
-            background-color: #fef9c3;
-            color: #a16207;
-            border: 1px solid #fde047;
-        }
-        .sign-area {
-            width: 100%;
-            margin-top: 25px;
-            page-break-inside: avoid;
-        }
-        .sign-table {
-            width: 100%;
-            border-collapse: collapse;
-        }
-        .sign-table td {
-            border: none;
-            padding: 0;
-            vertical-align: top;
-        }
-        .sign-box {
-            width: 220px;
-            float: right;
-            text-align: center;
-        }
-        .sign-date {
-            font-size: 8.5pt;
-            color: #475569;
-            margin-bottom: 8px;
-        }
-        .sign-title {
-            font-size: 8.5pt;
-            font-weight: bold;
-            color: #1e293b;
-        }
-        .sign-space {
-            height: 55px;
-        }
-        .sign-name {
-            font-size: 8.5pt;
-            font-weight: bold;
-            color: #0f172a;
-            border-bottom: 1px solid #334155;
-            display: inline-block;
-            min-width: 160px;
-            padding-bottom: 2px;
-        }
+        @page { margin: 1.5cm 1.8cm 2cm 1.8cm; }
+
+        body, body * { margin: 0; padding: 0; }
+        body { font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; line-height: 1.45; color: #1f2937; }
+        table { width: 100%; border-collapse: collapse; }
+        td, th { vertical-align: top; text-align: left; }
+
+        .footer { position: fixed; left: 0; right: 0; bottom: -1.1cm; border-top: 1px solid #d1d5db; padding-top: 5px; font-size: 7pt; color: #6b7280; }
+        .footer .page { text-align: right; }
+        .footer .page:after { content: "Halaman " counter(page); }
+
+        .kop td { vertical-align: middle; }
+        .kop .logo { width: 70px; }
+        .kop .logo img { max-width: 60px; max-height: 60px; }
+        .kop .name { font-size: 14pt; font-weight: bold; line-height: 1.25; color: #111827; text-transform: uppercase; }
+        .kop .contact { font-size: 8pt; color: #4b5563; margin-top: 3px; }
+        .kop-line { border-top: 2px solid #111827; border-bottom: 1px solid #111827; height: 2px; margin: 10px 0 18px; }
+
+        .doc-title { font-size: 12pt; font-weight: bold; text-align: center; text-transform: uppercase; color: #111827; margin-bottom: 16px; }
+
+        .identity { margin-bottom: 6px; }
+        .identity .number-label { font-size: 8pt; color: #6b7280; }
+        .identity .number { font-size: 14pt; font-weight: bold; color: #0f766e; margin-bottom: 8px; }
+        .identity .pairs td { padding: 2px 0; }
+        .identity .pairs .label { width: 34%; color: #6b7280; }
+        .identity .pairs .value { font-weight: bold; color: #111827; }
+        .identity .photo { width: 125px; text-align: right; }
+        .identity .photo img { max-width: 113px; max-height: 151px; border: 1px solid #d1d5db; }
+
+        .heading { font-size: 9.5pt; font-weight: bold; color: #0f766e; margin: 16px 0 6px; page-break-after: avoid; }
+
+        .rows td, .rows th { border: 1px solid #d1d5db; padding: 4px 9px 7px; word-wrap: break-word; }
+        .rows th { background-color: #f3f4f6; font-size: 8.5pt; color: #374151; }
+        .rows .label { width: 34%; background-color: #f9fafb; color: #4b5563; }
+        .rows tr { page-break-inside: avoid; }
+        .rows img { max-width: 260px; max-height: 190px; margin-top: 4px; }
+
+        .long { border-left: 2px solid #d1d5db; padding: 2px 0 4px 10px; margin: 10px 0; }
+        .long .label { color: #4b5563; margin-bottom: 4px; page-break-after: avoid; }
+        .long p, .content p { margin-bottom: 5px; }
+        .content ul, .content ol { margin: 0 0 5px 18px; }
+
+        .sign { margin-top: 28px; page-break-inside: avoid; }
+        .sign .box { width: 210px; text-align: center; }
+        .sign .space { height: 62px; }
+        .sign .name { font-weight: bold; color: #111827; border-top: 1px solid #374151; padding-top: 4px; }
     </style>
 </head>
-<body>
-    @php
-        $siteName = get_option('site_name') ?: (config('app.name') ?: 'LeazyCMS');
-        $siteDesc = get_option('site_description') ?: 'Sistem Informasi Manajemen Terpadu';
-        $noReg = $post->data_field['no_pendaftaran'] 
-            ?? $post->data_field['nomor_pendaftaran'] 
-            ?? $post->data_field['kode_pendaftaran'] 
-            ?? null;
-    @endphp
 
-    <!-- Kop Surat -->
-    <table class="kop-table">
+<body>
+    <div class="footer">
+        <table>
+            <tr>
+                <td>Dicetak dari {{ $siteName }} pada {{ now()->translatedFormat('d F Y, H:i') }}</td>
+                <td class="page"></td>
+            </tr>
+        </table>
+    </div>
+
+    {{-- Kop --}}
+    <table class="kop">
         <tr>
+            @if($logo)
+                <td class="logo"><img src="{{ $logo }}" alt=""></td>
+            @endif
             <td>
-                <div class="kop-title">{{ $siteName }}</div>
-                <div class="kop-sub">{{ $siteDesc }}</div>
+                <div class="name">{{ $siteName }}</div>
+                @if($contact)
+                    <div class="contact">{{ $contact }}</div>
+                @endif
             </td>
         </tr>
     </table>
-    <div class="kop-divider"></div>
+    <div class="kop-line"></div>
 
-    <!-- Judul Dokumen -->
-    <div class="doc-header">
-        <div class="doc-title">LEMBAR DATA {{ strtoupper($module->title ?? $module->name) }}</div>
-        <div class="doc-subtitle">Dicetak pada {{ date('d F Y, H:i') }} WIB</div>
-    </div>
+    <div class="doc-title">Lembar Data {{ $module->title ?? $module->name }}</div>
 
-    <!-- Kotak Nomor Registrasi / Identifikasi -->
-    <div class="reg-box">
-        <table>
-            <tr>
-                <td style="width: 70%;">
-                    <div class="reg-label">{{ !empty($noReg) ? 'Nomor Registrasi / Identifikasi' : ($module->datatable->data_title ?? 'Judul') }}</div>
-                    <div class="reg-number">{{ $noReg ?: ($post->title ?? '-') }}</div>
-                </td>
-                <td style="width: 30%; text-align: right;">
-                    <div class="reg-label">Status Data</div>
-                    <div style="margin-top: 3px;">
-                        @if($post->status === 'publish')
-                            <span class="badge badge-publish">Dipublikasi</span>
-                        @else
-                            <span class="badge badge-draft">Draft</span>
-                        @endif
-                    </div>
-                </td>
-            </tr>
-        </table>
-    </div>
-
-    <!-- Data Pokok -->
-    <div class="section-header">Informasi Pokok</div>
-    <table class="detail-table">
-        @if(!empty($noReg) && !empty($post->title) && $post->title !== $noReg)
-            <tr>
-                <td class="field-name">{{ $module->datatable->data_title ?? 'Judul / Nama' }}</td>
-                <td class="field-val"><strong>{{ $post->title }}</strong></td>
-            </tr>
-        @endif
-        @if(!empty($post->category))
-            <tr>
-                <td class="field-name">Kategori / Jalur</td>
-                <td class="field-val">{{ $post->category->name }}</td>
-            </tr>
-        @endif
-        @if(!empty($post->parent))
-            <tr>
-                <td class="field-name">Induk / Referensi</td>
-                <td class="field-val">{{ $post->parent->title }}</td>
-            </tr>
-        @endif
+    {{-- Identitas dan foto --}}
+    <table class="identity">
         <tr>
-            <td class="field-name">Waktu Penginputan</td>
-            <td class="field-val">{{ $post->created_at ? $post->created_at->format('d F Y - H:i') . ' WIB' : '-' }}</td>
+            <td>
+                <div class="number-label">{{ $noReg ? 'Nomor Registrasi' : $titleLabel }}</div>
+                <div class="number">{{ $noReg ?: ($post->title ?? '-') }}</div>
+                <table class="pairs">
+                    @foreach($identity as $label => $value)
+                        <tr>
+                            <td class="label">{{ $label }}</td>
+                            <td class="value">{{ $value }}</td>
+                        </tr>
+                    @endforeach
+                </table>
+            </td>
+            @if($photo)
+                <td class="photo"><img src="{{ $photo }}" alt=""></td>
+            @endif
         </tr>
-        @if(!empty($post->user))
-            <tr>
-                <td class="field-name">Petugas / Penginput</td>
-                <td class="field-val">{{ $post->user->name }}</td>
-            </tr>
-        @endif
     </table>
 
-    <!-- Data Tambahan / Custom Fields Modul -->
-    @php
-        $rawFields = $module->form->custom_field ?? [];
-        $dataField = $post->data_field ?? [];
-    @endphp
-
-    @if(!empty($rawFields))
-        <div class="section-header">Rincian Data Formulir</div>
-        <table class="detail-table">
-            @foreach($rawFields as $fieldRow)
-                @php
-                    if (is_object($fieldRow)) $fieldRow = (array) $fieldRow;
-                    $fLabel = $fieldRow[0] ?? '';
-                    $fMeta = $fieldRow[1] ?? [];
-                    if (is_object($fMeta)) $fMeta = (array) $fMeta;
-                    if (is_string($fMeta)) $fMeta = ['type' => $fMeta];
-                    $fType = $fMeta['type'] ?? 'text';
-                    $fKey = _us($fLabel);
-                @endphp
-
-                @if($fType === 'break')
+    {{-- Isian formulir --}}
+    @foreach($blocks as $block)
+        @if($block[0] === 'heading')
+            <div class="heading">{{ $block[1] }}</div>
+        @elseif($block[0] === 'long')
+            <div class="long">
+                <div class="label">{{ $block[1] }}</div>
+                @foreach($block[2] as $paragraph)
+                    <p>{{ $paragraph }}</p>
+                @endforeach
+            </div>
+        @else
+            <table class="rows">
+                @foreach($block[1] as [$label, $kind, $value])
                     <tr>
-                        <td colspan="2" style="background-color: #f1f5f9; font-weight: bold; color: #0d9488; font-size: 8.5pt; text-transform: uppercase;">
-                            &bull; {{ $fLabel }}
-                        </td>
-                    </tr>
-                @else
-                    @php
-                        $val = $dataField[$fKey] ?? $dataField[$fLabel] ?? null;
-                    @endphp
-                    <tr>
-                        <td class="field-name">{{ $fLabel }}</td>
-                        <td class="field-val">
-                            @if(is_array($val))
-                                {{ implode(', ', array_filter($val)) }}
-                            @elseif(is_string($val) && $val !== '')
-                                @if(str_starts_with($val, '/media/'))
-                                    <span>{{ basename($val) }}</span>
-                                @else
-                                    {!! nl2br(e(strip_tags($val))) !!}
-                                @endif
+                        <td class="label">{{ $label }}</td>
+                        <td>
+                            @if($kind === 'image' && $value)
+                                <img src="{{ $value }}" alt="">
                             @else
-                                <span style="color: #94a3b8; font-style: italic;">(Kosong)</span>
+                                {!! nl2br(e($value ?: '-')) !!}
                             @endif
                         </td>
                     </tr>
-                @endif
-            @endforeach
-        </table>
-    @elseif(!empty($dataField))
-        <div class="section-header">Rincian Data</div>
-        <table class="detail-table">
-            @foreach($dataField as $k => $v)
-                @if(!in_array($k, ['no_pendaftaran', 'nomor_pendaftaran', 'kode_pendaftaran', 'id_pendaftaran', 'last_editor', 'captcha', '_captcha']))
+                @endforeach
+            </table>
+        @endif
+    @endforeach
+
+    {{-- Data berulang --}}
+    @if($loopRows->isNotEmpty())
+        <div class="heading">{{ $module->form->looping_name ?: 'Data Tambahan' }}</div>
+        <table class="rows">
+            <thead>
+                <tr>
+                    @foreach($loopColumns as $column)
+                        <th>{{ $column[0] }}</th>
+                    @endforeach
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($loopRows as $row)
                     <tr>
-                        <td class="field-name">{{ \Illuminate\Support\Str::headline(str_replace('_', ' ', $k)) }}</td>
-                        <td class="field-val">
-                            @if(is_array($v))
-                                {{ implode(', ', array_filter($v)) }}
-                            @else
-                                {{ is_string($v) ? strip_tags($v) : $v }}
-                            @endif
-                        </td>
+                        @foreach($loopColumns as $column)
+                            @php $cell = $row[_us($column[0])] ?? null; @endphp
+                            <td>{{ (is_string($cell) && str_starts_with($cell, '/media/') ? 'Terlampir' : custom_field_text($cell, ['type' => $column[1] ?? 'text'])) ?: '-' }}</td>
+                        @endforeach
                     </tr>
-                @endif
-            @endforeach
+                @endforeach
+            </tbody>
         </table>
     @endif
 
-    <!-- Keterangan Tambahan / Konten jika ada -->
-    @if(!empty($post->content))
-        <div class="section-header">Keterangan / Catatan</div>
-        <div style="border: 1px solid #e2e8f0; border-radius: 4px; padding: 10px; background-color: #fafafa; font-size: 8.5pt;">
-            {!! strip_tags($post->content, '<p><br><ul><ol><li><strong><em><b><i>') !!}
-        </div>
+    @if(trim(strip_tags($content)) !== '')
+        <div class="heading">Keterangan</div>
+        <div class="content">{!! $content !!}</div>
     @endif
 
-    <!-- Area Tanda Tangan -->
-    <div class="sign-area">
-        <table class="sign-table">
-            <tr>
-                <td style="width: 50%;">
-                    <div style="font-size: 7.5pt; color: #94a3b8; margin-top: 20px;">
-                        <em>Dokumen ini dicetak otomatis oleh sistem dan merupakan bukti pencatatan resmi data {{ strtolower($module->title) }}.</em>
-                    </div>
-                </td>
-                <td style="width: 50%;">
-                    <div class="sign-box">
-                        <div class="sign-date">{{ date('d F Y') }}</div>
-                        <div class="sign-title">Petugas / Panitia Pelaksana,</div>
-                        <div class="sign-space"></div>
-                        <div class="sign-name">{{ $post->user?->name ?? 'Administrator' }}</div>
-                    </div>
-                </td>
-            </tr>
-        </table>
-    </div>
+    {{-- Tanda tangan petugas yang mencetak --}}
+    <table class="sign">
+        <tr>
+            <td></td>
+            <td class="box">
+                <div>{{ now()->translatedFormat('d F Y') }}</div>
+                <div>Petugas,</div>
+                <div class="space"></div>
+                <div class="name">{{ auth()->user()?->name ?? 'Administrator' }}</div>
+            </td>
+        </tr>
+    </table>
 </body>
+
 </html>

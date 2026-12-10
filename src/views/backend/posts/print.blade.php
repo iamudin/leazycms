@@ -10,9 +10,10 @@
             margin: 1.2cm 1cm 1.5cm 1cm;
         }
 
-        * {
+        /* Jangan pakai '*': reset itu ikut menghapus margin @page sehingga isi terpotong di tepi kertas */
+        body, body * {
             margin: 0;
-            padding: 20px;
+            padding: 0;
             box-sizing: border-box;
         }
 
@@ -64,7 +65,6 @@
         }
 
         .filter-badge-bar {
-            width: 100%;
             background-color: #f8fafc;
             border: 1px solid #e2e8f0;
             border-radius: 4px;
@@ -207,7 +207,7 @@
                     <div class="doc-title">Rekapitulasi Data {{ $module->title }}</div>
                 </td>
                 <td style="width: 35%;" class="meta-info">
-                    <div><strong>Dicetak:</strong> {{ date('d F Y, H:i') }} WIB</div>
+                    <div><strong>Dicetak:</strong> {{ now()->translatedFormat('d F Y, H:i') }} WIB</div>
                     <div><strong>Total Data:</strong> {{ count($posts) }} entri</div>
                 </td>
             </tr>

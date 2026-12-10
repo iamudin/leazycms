@@ -302,8 +302,14 @@
                 @php
                     $exceptList = (array) ($options['except'] ?? $options['exclude'] ?? []);
                     $exceptKeys = array_map(fn($k) => _us($k), $exceptList);
-                    $exceptString = implode(',', $exceptKeys);
-                    $formSignature = hash_hmac('sha256', $module . '|' . $status . '|' . ($title_field ?? '') . '|' . ($redirect ?? '') . '|' . $exceptString . '|' . $title_as_id_str . '|' . $captcha_str, config('app.key'));
+                    // Ikut sertakan kunci field modul yang tersembunyi karena cocok sebagian (mis. except 'status'
+                    // menyembunyikan 'status_pendaftaran'), supaya server juga menolaknya bila disisipkan.
+                    $hiddenKeys = collect(custom_field_without_break($mod->form->custom_field ?: []))
+                        ->map(fn($cf) => _us($cf[0] ?? ''))
+                        ->filter(fn($key) => collect($exceptKeys)->filter()->contains(fn($ex) => \Illuminate\Support\Str::contains($key, $ex)))
+                        ->all();
+                    $exceptString = implode(',', array_unique(array_merge($exceptKeys, $hiddenKeys)));
+                    $formSignature = public_form_signature('form', $module, [$status, $title_field, $redirect, $exceptString, $title_as_id_str, $captcha_str]);
                 @endphp
                 <input type="hidden" name="_lz_sig" value="{{ $formSignature }}">
                 <input type="hidden" name="_lz_ts" value="{{ time() }}">
@@ -369,7 +375,7 @@
                             $helper = $meta['helper'] ?? '';
                             $placeholder = $meta['placeholder'] ?? ($meta['helper'] ?? '');
                             $optionsList = $meta['options'] ?? [];
-                            $accept = $meta['accept'] ?? ($meta['mime_type'] ?? null);
+                            $accept = mime_type_string($meta['accept'] ?? ($meta['mime_type'] ?? null));
 
                             // Tentukan apakah standard column post atau custom data_field
                             $isStandard = in_array($type, ['title', 'content', 'description', 'media', 'category', 'category_id', 'parent', 'parent_id']) 

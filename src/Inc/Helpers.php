@@ -4716,6 +4716,83 @@ if (!function_exists('generate_post_title_id')) {
     }
 }
 
+if (!function_exists('custom_field_text')) {
+    /**
+     * Ubah isi custom_field menjadi teks biasa yang enak dibaca, sesuai jenis fieldnya.
+     * Dipakai hasil pelacak dan cetakan PDF. Hasilnya belum di-escape.
+     */
+    function custom_field_text($value, array $meta = []): string
+    {
+        if (is_array($value)) {
+            $items = array_map(fn($item) => custom_field_text($item, $meta), array_filter($value, 'is_scalar'));
+            return implode(', ', array_filter($items, 'strlen'));
+        }
+        $text = is_bool($value) ? ($value ? 'true' : 'false') : trim(is_scalar($value) ? (string) $value : '');
+        if ($text === '') {
+            return '';
+        }
+
+        switch (is_string($meta['type'] ?? null) ? $meta['type'] : 'text') {
+            case 'rich-text':
+                $text = strip_tags(preg_replace('/<br\s*\/?>|<\/(p|div|li|h[1-6]|tr)>/i', "\n", $text));
+                return trim(preg_replace("/\n\s*\n+/", "\n", html_entity_decode($text, ENT_QUOTES, 'UTF-8')));
+            case 'toggle':
+                $on = $meta['on'] ?? $meta['data_on'] ?? $meta['on_label'] ?? 'Ya';
+                $off = $meta['off'] ?? $meta['data_off'] ?? $meta['off_label'] ?? 'Tidak';
+                return (string) (in_array(strtolower($text), ['true', '1', 'on', 'yes', strtolower((string) $on)], true) ? $on : $off);
+            case 'currency':
+                $digits = preg_replace('/[^0-9]/', '', $text);
+                return $digits === '' ? $text : 'Rp ' . number_format((float) $digits, 0, ',', '.');
+            case 'date':
+            case 'date-selector':
+            case 'datetime':
+                try {
+                    return \Carbon\Carbon::parse($text)->translatedFormat($meta['type'] === 'datetime' ? 'd F Y, H:i' : 'd F Y');
+                } catch (\Throwable $e) {
+                    return $text;
+                }
+            default:
+                return $text;
+        }
+    }
+}
+
+if (!function_exists('mime_type_string')) {
+    /**
+     * Samakan opsi 'mime_type' / 'accept' field modul menjadi teks dipisah koma.
+     * Template boleh menulisnya sebagai teks ('image/png,application/pdf') atau array.
+     */
+    function mime_type_string($mime): ?string
+    {
+        $list = is_string($mime) ? explode(',', $mime) : (array) $mime;
+        $list = array_filter(array_map(fn($m) => trim((string) $m), $list));
+
+        return $list ? implode(',', $list) : null;
+    }
+}
+
+if (!function_exists('public_form_signature')) {
+    /**
+     * Tanda tangan HMAC untuk konfigurasi form / tracker publik yang dirender template.
+     *
+     * Terikat pada jenis, modul, dan tenant: modul yang tidak pernah dipasangi form oleh
+     * template tidak punya tanda tangan, dan tanda tangan dari satu tenant tidak berlaku
+     * di tenant lain. serialize() dipakai agar batas antar nilai tidak bisa digeser.
+     *
+     * @param string $kind 'form' atau 'track'
+     * @param string $module Nama modul
+     * @param array $config Nilai konfigurasi, urutannya harus sama saat dirender dan diperiksa
+     */
+    function public_form_signature(string $kind, string $module, array $config): string
+    {
+        $tenant = config('modules.multisite_enabled') && function_exists('tenant') ? tenant() : null;
+        $tenantId = $tenant?->id ?? (is_array($tenant) ? ($tenant['id'] ?? null) : null);
+        $values = array_map(fn($v) => trim((string) $v), array_values($config));
+
+        return hash_hmac('sha256', serialize([$kind, $module, (string) $tenantId, $values]), (string) config('app.key'));
+    }
+}
+
 if (!function_exists('post_form_url')) {
     function post_form_url(string $module): string
     {
@@ -5039,9 +5116,8 @@ if (!function_exists('post_form_open')) {
             : (!empty($mod->form->captcha));
         $captchaStr = $hasCaptcha ? '1' : '0';
 
-        // HMAC Signature untuk proteksi status, redirect, title_as_id, captcha, dan field pengecualian dari manipulasi
-        $sigPayload = $module . '|' . $status . '|' . ($titleField ?? '') . '|' . ($redirect ?? '') . '|' . $exceptString . '|' . $titleAsIdStr . '|' . $captchaStr;
-        $sig = hash_hmac('sha256', $sigPayload, config('app.key'));
+        // Signature untuk proteksi status, redirect, title_as_id, captcha, dan field pengecualian dari manipulasi
+        $sig = public_form_signature('form', $module, [$status, $titleField, $redirect, $exceptString, $titleAsIdStr, $captchaStr]);
 
         $safeAction = htmlspecialchars($action, ENT_QUOTES, 'UTF-8');
         $safeClass = htmlspecialchars($class, ENT_QUOTES, 'UTF-8');
@@ -5104,6 +5180,15 @@ if (!function_exists('post_tracker')) {
     /**
      * Generate HTML search/tracking widget for public data lookup (by NIK, NIP, NISN, dll)
      *
+     * Opsi yang menentukan hasil (ditandatangani, tidak bisa diubah pengunjung):
+     * - field / by     : kolom custom_field yang dicari, selain judul
+     * - status_field   : custom_field yang ditampilkan sebagai status, mis. 'Status Pengaduan'. Beri field itu
+     *                    'admin_only' => true di modul supaya pengirim form tidak bisa mengisinya sendiri
+     * - show_fields    : daftar custom_field lain yang ikut ditampilkan, urut sesuai daftar,
+     *                    mis. ['Jenis Pelanggaran', 'Catatan Petugas']. Tanpa ini tidak ada isian yang tampil
+     * - include_draft  : true agar kiriman berstatus draft juga bisa dilacak
+     * - print          : true untuk menampilkan tombol Unduh PDF, isinya sama dengan hasil di layar
+     *
      * @param string $module Module name
      * @param array $options Configuration options
      * @return \Illuminate\Contracts\View\View|null
@@ -5134,6 +5219,9 @@ if (!function_exists('post_tracker')) {
             'submit_text' => $options['submit_text'] ?? 'Cek Status',
             'ajax' => $options['ajax'] ?? true,
             'show_fields' => $options['show_fields'] ?? [],
+            'status_field' => _us($options['status_field'] ?? ''),
+            'include_draft' => !empty($options['include_draft']),
+            'print' => !empty($options['print']),
             'class' => $options['class'] ?? '',
             'tracker_id' => $options['id'] ?? ('lz-tracker-' . $module . '-' . uniqid()),
         ];

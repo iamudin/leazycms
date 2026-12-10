@@ -1,9 +1,11 @@
 <?php
 namespace Leazycms\Web\Http\Controllers;
 use App\Http\Controllers\Controller;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Leazycms\Web\Models\Category;
@@ -87,6 +89,25 @@ class WebController extends Controller
             }
         }
 
+        // 1c. Hanya form yang dirender template (post_form / post_form_open) yang diterima.
+        // Tanpa pemeriksaan ini siapa pun bisa menerbitkan post ke modul aktif mana pun.
+        $signedInput = fn(string $key) => is_string($value = $request->input($key)) ? $value : '';
+        $formConfig = [
+            'status' => $signedInput('_status'),
+            'title_field' => $signedInput('_title_field'),
+            'redirect' => $signedInput('_redirect'),
+            'except' => $signedInput('_except'),
+            'title_as_id' => $signedInput('_title_as_id'),
+            'captcha' => $signedInput('_captcha') === '1' ? '1' : '0',
+        ];
+        if (!hash_equals(public_form_signature('form', $mod->name, $formConfig), $signedInput('_lz_sig'))) {
+            $message = 'Formulir tidak valid atau sudah kedaluwarsa. Muat ulang halaman lalu kirim kembali.';
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['status' => 'error', 'message' => $message], 403);
+            }
+            return back()->withErrors(['form' => $message])->withInput();
+        }
+
         // 2. Dangerous file extensions blacklist & upload safety check
         $dangerousExts = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'phps', 'cgi', 'pl', 'exe', 'sh', 'bash', 'bat', 'cmd', 'py', 'svg', 'html', 'htm', 'js', 'jar', 'vbs', 'asp', 'aspx', 'jsp', 'shtml', 'htaccess', 'htpasswd', 'env'];
         $checkFileSafety = function ($file) use ($dangerousExts) {
@@ -107,10 +128,10 @@ class WebController extends Controller
         $rules = [];
         $messages = [];
 
-        $isTitleAsIdActive = !empty($mod->form->title_as_id) || $request->filled('_title_as_id');
+        $isTitleAsIdActive = !empty($mod->form->title_as_id) || $formConfig['title_as_id'] !== '';
 
         // Captcha validation if required
-        $isCaptchaRequired = !empty($mod->form->captcha) || $request->input('_captcha') === '1' || $request->has('captcha');
+        $isCaptchaRequired = !empty($mod->form->captcha) || $formConfig['captcha'] === '1' || $request->has('captcha');
         if ($isCaptchaRequired) {
             $rules['captcha'] = [
                 'required',
@@ -172,7 +193,7 @@ class WebController extends Controller
                 }
 
                 if ($type === 'file') {
-                    $mime = is_array($meta) ? ($meta['mime_type'] ?? null) : (is_object($meta) ? ($meta->mime_type ?? null) : null);
+                    $mime = mime_type_string(is_array($meta) ? ($meta['mime_type'] ?? null) : (is_object($meta) ? ($meta->mime_type ?? null) : null));
                     $fileRules = ($isRequired ? 'required|' : 'nullable|') . 'file|max:10240';
                     if ($mime) {
                         $fileRules .= '|mimetypes:' . $mime;
@@ -228,54 +249,16 @@ class WebController extends Controller
             return trim($val);
         };
 
-        // 5. Status, HMAC Signature & Form Tampering Protection
-        $status = 'publish';
-        $redirectUrl = null;
-        $titleField = null;
+        // 5. Konfigurasi form, sudah diverifikasi lewat tanda tangan di langkah 1c
+        $status = in_array($formConfig['status'], ['publish', 'draft', 'unpublish'], true) ? $formConfig['status'] : 'draft';
+        $redirectUrl = $formConfig['redirect'] ?: null;
+        $titleField = $formConfig['title_field'] ?: null;
         $titleAsId = null;
-        $signedExceptKeys = [];
-
-        if ($request->filled('_lz_sig')) {
-            $candidateStatus = $request->input('_status', 'publish');
-            if (!in_array($candidateStatus, ['publish', 'draft', 'unpublish'])) {
-                $candidateStatus = 'publish';
-            }
-            $candidateRedirect = $request->input('_redirect');
-            $candidateTitleField = $request->input('_title_field');
-            $candidateExcept = $request->input('_except', '');
-            $candidateTitleAsId = $request->input('_title_as_id', '');
-            $candidateCaptcha = $request->input('_captcha', '0');
-
-            // Signature checking: dukung signature dengan captcha, dengan _title_as_id, maupun signature legacy
-            $sigPayloadWithCaptcha = $module . '|' . $candidateStatus . '|' . ($candidateTitleField ?? '') . '|' . ($candidateRedirect ?? '') . '|' . $candidateExcept . '|' . $candidateTitleAsId . '|' . $candidateCaptcha;
-            $sigPayloadWithTitleId = $module . '|' . $candidateStatus . '|' . ($candidateTitleField ?? '') . '|' . ($candidateRedirect ?? '') . '|' . $candidateExcept . '|' . $candidateTitleAsId;
-            $sigPayloadLegacy = $module . '|' . $candidateStatus . '|' . ($candidateTitleField ?? '') . '|' . ($candidateRedirect ?? '') . '|' . $candidateExcept;
-
-            $expectedSigWithCaptcha = hash_hmac('sha256', $sigPayloadWithCaptcha, config('app.key'));
-            $expectedSigNew = hash_hmac('sha256', $sigPayloadWithTitleId, config('app.key'));
-            $expectedSigLegacy = hash_hmac('sha256', $sigPayloadLegacy, config('app.key'));
-
-            $receivedSig = (string) $request->input('_lz_sig');
-
-            if (hash_equals($expectedSigWithCaptcha, $receivedSig) || hash_equals($expectedSigNew, $receivedSig) || hash_equals($expectedSigLegacy, $receivedSig)) {
-                $status = $candidateStatus;
-                $redirectUrl = $candidateRedirect;
-                $titleField = $candidateTitleField;
-                if (!empty($candidateTitleAsId)) {
-                    $decoded = json_decode($candidateTitleAsId, true);
-                    $titleAsId = (json_last_error() === JSON_ERROR_NONE) ? $decoded : $candidateTitleAsId;
-                }
-                if (!empty($candidateExcept)) {
-                    $signedExceptKeys = array_filter(array_map(fn($k) => _us($k), explode(',', $candidateExcept)));
-                }
-            } else {
-                // Signature tidak valid / manipulasi terdeteksi: paksa status draft demi keamanan
-                $status = 'draft';
-                $redirectUrl = null;
-                $titleField = null;
-                $titleAsId = null;
-            }
+        if ($formConfig['title_as_id'] !== '') {
+            $decoded = json_decode($formConfig['title_as_id'], true);
+            $titleAsId = (json_last_error() === JSON_ERROR_NONE) ? $decoded : $formConfig['title_as_id'];
         }
+        $signedExceptKeys = array_filter(array_map(fn($k) => _us($k), explode(',', $formConfig['except'])));
 
         // Module config title_as_id fallback
         if (empty($titleAsId) && !empty($mod->form->title_as_id)) {
@@ -374,11 +357,20 @@ class WebController extends Controller
         }
         $post->save();
 
+        // Berkas kiriman pengunjung (KK, akta, pas foto) hanya bisa dibuka setelah login, bernama acak, dan tidak
+        // dicocokkan dengan berkas lain: hasil pindai dokumen saling mirip sehingga bisa tertukar antar pengirim.
+        // Modul yang memang menampilkan kiriman ke publik memakai 'form' => ['public_upload' => true].
+        $uploadOptions = [
+            'auth' => !empty($mod->form->public_upload) ? null : 0,
+            'random_name' => true,
+            'no_duplicate' => true,
+        ];
+
         // 8. Handle Thumbnail / Media with File Security
         if ($request->hasFile('media')) {
             $mediaFile = $request->file('media');
             if ($checkFileSafety($mediaFile)) {
-                $post->media = $post->addFile([
+                $post->media = $post->addFile($uploadOptions + [
                     'file' => $mediaFile,
                     'purpose' => 'thumbnail',
                     'width' => 1200,
@@ -412,7 +404,7 @@ class WebController extends Controller
         foreach ($fileFields as $k => $file) {
             $cleanKey = _us($k);
             if ($file && $checkFileSafety($file)) {
-                $dataField[$cleanKey] = $post->addFile([
+                $dataField[$cleanKey] = $post->addFile($uploadOptions + [
                     'file' => $file,
                     'purpose' => $cleanKey,
                     'mime_type' => explode(',', allow_mime()),
@@ -431,8 +423,8 @@ class WebController extends Controller
                     if ($request->hasFile($cleanKey)) {
                         $file = $request->file($cleanKey);
                         if ($file && $checkFileSafety($file)) {
-                            $mime = is_array($meta) ? ($meta['mime_type'] ?? null) : (is_object($meta) ? ($meta->mime_type ?? null) : null);
-                            $dataField[$cleanKey] = $post->addFile([
+                            $mime = mime_type_string(is_array($meta) ? ($meta['mime_type'] ?? null) : (is_object($meta) ? ($meta->mime_type ?? null) : null));
+                            $dataField[$cleanKey] = $post->addFile($uploadOptions + [
                                 'file' => $file,
                                 'purpose' => $cleanKey,
                                 'mime_type' => explode(',', $mime ?? allow_mime()),
@@ -538,8 +530,21 @@ class WebController extends Controller
         $keyword = str_replace("\0", '', $keyword);
         $keyword = mb_substr(strip_tags($keyword), 0, 100);
 
-        $byParam = $request->input('by') ?? $request->input('field');
-        $showParam = $request->input('show');
+        // Kolom yang dicari dan ditampilkan ditentukan template (post_tracker), bukan pengunjung:
+        // tanpa tanda tangan, orang bisa menyisir data pendaftar lewat kolom apa pun.
+        $signedInput = fn(string $key) => is_string($value = $request->input($key)) ? $value : '';
+        $byParam = $signedInput('by');
+        $showParam = $signedInput('show');
+        $statusField = $signedInput('status_field');
+        $includeDraft = $signedInput('include_draft');
+        $printable = $signedInput('print');
+        if (!hash_equals(public_form_signature('track', $mod->name, [$byParam, $showParam, $statusField, $includeDraft, $printable]), $signedInput('_lz_sig'))) {
+            $message = 'Form pengecekan tidak valid atau sudah kedaluwarsa. Muat ulang halaman lalu coba lagi.';
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json(['status' => 'error', 'found' => false, 'message' => $message], 403);
+            }
+            return back()->with('track_error', $message);
+        }
 
         if (empty($keyword)) {
             if ($request->ajax() || $request->wantsJson()) {
@@ -553,15 +558,17 @@ class WebController extends Controller
         }
 
         // Tentukan field-field untuk dicari dengan whitelist sanitasi [a-zA-Z0-9_]
-        $searchFields = [];
-        if (!empty($byParam)) {
-            $searchFields = is_array($byParam) ? $byParam : explode(',', $byParam);
+        if ($byParam !== '') {
+            $searchFields = explode(',', $byParam);
         } else {
             $searchFields = ['nik', 'nip', 'nomor_nip_nuptk', 'nisn', 'nomor_pendaftaran', 'no_pendaftaran', 'kode_pendaftaran', 'no_wa', 'no_kontak_whatsapp', 'email'];
             if (!empty($mod->form->custom_field)) {
+                // Hanya nomor identitas. Kolom seperti 'status_pendaftaran' atau 'kewarganegaraan' tidak boleh
+                // ikut, karena isinya mudah ditebak dan akan menampilkan data orang lain.
+                $identityPattern = '/(^|_)(nik|nip|nis|nisn|nuptk)(_|$)|^(no|nomor|kode|id)_(pendaftaran|registrasi|peserta|induk|identitas|ktp|kk|wa|whatsapp|kontak)/';
                 foreach (custom_field_without_break($mod->form->custom_field) as $cf) {
                     $k = _us($cf[0]);
-                    if (str_contains($k, 'nik') || str_contains($k, 'nip') || str_contains($k, 'nisn') || str_contains($k, 'pendaftaran') || str_contains($k, 'nomor') || str_contains($k, 'wa') || str_contains($k, 'kode') || str_contains($k, 'identitas') || str_contains($k, 'ktp') || str_contains($k, 'kk')) {
+                    if (preg_match($identityPattern, $k)) {
                         $searchFields[] = $k;
                     }
                 }
@@ -574,15 +581,7 @@ class WebController extends Controller
         }, $searchFields)));
 
         // Query ke tabel posts menggunakan parameter binding
-        $query = Post::onType($module)->published();
-        if (config('modules.multisite_enabled') && function_exists('tenant') && tenant()) {
-            $t = tenant();
-            $tId = $t?->id ?? (is_array($t) ? ($t['id'] ?? null) : null);
-            if ($tId) {
-                $query->where('tenant_id', (int) $tId);
-            }
-        }
-
+        $query = $this->trackerQuery($module, $includeDraft === '1');
         $query->where(function ($q) use ($searchFields, $keyword) {
             foreach ($searchFields as $sf) {
                 if (!empty($sf)) {
@@ -607,42 +606,16 @@ class WebController extends Controller
             return back()->with('track_error', $msg)->withInput();
         }
 
-        // Tentukan status text dari data_field atau status post
-        $statusText = null;
-        if (!empty($post->data_field)) {
-            foreach (['status_pendaftaran', 'status_seleksi', 'status_kepegawaian', 'status', 'keterangan_status', 'hasil_seleksi'] as $stCandidate) {
-                if (!empty($post->data_field[$stCandidate])) {
-                    $statusText = $post->data_field[$stCandidate];
-                    break;
-                }
-            }
-        }
-        if (empty($statusText)) {
-            $statusText = ucfirst($post->status ?? 'Publish');
-        }
+        [$statusText, $visibleData, $fieldsData] = $this->trackerResult($post, $mod, $statusField, $showParam);
 
-        // Susun mapping label agar tampilan rapi
-        $fieldsData = [];
-        $allowedShowKeys = !empty($showParam) ? (is_array($showParam) ? array_map(fn($s) => _us($s), $showParam) : array_map(fn($s) => _us($s), explode(',', $showParam))) : null;
-
-        $labelMap = [];
-        if (!empty($mod->form->custom_field)) {
-            foreach (custom_field_without_break($mod->form->custom_field) as $cf) {
-                $labelMap[_us($cf[0])] = $cf[0];
-            }
-        }
-
-        if (!empty($post->data_field)) {
-            foreach ($post->data_field as $dfKey => $dfVal) {
-                if ($dfKey === 'last_editor')
-                    continue;
-                if ($allowedShowKeys && !in_array($dfKey, $allowedShowKeys))
-                    continue;
-
-                $fieldLabel = $labelMap[$dfKey] ?? str($dfKey)->replace('_', ' ')->title()->toString();
-                $fieldsData[$fieldLabel] = $dfVal;
-            }
-        }
+        // Tautan PDF hanya berlaku untuk data ini, dengan kolom yang sama, dan kedaluwarsa dalam 30 menit
+        $printUrl = $printable === '1' ? url(URL::temporarySignedRoute('post.track.pdf', now()->addMinutes(30), [
+            'module' => $module,
+            'post' => $post->id,
+            'show' => $showParam,
+            'status_field' => $statusField,
+            'include_draft' => $includeDraft,
+        ], false)) : null;
 
         $html = view('cms::layouts.data_tracker_result', [
             'post' => $post,
@@ -650,6 +623,7 @@ class WebController extends Controller
             'mod' => $mod,
             'status_text' => $statusText,
             'fields_data' => $fieldsData,
+            'print_url' => $printUrl,
         ])->render();
 
         if ($request->ajax() || $request->wantsJson()) {
@@ -662,12 +636,124 @@ class WebController extends Controller
                     'title' => $post->title,
                     'status' => $statusText,
                     'created_at' => $post->created_at?->toIso8601String(),
-                    'data_field' => $post->data_field,
+                    'data_field' => $visibleData,
                 ]
             ]);
         }
 
         return back()->with('track_result', $html)->withInput();
+    }
+
+    /**
+     * Unduh hasil pelacak sebagai PDF. Alamatnya ditandatangani oleh track(), isinya sama dengan yang tampil di layar.
+     */
+    public function trackPdf(Request $request, $module, $post)
+    {
+        abort_unless($request->hasValidSignature(false), 403, 'Tautan unduhan sudah kedaluwarsa. Silakan cek status kembali.');
+
+        $mod = get_module($module);
+        abort_if(!$mod || (config('modules.multisite_enabled') && function_exists('disallow_modules') && disallow_modules($module)), 404);
+
+        $post = $this->trackerQuery($module, $request->query('include_draft') === '1')->findOrFail((int) $post);
+        [$statusText, , $fieldsData] = $this->trackerResult($post, $mod, (string) $request->query('status_field'), (string) $request->query('show'));
+
+        return Pdf::loadView('cms::layouts.data_tracker_pdf', [
+            'post' => $post,
+            'mod' => $mod,
+            'status_text' => $statusText,
+            'fields_data' => $fieldsData,
+        ])
+            ->setOption(['isRemoteEnabled' => false, 'isFontSubsettingEnabled' => true])
+            ->setPaper('a4', 'portrait')
+            ->download('hasil-' . (Str::slug($post->title) ?: $post->id) . '.pdf');
+    }
+
+    /**
+     * Data modul yang boleh dilacak publik, dibatasi pada tenant yang sedang dibuka.
+     */
+    private function trackerQuery(string $module, bool $includeDraft)
+    {
+        $query = Post::onType($module)->whereIn('status', $includeDraft ? ['publish', 'draft'] : ['publish']);
+        if (config('modules.multisite_enabled') && function_exists('tenant') && tenant()) {
+            $t = tenant();
+            $tId = $t?->id ?? (is_array($t) ? ($t['id'] ?? null) : null);
+            if ($tId) {
+                $query->where('tenant_id', (int) $tId);
+            }
+        }
+
+        return $query;
+    }
+
+    /**
+     * Susun hasil pelacak: [teks status, isian asli yang boleh tampil, isian siap tampil per label].
+     */
+    private function trackerResult(Post $post, $mod, string $statusField, string $showParam): array
+    {
+        $labelMap = [];
+        $fieldMeta = [];
+        if (!empty($mod->form->custom_field)) {
+            foreach (custom_field_without_break($mod->form->custom_field) as $cf) {
+                $labelMap[_us($cf[0])] = $cf[0];
+                $fieldMeta[_us($cf[0])] = (array) ($cf[1] ?? []);
+            }
+        }
+
+        // Tentukan status text dari data_field atau status post. Hanya field yang didefinisikan modul yang
+        // dipercaya: kunci lain di data_field hanya mungkin berasal dari kiriman pengunjung.
+        $statusText = null;
+        if ($statusField !== '') {
+            // Field status pilihan template (opsi status_field). Selama petugas belum mengisinya, tampilkan
+            // pilihan pertama field itu, misalnya 'Baru', bukan status terbit post.
+            $statusValue = isset($labelMap[$statusField]) ? ($post->data_field[$statusField] ?? null) : null;
+            $meta = $fieldMeta[$statusField] ?? [];
+            $choices = array_values((array) (is_array($meta['type'] ?? null) ? $meta['type'] : ($meta['options'] ?? [])));
+            $statusText = implode(', ', array_filter((array) $statusValue, 'is_scalar')) ?: (string) ($choices[0] ?? 'Menunggu diproses');
+        } elseif (!empty($post->data_field)) {
+            foreach (['status_pendaftaran', 'status_seleksi', 'status_kepegawaian', 'status', 'keterangan_status', 'hasil_seleksi'] as $stCandidate) {
+                if (isset($labelMap[$stCandidate]) && !empty($post->data_field[$stCandidate])) {
+                    $statusText = $post->data_field[$stCandidate];
+                    break;
+                }
+            }
+        }
+        if (empty($statusText)) {
+            $statusText = ucfirst($post->status ?? 'Publish');
+        }
+
+        // Isian hanya ditampilkan bila disebut di opsi show_fields; tanpa itu cukup judul, status, dan tanggal
+        $allowedShowKeys = array_filter(array_map(fn($s) => _us($s), explode(',', $showParam)));
+        $postData = (array) ($post->data_field ?? []);
+
+        // Urutan tampil mengikuti urutan di show_fields
+        $visibleData = [];
+        $fieldsData = [];
+        foreach ($allowedShowKeys as $dfKey) {
+            if (!array_key_exists($dfKey, $postData)) {
+                continue;
+            }
+            $visibleData[$dfKey] = $postData[$dfKey];
+            $fieldLabel = $labelMap[$dfKey] ?? str($dfKey)->replace('_', ' ')->title()->toString();
+            $fieldsData[$fieldLabel] = $this->trackerDisplayValue($post, $postData[$dfKey], $fieldMeta[$dfKey] ?? []);
+        }
+
+        return [$statusText, $visibleData, $fieldsData];
+    }
+
+    /**
+     * Ubah isi custom_field menjadi teks yang enak dibaca di hasil pelacak, sesuai jenis fieldnya.
+     */
+    private function trackerDisplayValue(Post $post, $value, array $meta): string
+    {
+        if (in_array($meta['type'] ?? null, ['file', 'image'], true)) {
+            $path = is_string($value) ? trim($value) : '';
+            // Berkas privat tidak bisa dibuka pengunjung, jadi cukup ditandai ada
+            $file = $path !== '' ? $post->files->firstWhere('file_name', basename($path)) : null;
+
+            return $path === '' ? '' : ($file && $file->file_auth === null ? url($path) : 'Terlampir');
+        }
+
+        return custom_field_text($value, $meta);
     }
 
     public function home(Request $request)

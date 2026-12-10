@@ -10,6 +10,16 @@
     $submit_text = $submit_text ?? 'Cek Status';
     $ajax = $ajax ?? true;
     $show_fields = $show_fields ?? [];
+    // Simpan sebagai kunci ('Hari, Jam' => 'hari_jam') supaya koma di label tidak memecah daftar
+    $showString = implode(',', array_filter(array_map(fn($f) => _us($f), is_array($show_fields) ? $show_fields : explode(',', (string) $show_fields))));
+    // Urutan harus sama dengan WebController::track
+    $trackConfig = [
+        'by' => $byString,
+        'show' => $showString,
+        'status_field' => $status_field ?? '',
+        'include_draft' => !empty($include_draft) ? '1' : '',
+        'print' => !empty($print) ? '1' : '',
+    ];
     $container_class = $class ?? '';
 @endphp
 
@@ -247,12 +257,10 @@
         @endif
 
         <form action="{{ $action }}" method="GET" id="{{ $tracker_id }}-form" data-ajax="{{ $ajax ? 'true' : 'false' }}">
-            @if($byString)
-                <input type="hidden" name="by" value="{{ $byString }}">
-            @endif
-            @if(!empty($show_fields))
-                <input type="hidden" name="show" value="{{ is_array($show_fields) ? implode(',', $show_fields) : $show_fields }}">
-            @endif
+            @foreach(array_filter($trackConfig) as $configName => $configValue)
+                <input type="hidden" name="{{ $configName }}" value="{{ $configValue }}">
+            @endforeach
+            <input type="hidden" name="_lz_sig" value="{{ public_form_signature('track', $module, $trackConfig) }}">
 
             <label for="{{ $tracker_id }}-input" style="display: block; font-size: 0.8125rem; font-weight: 600; margin-bottom: 0.375rem; color: #475569;">
                 {{ $field_label }}
@@ -323,11 +331,10 @@
                     if (btnSpinner) btnSpinner.style.display = 'inline-flex';
 
                     var url = new URL(form.action, window.location.origin);
+                    form.querySelectorAll('input[type="hidden"]').forEach(function(input) {
+                        url.searchParams.set(input.name, input.value);
+                    });
                     url.searchParams.set('q', q);
-                    var by = form.querySelector('[name="by"]');
-                    if (by && by.value) url.searchParams.set('by', by.value);
-                    var show = form.querySelector('[name="show"]');
-                    if (show && show.value) url.searchParams.set('show', show.value);
 
                     fetch(url.toString(), {
                         headers: {

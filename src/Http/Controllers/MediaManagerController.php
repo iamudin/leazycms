@@ -1082,6 +1082,7 @@ class MediaManagerController extends Controller implements HasMiddleware
                     'file_type' => 'image/' . ($targetExt === 'jpg' ? 'jpeg' : $targetExt),
                     'file_name' => $newFileName,
                     'file_size' => strlen($encodedBytes),
+                    'file_auth' => $file->file_auth, // salinan berkas privat tetap privat
                     'disk' => $file->disk,
                     'host' => $host,
                     'purpose' => 'edited-media',

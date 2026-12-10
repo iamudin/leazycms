@@ -2,12 +2,15 @@
     $statusText = $status_text ?? 'Aktif';
     $statusType = 'info';
     $statusLower = strtolower($statusText);
-    if (str_contains($statusLower, 'terima') || str_contains($statusLower, 'lulus') || str_contains($statusLower, 'aktif') || str_contains($statusLower, 'sukses') || str_contains($statusLower, 'publish')) {
-        $statusType = 'success';
-    } elseif (str_contains($statusLower, 'proses') || str_contains($statusLower, 'tunggu') || str_contains($statusLower, 'review') || str_contains($statusLower, 'pending') || str_contains($statusLower, 'verifikasi')) {
-        $statusType = 'warning';
-    } elseif (str_contains($statusLower, 'tolak') || str_contains($statusLower, 'gugur') || str_contains($statusLower, 'tidak') || str_contains($statusLower, 'batal')) {
+    // Penolakan diperiksa lebih dulu supaya 'Tidak Lulus' atau 'Tidak Diterima' tidak tampil hijau
+    if (\Illuminate\Support\Str::contains($statusLower, ['tolak', 'gugur', 'tidak', 'batal'])) {
         $statusType = 'danger';
+    } elseif (str_contains($statusLower, 'belum')) {
+        $statusType = 'warning';
+    } elseif (\Illuminate\Support\Str::contains($statusLower, ['terima', 'lulus', 'aktif', 'sukses', 'selesai', 'publish'])) {
+        $statusType = 'success';
+    } elseif (\Illuminate\Support\Str::contains($statusLower, ['proses', 'tunggu', 'review', 'pending', 'verifikasi'])) {
+        $statusType = 'warning';
     }
 @endphp
 
@@ -58,7 +61,7 @@
                                     Buka Tautan <i class="fa fa-external-link"></i>
                                 </a>
                             @else
-                                {{ $fVal }}
+                                <span style="white-space: pre-line;">{{ $fVal }}</span>
                             @endif
                         </td>
                     </tr>
@@ -67,12 +70,24 @@
         </tbody>
     </table>
 
-    @if(!empty($post->web_url) || !empty($post->url))
-        <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9; text-align: right;">
+    @php
+        // Draft dan modul tanpa halaman detail tidak punya alamat publik
+        $hasDetail = $post->status === 'publish' && !empty($mod->web->detail) && (!empty($post->web_url) || !empty($post->url));
+    @endphp
+    @if($hasDetail || !empty($print_url))
+        <div style="margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid #f1f5f9; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 1rem;">
+            @if(!empty($print_url))
+                <a href="{{ $print_url }}" class="lz-track-link" style="font-size: 0.8125rem; font-weight: 700; color: #0d9488; text-decoration: none; display: inline-flex; align-items: center; gap: 0.375rem;">
+                    <svg style="width: 0.875rem; height: 0.875rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"></path></svg>
+                    <span>Unduh PDF</span>
+                </a>
+            @endif
+            @if($hasDetail)
             <a href="{{ url($post->url) }}" class="lz-track-link" style="font-size: 0.8125rem; font-weight: 700; color: #0d9488; text-decoration: none; display: inline-flex; align-items: center; gap: 0.375rem;">
                 <span>Lihat Informasi Selengkapnya</span>
                 <svg style="width: 0.875rem; height: 0.875rem;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
             </a>
+            @endif
         </div>
     @endif
 </div>

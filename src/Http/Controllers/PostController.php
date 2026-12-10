@@ -8,8 +8,10 @@ use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
+use Leazycms\FLC\Models\File;
 use Leazycms\Web\Models\Category;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Tag;
@@ -44,6 +46,8 @@ class PostController extends Controller implements HasMiddleware
         }
 
         $user = $request->user();
+        // hasRole(..., true) mengembalikan true bila TIDAK berhak
+        abort_if($user->hasRole($module->name, 'index', true), 403, 'Akses terbatas');
         $canSeeAll = $user->isAdmin() || !$user->hasRole($module->name, 'admin', true);
 
         $query = Post::query()->whereType($module->name)
@@ -159,21 +163,64 @@ class PostController extends Controller implements HasMiddleware
             'filters' => $filters,
         ])->render();
 
-        $pdf = PDF::loadHTML($html)
+        $pdf = PDF::loadHTML($this->embedLocalImages($html))
             ->setOption('isRemoteEnabled', true)
             ->setOption('isHtml5ParserEnabled', true)
+            ->setOption('isFontSubsettingEnabled', true)
             ->setPaper('a4', 'landscape');
 
         return $pdf->download('rekap-' . Str::slug($module->title ?? $module->name) . '-' . date('Ymd-His') . '.pdf');
     }
 
+    /**
+     * Pembuat PDF mengambil gambar lewat HTTP tanpa sesi login, jadi foto privat kiriman form publik akan kosong.
+     * Sisipkan isi gambar langsung, hanya bila petugas yang mencetak memang boleh membukanya.
+     */
+    private function embedLocalImages(string $html): string
+    {
+        $pattern = '/(<img\b[^>]*\bsrc=")([^"]*\/media\/([^"\/?]+)[^"]*)(")/i';
+        if (!preg_match_all($pattern, $html, $matches)) {
+            return $html;
+        }
+        $files = File::whereIn('file_name', array_unique($matches[3]))
+            ->where(fn($q) => $q->whereNull('file_auth')->orWhereIn('file_auth', [0, Auth::id()]))
+            ->whereNull('encrypt_key')
+            ->where('file_type', 'like', 'image/%')
+            ->get()->groupBy('file_name')
+            // Nama yang sama bisa dipakai beberapa situs, jadi utamakan berkas situs yang sedang dibuka
+            ->map(fn($group) => $group->count() === 1 ? $group->first() : $group->firstWhere('host', request()->getHost()));
+
+        return preg_replace_callback($pattern, function ($m) use ($files) {
+            $file = $files->get($m[3]);
+            $content = $file ? Storage::disk($file->disk)->get($file->file_path) : null;
+
+            // Alamat relatif tidak dikenali pembuat PDF, jadi sisanya ditulis lengkap
+            return $m[1] . ($content ? 'data:' . $file->file_type . ';base64,' . base64_encode($content) : url($m[2])) . $m[4];
+        }, $html);
+    }
+
+    /**
+     * Cetakan memuat seluruh isian, jadi haknya sama dengan membuka data itu di panel.
+     */
+    private function canPrintDetail(User $user, string $module): bool
+    {
+        // hasRole(..., true) mengembalikan true bila TIDAK berhak
+        return !$user->hasRole($module, 'show', true) || !$user->hasRole($module, 'update', true);
+    }
+
     public function printDetail(Request $request, $id)
     {
-        $post = Post::with('category', 'user', 'tags', 'parent')->findOrFail($id);
+        $post = Post::with('category', 'user', 'tags', 'parent')->withTenant()->findOrFail($id);
         $module = get_module($post->type);
         if (!$module) {
             abort(404, 'Modul tidak ditemukan.');
         }
+
+        $user = $request->user();
+        abort_unless($this->canPrintDetail($user, $module->name), 403, 'Akses terbatas');
+        // Tanpa hak 'admin' di modul ini, petugas hanya boleh mencetak datanya sendiri
+        $canSeeAll = $user->isAdmin() || !$user->hasRole($module->name, 'admin', true);
+        abort_if(!$canSeeAll && $post->user_id != $user->id, 403, 'Akses terbatas');
 
         $theme = template(); // contoh: 'theme-ma-alhuda'
         $printLayout = $module->datatable->print_layout
@@ -238,9 +285,10 @@ class PostController extends Controller implements HasMiddleware
             $html = View::make('cms::backend.posts.print-detail', $viewData)->render();
         }
 
-        $pdf = PDF::loadHTML($html)
+        $pdf = PDF::loadHTML($this->embedLocalImages($html))
             ->setOption('isRemoteEnabled', true)
             ->setOption('isHtml5ParserEnabled', true)
+            ->setOption('isFontSubsettingEnabled', true)
             ->setPaper('a4', 'portrait');
 
         $docTitle = !empty($post->data_field['no_pendaftaran'])
@@ -543,7 +591,7 @@ class PostController extends Controller implements HasMiddleware
                 $k = _us($row[0]);
                 if ($request->hasFile($k)) {
                     $required = isset($row[1]->required) && $row[1]->required ? 'required' : 'nullable';
-                    $mime = isset($row[1]->mime_type) ? $row[1]->mime_type : allow_mime();
+                    $mime = mime_type_string($row[1]->mime_type ?? null) ?? allow_mime();
 
                     $request->validate([
                         $k => $required . '|file|mimetypes:' . $mime,
@@ -743,7 +791,7 @@ class PostController extends Controller implements HasMiddleware
                         $custom_field[$fieldname] = (in_array($valLower, ['true', '1', 'on', 'yes', $onLower], true) || $val === true || $val === 1) ? 'true' : 'false';
                         break;
                     case 'file':
-                        $mimeType = is_array($meta) ? ($meta['mime_type'] ?? null) : (is_object($meta) ? ($meta->mime_type ?? null) : null);
+                        $mimeType = mime_type_string(is_array($meta) ? ($meta['mime_type'] ?? null) : (is_object($meta) ? ($meta->mime_type ?? null) : null));
                         $isEncrypt = is_array($meta) ? ($meta['is_encrypt'] ?? false) : (is_object($meta) ? ($meta->is_encrypt ?? false) : false);
                         $custom_field[$fieldname] = $request->hasFile($fieldname) ?
                             $post->addFile([
@@ -1493,7 +1541,7 @@ class PostController extends Controller implements HasMiddleware
             if (empty($row->deleted_at)) {
                 $btn .= Route::has($row->type . '.edit') ? '<a wire:navigate title="Edit data" href="' . route(get_post_type() . '.edit', $row->id) . '"  class="btn btn-warning btn-sm"> <i class="fa fa-edit"></i> </a>' : '';
                 $hasPrintLayout = !empty(is_array($current_module->datatable ?? null) ? ($current_module->datatable['print_layout'] ?? null) : ($current_module->datatable->print_layout ?? null));
-                if ($hasPrintLayout) {
+                if ($hasPrintLayout && $this->canPrintDetail(Auth::user(), $current_module->name)) {
                     $printRoute = Route::has(get_post_type() . '.print_detail') ? route(get_post_type() . '.print_detail', $row->id) : route('post.print_detail', $row->id);
                     $btn .= '<a title="Cetak data" href="' . $printRoute . '" target="_blank" class="btn btn-secondary btn-sm"> <i class="fa fa-print"></i> </a>';
                 }

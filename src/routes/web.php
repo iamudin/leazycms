@@ -77,6 +77,7 @@ Route::get('logo.webp', [Leazycms\Web\Http\Controllers\VisitorStatsController::c
 Route::post('pollingentry/submit', [WebController::class, 'pollingsubmit'])->name('pollingsubmit')->middleware('throttle:20,1');
 Route::post('form-submit/{module}', [WebController::class, 'formSubmit'])->name('post.form.submit')->middleware(['public', TrackVisitor::class, 'throttle:20,1']);
 Route::match(['get', 'post'], 'lz-track/{module}', [WebController::class, 'track'])->name('post.track')->middleware(['public', TrackVisitor::class, 'throttle:30,1']);
+Route::get('lz-track/{module}/{post}/pdf', [WebController::class, 'trackPdf'])->name('post.track.pdf')->whereNumber('post')->middleware(['public', 'throttle:10,1']);
 
 Route::match(['get', 'post'], '/{slug}', [WebController::class, 'detail'])
     ->where('slug', '(?!(?:' . implode('|', array_merge(
