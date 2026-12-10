@@ -4806,6 +4806,10 @@ if (!function_exists('post_form')) {
      *
      * @param string $module Module name (e.g. 'ppdb', 'buku-tamu', 'guru', etc.)
      * @param array $options Configuration options (title_as_id, fields, title, title_field, status, redirect, submit_text, ajax, class, etc.)
+     *                       - ajax                : kirim tanpa memuat ulang halaman (bawaan true). Isi false untuk kiriman biasa.
+     *                                               Tanpa JavaScript, form tetap terkirim sebagai kiriman biasa
+     *                       - submit_loading_text : teks tombol selama proses (bawaan 'Mengirim...')
+     *                       - submit_success_text : teks tombol sesaat setelah berhasil (bawaan 'Terkirim')
      * @return \Illuminate\Contracts\View\View|string|null
      */
     function post_form(string $module, array $options = [])
@@ -5061,7 +5065,7 @@ if (!function_exists('post_form')) {
             'submit_class' => $options['submit_class'] ?? '',
             'form_class' => $options['class'] ?? '',
             'form_id' => $options['id'] ?? ('lz-form-' . $module . '-' . uniqid()),
-            'ajax' => $options['ajax'] ?? false,
+            'ajax' => $options['ajax'] ?? true,
             'has_captcha' => $hasCaptcha,
             'captcha_label' => $captchaLabel,
             'captcha_placeholder' => $captchaPlaceholder,

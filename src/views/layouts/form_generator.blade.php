@@ -18,7 +18,9 @@
     $captcha_str = $has_captcha ? '1' : '0';
     $redirect = $redirect ?? null;
     $success_message = $success_message ?? 'Data berhasil disimpan.';
-    $ajax = $ajax ?? false;
+    $ajax = $ajax ?? true;
+    // Label nomor di alert berhasil, mis. 'Kode Pengaduan'. Dipakai kiriman biasa dan AJAX
+    $title_label = rtrim((string) ($mod->datatable->data_title ?? ''), ': ') ?: 'Nomor ID / Registrasi';
     $errors = $errors ?? session('errors', new \Illuminate\Support\ViewErrorBag);
     $has_rich_text = false;
 @endphp
@@ -143,6 +145,78 @@
             cursor: not-allowed;
             transform: none;
         }
+        /* Animasi tombol, diatur lewat data-state: idle | loading | success | error */
+        .lz-form-btn-submit {
+            position: relative;
+            overflow: hidden;
+        }
+        .lz-btn-icon {
+            display: none;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+        .lz-form-btn-submit[data-state="loading"] {
+            opacity: 0.9;
+            cursor: progress;
+        }
+        .lz-form-btn-submit[data-state="loading"] .lz-btn-icon {
+            display: inline-block;
+            width: 1.125rem;
+            height: 1.125rem;
+            border: 2px solid currentColor;
+            border-right-color: transparent;
+            border-radius: 50%;
+            animation: lz-spin 0.7s linear infinite;
+        }
+        .lz-form-btn-submit[data-state="loading"]::after {
+            content: "";
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 0;
+            width: 40%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+            animation: lz-sweep 1.2s ease-in-out infinite;
+            pointer-events: none;
+        }
+        .lz-form-btn-submit[data-state="success"] {
+            opacity: 1;
+            background-color: #15803d;
+            box-shadow: 0 4px 10px rgba(21, 128, 61, 0.25);
+        }
+        .lz-form-btn-submit[data-state="success"] .lz-btn-icon {
+            display: inline-block;
+            width: 0.4375rem;
+            height: 0.8125rem;
+            margin: -0.1875rem 0.25rem 0 0.25rem;
+            border: solid currentColor;
+            border-width: 0 2.5px 2.5px 0;
+            transform: rotate(45deg);
+            animation: lz-check 0.3s ease-out;
+        }
+        .lz-form-btn-submit[data-state="error"] {
+            animation: lz-shake 0.4s ease;
+        }
+        .lz-form-fields {
+            transition: opacity 0.2s ease;
+        }
+        form[aria-busy="true"] .lz-form-fields,
+        form[aria-busy="true"] .lz-form-group-captcha {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        @keyframes lz-spin { to { transform: rotate(360deg); } }
+        @keyframes lz-sweep { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+        @keyframes lz-check { from { opacity: 0; transform: rotate(45deg) scale(0.3); } to { opacity: 1; transform: rotate(45deg) scale(1); } }
+        @keyframes lz-shake { 0%, 100% { transform: translateX(0); } 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+        @keyframes lz-enter { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+        @media (prefers-reduced-motion: reduce) {
+            .lz-form-btn-submit[data-state="loading"] .lz-btn-icon { animation-duration: 2s; }
+            .lz-form-btn-submit[data-state="loading"]::after { display: none; }
+            .lz-form-btn-submit[data-state="success"] .lz-btn-icon,
+            .lz-form-btn-submit[data-state="error"],
+            .lz-alert-enter { animation: none; }
+        }
         .lz-alert {
             padding: 0.875rem 1rem;
             border-radius: 0.625rem;
@@ -151,6 +225,33 @@
             display: flex;
             align-items: center;
             gap: 0.5rem;
+        }
+        .lz-alert-enter {
+            animation: lz-enter 0.25s ease-out;
+        }
+        .lz-alert-icon {
+            width: 1.25rem;
+            height: 1.25rem;
+            flex-shrink: 0;
+        }
+        .lz-alert-code {
+            margin-top: 0.35rem;
+            font-size: 0.8125rem;
+        }
+        .lz-alert-code span {
+            background: rgba(0, 0, 0, 0.08);
+            padding: 2px 7px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 0.875rem;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+        }
+        .lz-alert-list {
+            margin: 0.25rem 0 0 1rem;
+            padding: 0;
+            list-style: disc;
+            font-size: 0.8125rem;
         }
         .lz-alert-success {
             background-color: #ecfdf5;
@@ -256,7 +357,7 @@
 
             <!-- Success Alert -->
             @if(session('success'))
-                <div class="lz-alert lz-alert-success">
+                <div class="lz-alert lz-alert-success lz-alert-static">
                     <svg style="width: 1.25rem; height: 1.25rem; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
                     </svg>
@@ -264,7 +365,7 @@
                         <span>{{ session('success') }}</span>
                         @if(session('post_title') && !str_contains(session('success'), session('post_title')))
                             <div style="margin-top: 0.35rem; font-size: 0.8125rem;">
-                                <strong>Nomor ID / Registrasi:</strong> <span style="background: rgba(0,0,0,0.08); padding: 2px 7px; border-radius: 4px; font-family: monospace; font-size: 0.875rem; font-weight: 700;">{{ session('post_title') }}</span>
+                                <strong>{{ $title_label }}:</strong> <span style="background: rgba(0,0,0,0.08); padding: 2px 7px; border-radius: 4px; font-family: monospace; font-size: 0.875rem; font-weight: 700;">{{ session('post_title') }}</span>
                             </div>
                         @endif
                     </div>
@@ -273,7 +374,7 @@
 
             <!-- Errors Alert -->
             @if($errors->any())
-                <div class="lz-alert lz-alert-danger">
+                <div class="lz-alert lz-alert-danger lz-alert-static">
                     <svg style="width: 1.25rem; height: 1.25rem; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
                     </svg>
@@ -291,7 +392,7 @@
             <!-- AJAX Message Box -->
             <div id="{{ $form_id }}-alert" class="lz-alert" style="display: none;"></div>
 
-            <form action="{{ $action }}" method="POST" enctype="multipart/form-data" class="{{ $form_class }}" id="{{ $form_id }}" data-ajax="{{ $ajax ? 'true' : 'false' }}">
+            <form action="{{ $action }}" method="POST" enctype="multipart/form-data" class="{{ $form_class }}" id="{{ $form_id }}" data-ajax="{{ $ajax ? 'true' : 'false' }}" data-max-file="10485760">
                 @csrf
                 <!-- Honeypot for Anti-Spam -->
                 <div style="display: none !important; opacity: 0; position: absolute; left: -9999px;" aria-hidden="true">
@@ -575,15 +676,11 @@
 
                 <!-- Submit Button -->
                 <div style="margin-top: 1.5rem;">
-                    <button type="submit" class="lz-form-btn-submit {{ $submit_class }}" id="{{ $form_id }}-btn">
-                        <span class="lz-btn-text">{{ $submit_text }}</span>
-                        <span class="lz-btn-spinner" style="display: none;">
-                            <svg style="width: 1.125rem; height: 1.125rem; animation: spin 1s linear infinite; display: inline-block; vertical-align: middle;" viewBox="0 0 24 24" fill="none">
-                                <circle style="opacity: 0.25;" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                <path style="opacity: 0.75;" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                            </svg>
-                            Memproses...
-                        </span>
+                    <button type="submit" class="lz-form-btn-submit {{ $submit_class }}" id="{{ $form_id }}-btn" data-state="idle"
+                        data-loading-text="{{ $options['submit_loading_text'] ?? 'Mengirim...' }}"
+                        data-success-text="{{ $options['submit_success_text'] ?? 'Terkirim' }}">
+                        <span class="lz-btn-icon" aria-hidden="true"></span>
+                        <span class="lz-btn-text" aria-live="polite">{{ $submit_text }}</span>
                     </button>
                 </div>
             </form>
@@ -898,128 +995,310 @@
         </script>
     @endif
 
-    @if($ajax)
-        <script>
-            (function() {
-                var form = document.getElementById('{{ $form_id }}');
-                if (!form) return;
-                var alertBox = document.getElementById('{{ $form_id }}-alert');
-                var submitBtn = document.getElementById('{{ $form_id }}-btn');
-                var btnText = submitBtn ? submitBtn.querySelector('.lz-btn-text') : null;
-                var btnSpinner = submitBtn ? submitBtn.querySelector('.lz-btn-spinner') : null;
+    {{-- Kirim form tanpa memuat ulang halaman + animasi tombol. Handler dipasang di elemen form (bukan document)
+         karena mode SPA membersihkan listener document setiap pindah halaman. Middleware merapatkan skrip menjadi
+         satu baris, jadi pakai titik koma dan komentar blok. --}}
+    <script>
+        (function () {
+            var formId = @json($form_id);
+            var form = document.getElementById(formId);
+            if (!form || form.dataset.lzBound) return;
+            form.dataset.lzBound = '1';
 
-                form.addEventListener('submit', function(e) {
-                    e.preventDefault();
-                    if (submitBtn) submitBtn.disabled = true;
-                    if (btnText) btnText.style.display = 'none';
-                    if (btnSpinner) btnSpinner.style.display = 'inline-flex';
-                    if (alertBox) alertBox.style.display = 'none';
+            var ajax = form.getAttribute('data-ajax') === 'true' && !!(window.fetch && window.FormData && window.Promise);
+            var refreshUrl = @json(url('captcha/refresh'));
+            var titleLabel = @json($title_label);
+            var btn = document.getElementById(formId + '-btn');
+            var btnText = btn ? btn.querySelector('.lz-btn-text') : null;
+            var idleText = btnText ? btnText.textContent : '';
+            var alertBox = document.getElementById(formId + '-alert');
+            var wrapper = document.getElementById(formId + '-wrapper') || form;
+            var maxFile = parseInt(form.getAttribute('data-max-file'), 10) || 0;
+            var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+            var busy = false;
+            var tokenFromCookie = false;
+            var buttonTimer = null;
 
-                    // Clear previous invalid highlights
-                    form.querySelectorAll('.is-invalid').forEach(function(el) {
-                        el.classList.remove('is-invalid');
-                    });
-                    form.querySelectorAll('.lz-form-error').forEach(function(el) {
-                        el.remove();
-                    });
+            function setButton(state, revertAfter) {
+                if (!btn) return;
+                clearTimeout(buttonTimer);
+                btn.setAttribute('data-state', state);
+                btn.disabled = state === 'loading';
+                if (btnText) {
+                    btnText.textContent = state === 'loading' ? btn.getAttribute('data-loading-text')
+                        : (state === 'success' ? btn.getAttribute('data-success-text') : idleText);
+                }
+                if (revertAfter) {
+                    buttonTimer = setTimeout(function () { setButton('idle'); }, revertAfter);
+                }
+            }
 
-                    var formData = new FormData(form);
+            /* Semua teks dari server ditulis lewat textContent, tidak pernah sebagai HTML. */
+            function el(tag, className, text) {
+                var node = document.createElement(tag);
+                if (className) node.className = className;
+                if (text) node.textContent = text;
+                return node;
+            }
 
-                    fetch(form.action, {
-                        method: 'POST',
-                        body: formData,
-                        headers: {
-                            'X-Requested-With': 'XMLHttpRequest',
-                            'Accept': 'application/json'
-                        }
-                    })
-                    .then(function(res) {
-                        return res.json().then(function(data) {
-                            return { status: res.status, ok: res.ok, data: data };
-                        });
-                    })
-                    .then(function(result) {
-                        if (result.ok && result.data.status === 'success') {
-                            if (alertBox) {
-                                alertBox.className = 'lz-alert lz-alert-success';
-                                var successMsg = result.data.message || 'Data berhasil dikirim.';
-                                var titleId = (result.data.data && result.data.data.title) ? result.data.data.title : (result.data.title || '');
-                                if (titleId && !successMsg.includes(titleId) && form.querySelector('[name="_title_as_id"]')) {
-                                    alertBox.innerHTML = '<svg style="width: 1.25rem; height: 1.25rem; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><div><span>' + successMsg + '</span><div style="margin-top: 0.35rem; font-size: 0.8125rem;"><strong>Nomor ID / Registrasi:</strong> <span style="background: rgba(0,0,0,0.08); padding: 2px 7px; border-radius: 4px; font-family: monospace; font-size: 0.875rem; font-weight: 700;">' + titleId + '</span></div></div>';
-                                } else {
-                                    alertBox.innerHTML = '<svg style="width: 1.25rem; height: 1.25rem; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg><span class="lz-alert-txt"></span>';
-                                    alertBox.querySelector('.lz-alert-txt').textContent = successMsg;
-                                }
-                                alertBox.style.display = 'flex';
-                            }
-                            form.reset();
+            function showAlert(ok, message, code, list) {
+                if (!alertBox) return;
+                var ns = 'http://www.w3.org/2000/svg';
+                var svg = document.createElementNS(ns, 'svg');
+                var path = document.createElementNS(ns, 'path');
+                svg.setAttribute('viewBox', '0 0 24 24');
+                svg.setAttribute('fill', 'none');
+                svg.setAttribute('stroke', 'currentColor');
+                svg.setAttribute('aria-hidden', 'true');
+                svg.setAttribute('class', 'lz-alert-icon');
+                path.setAttribute('stroke-linecap', 'round');
+                path.setAttribute('stroke-linejoin', 'round');
+                path.setAttribute('stroke-width', '2');
+                path.setAttribute('d', ok ? 'M5 13l4 4L19 7' : 'M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z');
+                svg.appendChild(path);
 
-                            // Refresh captcha if present on form
-                            var captchaImgSuccess = form.querySelector('.captcha-img-field') || form.querySelector('.captcha-form-wrapper img');
-                            if (captchaImgSuccess) {
-                                fetch('{{ url("captcha/refresh") }}', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                                    .then(function(r) { return r.json(); })
-                                    .then(function(d) { if (d && d.url) captchaImgSuccess.src = d.url; })
-                                    .catch(function() {});
-                            }
+                var body = el('div');
+                body.appendChild(el('div', '', message));
+                if (code) {
+                    var row = el('div', 'lz-alert-code');
+                    row.appendChild(el('strong', '', titleLabel + ': '));
+                    row.appendChild(el('span', '', code));
+                    body.appendChild(row);
+                }
+                if (list && list.length) {
+                    var ul = el('ul', 'lz-alert-list');
+                    list.forEach(function (text) { ul.appendChild(el('li', '', text)); });
+                    body.appendChild(ul);
+                }
 
-                            if (result.data.redirect) {
-                                setTimeout(function() {
-                                    window.location.href = result.data.redirect;
-                                }, 1500);
-                            }
-                        } else {
-                            var errMsg = (result.data && result.data.message) ? result.data.message : 'Terjadi kesalahan saat menyimpan data.';
-                            if (alertBox) {
-                                alertBox.className = 'lz-alert lz-alert-danger';
-                                alertBox.innerHTML = '<svg style="width: 1.25rem; height: 1.25rem; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span class="lz-alert-txt"></span>';
-                                alertBox.querySelector('.lz-alert-txt').textContent = errMsg;
-                                alertBox.style.display = 'flex';
-                            }
+                alertBox.textContent = '';
+                alertBox.className = 'lz-alert lz-alert-enter ' + (ok ? 'lz-alert-success' : 'lz-alert-danger');
+                alertBox.setAttribute('role', ok ? 'status' : 'alert');
+                alertBox.appendChild(svg);
+                alertBox.appendChild(body);
+                alertBox.style.display = 'flex';
+            }
 
-                            // Refresh captcha on submit error
-                            var captchaImgErr = form.querySelector('.captcha-img-field') || form.querySelector('.captcha-form-wrapper img');
-                            var captchaInputErr = form.querySelector('[name="captcha"]');
-                            if (captchaImgErr) {
-                                fetch('{{ url("captcha/refresh") }}', { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-                                    .then(function(r) { return r.json(); })
-                                    .then(function(d) { if (d && d.url) captchaImgErr.src = d.url; })
-                                    .catch(function() {});
-                            }
-                            if (captchaInputErr) {
-                                captchaInputErr.value = '';
-                            }
+            function reveal(node) {
+                if (node && node.scrollIntoView) {
+                    node.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+                }
+            }
 
-                            if (result.data && result.data.errors) {
-                                for (var errField in result.data.errors) {
-                                    var cleanName = errField.replace('.', '[').replace('.', ']') + (errField.includes('.') ? ']' : '');
-                                    var inputEl = form.querySelector('[name="' + errField + '"]') || form.querySelector('[name="' + cleanName + '"]');
-                                    if (inputEl) {
-                                        inputEl.classList.add('is-invalid');
-                                        var errDiv = document.createElement('div');
-                                        errDiv.className = 'lz-form-error';
-                                        errDiv.textContent = result.data.errors[errField][0];
-                                        var container = inputEl.closest('.lz-form-group') || inputEl.parentNode;
-                                        container.appendChild(errDiv);
-                                    }
-                                }
-                            }
-                        }
-                    })
-                    .catch(function(err) {
-                        if (alertBox) {
-                            alertBox.className = 'lz-alert lz-alert-danger';
-                            alertBox.innerHTML = '<svg style="width: 1.25rem; height: 1.25rem; flex-shrink: 0;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg><span>Terjadi gangguan koneksi. Silakan coba lagi.</span>';
-                            alertBox.style.display = 'flex';
-                        }
-                    })
-                    .finally(function() {
-                        if (submitBtn) submitBtn.disabled = false;
-                        if (btnText) btnText.style.display = 'inline';
-                        if (btnSpinner) btnSpinner.style.display = 'none';
-                    });
+            function clearMessages() {
+                wrapper.querySelectorAll('.lz-alert-static').forEach(function (node) { node.remove(); });
+                if (alertBox) alertBox.style.display = 'none';
+                form.querySelectorAll('.is-invalid').forEach(function (node) {
+                    node.classList.remove('is-invalid');
+                    node.removeAttribute('aria-invalid');
                 });
-            })();
-        </script>
-    @endif
+                form.querySelectorAll('.lz-form-error').forEach(function (node) { node.remove(); });
+            }
+
+            /* 'field.alamat' menjadi 'field[alamat]'. Dicocokkan per nama, bukan lewat selector dari teks server. */
+            function findInput(key) {
+                var parts = String(key).split('.');
+                var name = parts[0] + parts.slice(1).map(function (p) { return '[' + p + ']'; }).join('');
+                var names = [name, name + '[]', 'field[' + key + ']'];
+                return Array.prototype.filter.call(form.querySelectorAll('input, select, textarea'), function (node) {
+                    return node.type !== 'hidden' && names.indexOf(node.name) !== -1;
+                })[0] || null;
+            }
+
+            /* Tandai isian yang salah. Pesan yang isiannya tidak ada di form tetap tampil di kotak atas. */
+            function showErrors(errors, message) {
+                var first = null;
+                var orphans = [];
+                Object.keys(errors).forEach(function (key) {
+                    var text = [].concat(errors[key])[0];
+                    if (typeof text !== 'string' || !text) return;
+                    var input = findInput(key);
+                    if (!input) {
+                        orphans.push(text);
+                        return;
+                    }
+                    input.classList.add('is-invalid');
+                    input.setAttribute('aria-invalid', 'true');
+                    (input.closest('.lz-form-group') || input.parentNode).appendChild(el('div', 'lz-form-error', text));
+                    first = first || input;
+                });
+
+                showAlert(false, message, null, orphans);
+                setButton('error', 600);
+                if (!first) {
+                    reveal(alertBox);
+                    return;
+                }
+                reveal(first.closest('.lz-form-group') || first);
+                var $ = window.jQuery;
+                if ($ && first.hasAttribute('data-lz-richtext') && $(first).data('summernote')) {
+                    $(first).summernote('focus');
+                } else {
+                    first.focus({ preventScroll: true });
+                }
+            }
+
+            function getJson(url) {
+                return fetch(url, {
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
+                    credentials: 'same-origin',
+                    cache: 'no-store'
+                }).then(function (r) { return r.json(); });
+            }
+
+            /* Kode captcha hanya berlaku sekali, jadi gambar diganti setelah setiap pemeriksaan. */
+            function refreshCaptcha() {
+                var input = form.querySelector('[name="captcha"]');
+                if (!form.querySelector('.captcha-img-field')) return;
+                if (input) input.value = '';
+                getJson(refreshUrl).then(function (d) {
+                    if (!d || typeof d.url !== 'string') return;
+                    document.querySelectorAll('.captcha-img-field').forEach(function (img) {
+                        img.setAttribute('data-src', d.url);
+                        img.src = d.url;
+                    });
+                }).catch(function () {});
+            }
+
+            /* Hanya kirim ke situs sendiri supaya isian dan token tidak bocor ke domain lain. */
+            function sameSite(value) {
+                try {
+                    var u = new URL(value, window.location.href);
+                    if (u.host !== window.location.host || !/^https?:$/.test(u.protocol)) return null;
+                    u.protocol = window.location.protocol;
+                    return u.href;
+                } catch (err) {
+                    return null;
+                }
+            }
+
+            function readCookie(name) {
+                var found = document.cookie.split('; ').filter(function (c) { return c.indexOf(name + '=') === 0; })[0];
+                return found ? decodeURIComponent(found.slice(name.length + 1)) : '';
+            }
+
+            function send(url) {
+                var data = new FormData(form);
+                var headers = { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' };
+                var token = tokenFromCookie ? readCookie('XSRF-TOKEN') : '';
+                if (token) {
+                    data.delete('_token');
+                    headers['X-XSRF-TOKEN'] = token;
+                }
+                return fetch(url, { method: 'POST', body: data, headers: headers, credentials: 'same-origin', mode: 'same-origin', cache: 'no-store' });
+            }
+
+            /* 419: token di halaman sudah basi (sesi habis atau halaman dari cache). Ambil token baru milik
+               sesi ini lalu ulangi sekali saja. Aman karena kiriman pertama ditolak sebelum diproses. */
+            function sendWithFreshToken(url) {
+                return send(url).then(function (res) {
+                    if (res.status !== 419 || tokenFromCookie) return res;
+                    return getJson(refreshUrl).then(function () {
+                        tokenFromCookie = true;
+                        return send(url);
+                    }, function () { return res; });
+                });
+            }
+
+            function readBody(res) {
+                if ((res.headers.get('content-type') || '').indexOf('application/json') === -1) return Promise.resolve(null);
+                return res.json().catch(function () { return null; });
+            }
+
+            function failureMessage(res, data) {
+                if (!res) return 'Koneksi terputus. Periksa internet Anda, lalu kirim lagi.';
+                if (data && data.status === 'error' && typeof data.message === 'string') return data.message;
+                if (res.status === 403) return 'Kiriman ditolak pemeriksaan keamanan. Hapus potongan kode dari isian atau ganti berkasnya, lalu kirim lagi.';
+                if (res.status === 413) return 'Ukuran berkas terlalu besar. Kecilkan berkas, lalu kirim lagi.';
+                if (res.status === 419) return 'Sesi halaman sudah berakhir. Muat ulang halaman, lalu isi kembali formulir.';
+                if (res.status === 429) {
+                    var wait = parseInt(res.headers.get('retry-after'), 10);
+                    return 'Terlalu banyak percobaan. Coba lagi ' + (wait > 0 ? 'dalam ' + wait + ' detik.' : 'sebentar lagi.');
+                }
+                return 'Data belum terkirim karena gangguan di server. Coba lagi beberapa saat lagi.';
+            }
+
+            function succeed(data) {
+                var message = typeof data.message === 'string' && data.message ? data.message : 'Data berhasil dikirim.';
+                var title = data.data && data.data.title ? String(data.data.title) : '';
+                var code = title && form.querySelector('[name="_title_as_id"]') && message.indexOf(title) === -1 ? title : '';
+                var next = data.redirect ? sameSite(data.redirect) : null;
+
+                HTMLFormElement.prototype.reset.call(form);
+                form.querySelectorAll('input[type="checkbox"][onchange]').forEach(function (node) {
+                    node.dispatchEvent(new Event('change'));
+                });
+                showAlert(true, message, code);
+                reveal(alertBox);
+
+                if (next) {
+                    /* Captcha sengaja tidak disegarkan: permintaan tambahan menghabiskan pesan untuk halaman tujuan. */
+                    setButton('success');
+                    if (btn) btn.disabled = true;
+                    setTimeout(function () { window.location.assign(next); }, 1200);
+                    return;
+                }
+                busy = false;
+                setButton('success', 2500);
+                refreshCaptcha();
+            }
+
+            function fail(res, data) {
+                busy = false;
+                showErrors(data && data.status === 'error' && data.errors ? data.errors : {}, failureMessage(res, data));
+                if (!res || [413, 429].indexOf(res.status) === -1) refreshCaptcha();
+            }
+
+            form.addEventListener('submit', function (e) {
+                if (e.defaultPrevented) return;
+                if (busy) {
+                    e.preventDefault();
+                    return;
+                }
+                clearMessages();
+
+                var tooBig = {};
+                form.querySelectorAll('input[type="file"]').forEach(function (input) {
+                    var file = input.files && input.files[0];
+                    if (maxFile && file && file.size > maxFile) {
+                        tooBig[input.name.replace(/\[/g, '.').replace(/\]/g, '')] = 'Ukuran berkas maksimal ' + Math.round(maxFile / 1048576) + 'MB.';
+                    }
+                });
+                if (Object.keys(tooBig).length) {
+                    e.preventDefault();
+                    showErrors(tooBig, 'Ukuran berkas terlalu besar. Pilih berkas lain, lalu kirim lagi.');
+                    return;
+                }
+
+                var url = ajax ? sameSite(form.getAttribute('action')) : null;
+                var started = Date.now();
+                busy = true;
+                setButton('loading');
+                form.setAttribute('aria-busy', 'true');
+                if (!url) return;
+                e.preventDefault();
+
+                sendWithFreshToken(url).then(function (res) {
+                    return readBody(res).then(function (data) { return { res: res, data: data }; });
+                }).catch(function () {
+                    return { res: null, data: null };
+                }).then(function (result) {
+                    /* Respons kilat tetap menampilkan animasi sebentar supaya tombol tidak berkedip. */
+                    setTimeout(function () {
+                        form.removeAttribute('aria-busy');
+                        if (result.res && result.res.ok && result.data && result.data.status === 'success') succeed(result.data);
+                        else fail(result.res, result.data);
+                    }, Math.max(0, 450 - (Date.now() - started)));
+                });
+            });
+
+            /* Kembali lewat tombol Back: halaman dipulihkan browser beserta tombol yang masih berputar. */
+            window.addEventListener('pageshow', function (e) {
+                if (!e.persisted) return;
+                busy = false;
+                form.removeAttribute('aria-busy');
+                setButton('idle');
+            });
+        })();
+    </script>
 </div>

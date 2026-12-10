@@ -110,19 +110,29 @@ class WebController extends Controller
 
         // 2. Dangerous file extensions blacklist & upload safety check
         $dangerousExts = ['php', 'phtml', 'phar', 'php3', 'php4', 'php5', 'php7', 'php8', 'phps', 'cgi', 'pl', 'exe', 'sh', 'bash', 'bat', 'cmd', 'py', 'svg', 'html', 'htm', 'js', 'jar', 'vbs', 'asp', 'aspx', 'jsp', 'shtml', 'htaccess', 'htpasswd', 'env'];
-        $checkFileSafety = function ($file) use ($dangerousExts) {
-            if (!$file || !$file->isValid())
-                return false;
+        // Alasan berkas ditolak, atau null bila aman disimpan
+        $fileProblem = function ($file) use ($dangerousExts) {
+            if (!$file instanceof \Illuminate\Http\UploadedFile) {
+                return 'tidak valid.';
+            }
+            if (!$file->isValid()) {
+                return 'gagal diunggah. Pastikan ukurannya tidak melebihi 10MB lalu coba lagi.';
+            }
             $ext = strtolower($file->getClientOriginalExtension());
             $guessedExt = strtolower($file->guessExtension() ?? '');
-            if (in_array($ext, $dangerousExts) || in_array($guessedExt, $dangerousExts)) {
-                return false;
+            if (
+                in_array($ext, $dangerousExts) || in_array($guessedExt, $dangerousExts)
+                || (function_exists('flc_ext') && !in_array($ext, flc_ext()))
+            ) {
+                return 'memakai format yang tidak diizinkan.';
             }
             if ($file->getSize() > 10 * 1024 * 1024) { // 10MB limit
-                return false;
+                return 'terlalu besar, maksimal 10MB.';
             }
-            return true;
+            return null;
         };
+        $checkFileSafety = fn($file) => $file && $fileProblem($file) === null;
+        $mediaMimes = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 
         // 3. Dynamic Validation
         $rules = [];
@@ -211,18 +221,45 @@ class WebController extends Controller
             }
         }
 
-        if (!empty($rules)) {
-            $validator = Validator::make($request->all(), $rules, $messages);
-            if ($validator->fails()) {
-                if ($request->ajax() || $request->wantsJson()) {
-                    return response()->json([
-                        'status' => 'error',
-                        'message' => $validator->errors()->first(),
-                        'errors' => $validator->errors()
-                    ], 422);
+        $validator = Validator::make($request->all(), $rules, $messages);
+
+        // Berkas yang tidak bisa disimpan harus menggagalkan kiriman. Bila hanya dilewati, pengirim
+        // menerima pesan berhasil padahal lampirannya hilang.
+        $validator->after(function ($validator) use ($request, $mod, $fileProblem, $mediaMimes) {
+            $files = ['media' => $request->file('media')];
+            foreach (['field', 'data_field'] as $group) {
+                foreach ((array) $request->file($group) as $key => $file) {
+                    $files["{$group}.{$key}"] = $file;
                 }
-                return back()->withErrors($validator)->withInput();
             }
+            foreach (custom_field_without_break($mod->form->custom_field ?: []) as $row) {
+                $files[_us($row[0])] ??= $request->file(_us($row[0]));
+            }
+
+            foreach (array_filter($files) as $key => $file) {
+                if ($validator->errors()->has($key)) {
+                    continue;
+                }
+                $problem = $fileProblem($file);
+                if (!$problem && $key === 'media' && !in_array($file->getMimeType(), $mediaMimes, true)) {
+                    $problem = 'harus berupa gambar JPG, PNG, WEBP, atau GIF.';
+                }
+                if ($problem) {
+                    $label = $key === 'media' ? 'foto' : Str::headline(Str::after($key, '.'));
+                    $validator->errors()->add($key, "Berkas {$label} {$problem}");
+                }
+            }
+        });
+
+        if ($validator->fails()) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $validator->errors()->first(),
+                    'errors' => $validator->errors()
+                ], 422);
+            }
+            return back()->withErrors($validator)->withInput();
         }
 
         // 4. Sanitization closure for XSS prevention
@@ -266,10 +303,16 @@ class WebController extends Controller
         }
 
         // Open Redirect Prevention: hanya izinkan redirect jika host sama atau relative path
+        // Skema selain http(s) (mis. 'javascript:') dan garis miring terbalik ('/\situs-lain') juga ditolak.
         if ($redirectUrl) {
             $parsed = parse_url($redirectUrl);
             $appHost = parse_url(url('/'), PHP_URL_HOST);
-            if (!empty($parsed['host']) && $parsed['host'] !== $appHost) {
+            if (
+                $parsed === false
+                || preg_match('/[\\\\\x00-\x1F]/', $redirectUrl)
+                || !in_array(strtolower($parsed['scheme'] ?? 'https'), ['http', 'https'], true)
+                || (!empty($parsed['host']) && $parsed['host'] !== $appHost)
+            ) {
                 $redirectUrl = null;
             }
         }
@@ -374,7 +417,7 @@ class WebController extends Controller
                     'file' => $mediaFile,
                     'purpose' => 'thumbnail',
                     'width' => 1200,
-                    'mime_type' => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'],
+                    'mime_type' => $mediaMimes,
                 ]);
                 $post->save();
             }
@@ -488,6 +531,14 @@ class WebController extends Controller
         $successMsg = strip_tags(trim($rawSuccessMsg));
 
         if ($request->ajax() || $request->wantsJson()) {
+            // Halaman tujuan redirect tetap bisa menampilkan pesan yang sama seperti kiriman biasa
+            if ($redirectUrl) {
+                $request->session()->flash('success', $successMsg);
+                $request->session()->flash('post_title', $post->title);
+                $request->session()->flash('post_id', $post->id);
+            }
+
+            // Isian (data_field) sengaja tidak dikirim balik: memuat data pribadi dan alamat berkas privat
             return response()->json([
                 'status' => 'success',
                 'message' => $successMsg,
@@ -496,7 +547,6 @@ class WebController extends Controller
                     'id' => $post->id,
                     'title' => $post->title,
                     'slug' => $post->slug,
-                    'data_field' => $post->data_field
                 ]
             ]);
         }
