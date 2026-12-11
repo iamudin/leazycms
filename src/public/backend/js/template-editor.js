@@ -4,7 +4,7 @@
  * Berkas ini disisipkan inline oleh views/backend/layout/template-snippets.blade.php, lalu ikut
  * dipadatkan menjadi satu baris. Karena itu: komentar hanya boleh gaya blok, setiap pernyataan
  * wajib diakhiri titik koma, dan jangan mengandalkan spasi ganda di dalam string.
- */
+ */ /**/
 (function (window, document) {
     'use strict';
 
