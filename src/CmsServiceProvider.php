@@ -60,6 +60,9 @@ class CmsServiceProvider extends ServiceProvider
     protected function handle500()
     {
         $this->app->afterResolving(ExceptionHandler::class, function ($handler) {
+            // Kode yang sedang diketik di editor template wajar salah: tampilkan letaknya, jangan penuhi log
+            $handler->reportable(fn (Throwable $e) => \Leazycms\Web\Support\TemplatePreview::active() ? false : null);
+            $handler->renderable(fn (Throwable $e) => \Leazycms\Web\Support\TemplatePreview::errorResponse($e));
             $handler->renderable(function (Throwable $e, $request) {
 
                 if (config('app.debug')) {
@@ -287,6 +290,7 @@ class CmsServiceProvider extends ServiceProvider
         }
         $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\CheckPluginAccess::class);
         @include(__DIR__ . "/Inc/Option.php");
+        $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\PreviewTemplate::class);
         $kernel->appendMiddlewareToGroup('web', RateLimit::class);
 
         $this->registerResources();

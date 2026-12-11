@@ -2756,24 +2756,34 @@ if(!is_main_domain()){
                 case 'create_dir':
                     $current_path = $request->current_path ?? '';
                     $dir = str($request->dirname)->slug();
+                    if ($dir->isEmpty()) {
+                        return response()->json(['error' => 'Nama folder harus berisi huruf atau angka.'], 422);
+                    }
                     $fullPath = rtrim($path . $current_path, '/') . '/' . $dir;
                     if (!is_dir($fullPath)) {
                         mkdir($fullPath, 0755, true);
-                        return response()->json(['msg' => 'success']);
+                        return response()->json(['msg' => 'success', 'name' => (string) $dir]);
                     }
-                    break;
+                    return response()->json(['error' => "Folder {$dir} sudah ada."], 422);
                 case 'create_file':
                     $filepath = $request->filepath ?? null;
                     $filename = $request->filename == 'index' ? 'index.blade.php' : str($request->filename)->slug() . '.blade.php';
+                    if ($filename === '.blade.php') {
+                        return response()->json(['error' => 'Nama berkas harus berisi huruf atau angka.'], 422);
+                    }
                     if (!file_exists($path . $filepath . '/' . $filename)) {
                         $myfile = fopen($path . $filepath . '/' . $filename, "w") or die("Unable to open file!");
                         fwrite($myfile, '<h1>You Script Here</h1>');
                         fclose($myfile);
                         File::put($path . $filepath . '/' . $filename, 'You Script Here');
 
-                        return response()->json(['msg' => 'success']);
+                        return response()->json([
+                            'msg' => 'success',
+                            'name' => $filename,
+                            'url' => route('appearance.editor') . '?edit=' . enc64($filepath . '/' . $filename),
+                        ]);
                     }
-                    break;
+                    return response()->json(['error' => "Berkas {$filename} sudah ada."], 422);
                 case 'delete_dir':
                     $dirname = $request->dirname;
                     $dirPath = $path . $dirname;
@@ -2800,8 +2810,12 @@ if(!is_main_domain()){
                         return response()->json(['msg' => 'success']);
                     }
                     break;
+                case 'preview':
+                    return response()->json(\Leazycms\Web\Support\TemplatePreview::store($file, (string) $request->file_src));
                 case 'change_file':
                     if ($content = $request->file_src) {
+                        // Browser mengirim isi textarea dengan CRLF; tanpa ini git menganggap semua baris berubah
+                        $content = str_replace("\r\n", "\n", $content);
                         $data = $content;
                         $file = $path . $file;
                         $ext = pathinfo($file, PATHINFO_EXTENSION);
@@ -2817,6 +2831,7 @@ if(!is_main_domain()){
                                         eval ('?>' . $phpCode);
                                         ob_end_clean();
                                     } catch (\ParseError $e) {
+                                        ob_end_clean();
                                         if (Cache::has(get_current_host() . ':tempmodules')) {
                                             File::put($file, Cache::get(get_current_host() . ':tempmodules'));
                                             Cache::forget(get_current_host() . ':tempmodules');
@@ -2866,6 +2881,8 @@ if(!is_main_domain()){
             'templateSlug' => $templateSlug,
             'templateHasAssets' => $hasAssets,
             'templateAssetsLinked' => $assetsLinked,
+            'snippets' => \Leazycms\Web\Support\TemplateSnippets::forFile($file),
+            'sections' => \Leazycms\Web\Support\TemplateFiles::sections(),
         ]);
     }
 

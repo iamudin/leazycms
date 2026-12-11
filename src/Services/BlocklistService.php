@@ -5,6 +5,7 @@ namespace Leazycms\Web\Services;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Leazycms\Web\Models\BlockedIp;
 
@@ -234,7 +235,7 @@ class BlocklistService
         }
 
         $filterRequestClient = (string) get_option('filter_request_client', 'N');
-        if ($filterRequestClient !== 'Y') {
+        if ($filterRequestClient !== 'Y' || $this->isSignedByApp($request)) {
             return;
         }
 
@@ -333,6 +334,17 @@ class BlocklistService
 
             abort(403);
         }
+    }
+
+    /**
+     * Alamat yang dibuat dan ditandatangani situs ini sendiri (mis. unduh PDF pelacak, unggahan Livewire).
+     * Kode acaknya bisa kebetulan memuat kata terlarang seperti "c99", jadi tidak boleh dihitung sebagai serangan.
+     * Tanda tangan diverifikasi, bukan sekadar dilihat ada atau tidaknya; masa berlakunya diperiksa oleh tujuannya.
+     */
+    private function isSignedByApp(Request $request): bool
+    {
+        return $request->query->has('signature')
+            && (URL::hasCorrectSignature($request, false) || URL::hasCorrectSignature($request));
     }
 
     private function flushCaches(): void

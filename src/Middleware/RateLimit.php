@@ -265,7 +265,7 @@ class RateLimit
         }
         $this->logging_request($request);
         $this->dangerous_request($request);
-        if (!in_array($request->segment(1), ['favicon.ico', 'logo.webp', 'stats.webp', 'stats.png', 'stats.jpg', 'captcha-image', admin_path()]) && !$request->ajax() && app()->environment('production') && !Route::is('stream') && !Route::is('captcha')) {
+        if (!in_array($request->segment(1), ['favicon.ico', 'logo.webp', 'stats.webp', 'stats.png', 'stats.jpg', 'captcha-image', admin_path()]) && !$request->ajax() && app()->environment('production') && !Route::is('stream') && !Route::is('captcha') && !\Leazycms\Web\Support\TemplatePreview::active()) {
             ratelimiter($request, get_option('time_limit_reload'));
         }
         forbidden($request);
@@ -349,6 +349,11 @@ class RateLimit
             $request->isMethod('POST') &&
             $request->has(['draw', 'columns'])
         ) {
+            return;
+        }
+
+        // Draf pratinjau editor template terkirim setiap kali berhenti mengetik
+        if ($request->input('type') === 'preview' && Route::is('appearance.editor')) {
             return;
         }
 

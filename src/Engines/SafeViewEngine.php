@@ -99,6 +99,18 @@ class SafeViewEngine implements Engine
         return stripos($normalizedPath, $targetSegment) !== false;
     }
 
+    /** Periksa ulang berkas ini pada tampilan berikutnya, karena isinya baru diganti. */
+    public static function recheck(string $path): void
+    {
+        unset(self::$checkedPaths[$path]);
+    }
+
+    /** Kata yang membuat berkas template dikosongkan, atau null bila aman. Dipakai pratinjau editor template. */
+    public function forbiddenKeywordIn(string $content): ?string
+    {
+        return $this->containsForbiddenKeyword($content, $matched) ? (string) $matched : null;
+    }
+
     /**
      * Periksa apakah konten file blade mengandung keyword terlarang atau signature backdoor.
      *

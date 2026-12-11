@@ -46,9 +46,11 @@ class NotFoundController extends Controller
                 'user_agent' => $request->userAgent(),
                 'ip' => get_client_ip(),
             ];
-            dispatch(function () use ($data404) {
-                app(\Leazycms\Web\Services\AnalyticsService::class)->record404($data404);
-            })->afterResponse();
+            if (!\Leazycms\Web\Support\TemplatePreview::active()) {
+                dispatch(function () use ($data404) {
+                    app(\Leazycms\Web\Services\AnalyticsService::class)->record404($data404);
+                })->afterResponse();
+            }
         } catch (\Throwable $e) {
         }
         if ($request->expectsJson()) {

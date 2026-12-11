@@ -59,97 +59,107 @@
                 </div>
             </div>
         @endif
-        <div class="col-lg-2">
-            <h6 class="clearfix"> <span class="pull-right text-danger"><i class="fa fa-folder-plus pointer"
-                        onclick="folderPrompt('')" title="Create Folder"></i> &nbsp; <i
-                        class="fa fa-file-circle-plus  pointer" onclick="filePrompt('')" title="Create File"></i> </span>
-            </h6>
-            <div style="max-height: 74vh;overflow:auto;padding-right:10px">
+        <div class="col-12">
+            @php
+                $e = dec64(request()->edit) ?: '/home.blade.php';
+                $displayEditName = ltrim($e, '/');
+                if ($e === '/global:modules.blade.php') {
+                    $displayEditName = 'views/template/modules.blade.php (Global / Induk)';
+                } elseif ($e === '/modules.blade.php' && config('modules.multisite_enabled') && is_main_domain()) {
+                    $displayEditName = 'views/template/' . template() . '/modules.blade.php (Template)';
+                }
+                // Di halaman detail datanya bernama $detail, di tempat lain biasanya $row
+                $snippetVariable = basename($e) === 'detail.blade.php' ? 'detail' : 'row';
+                $snippetFolder = explode('/', trim($e, '/'))[0];
+            @endphp
 
-                @php
-                    $treeData = [];
-                    $data = getDirectoryContents(null, $treeData);
-                    $hasModulesInTree = collect($treeData)->contains('name', 'modules.blade.php');
-                    renderTemplateFile($treeData);
-                @endphp
-                @if(config('modules.multisite_enabled') && is_main_domain() && !$hasModulesInTree)
-                    <ul style="padding:0 0 0 14px;list-style: none;margin:0">
-                        @php
-                            $activeEditFallback = request()->edit ? dec64(request()->edit) : '';
-                        @endphp
-                        <li><a href="{{ route('appearance.editor') }}?edit={{ enc64('/modules.blade.php') }}"
-                                style="{{ $activeEditFallback === '/modules.blade.php' ? 'font-weight:bold;color:#0d6efd;' : '' }}"><i
-                                    class="fab fa-laravel text-danger"></i> modules.blade.php <span
-                                    class="badge badge-secondary" style="font-size:9px;"
-                                    title="Template: views/template/{{ template() }}/modules.blade.php">{{ template() }}</span></a>
-                        </li>
-                        <li><a href="{{ route('appearance.editor') }}?edit={{ enc64('/global:modules.blade.php') }}"
-                                style="{{ $activeEditFallback === '/global:modules.blade.php' ? 'font-weight:bold;color:#0d6efd;' : '' }}"><i
-                                    class="fab fa-laravel text-primary"></i> modules.blade.php <span class="badge badge-primary"
-                                    style="font-size:9px;" title="Global: views/template/modules.blade.php">Global
-                                    (views/template)</span></a></li>
-                    </ul>
-                @endif
-                <ul style="padding:0;list-style: none;margin:0">
-                    <li> <i class="fa fa-file-code"></i> <a href="{{ url()->current() . '?edit=' . enc64("/styles.css") }}">
-                            styles.css</a></li>
-                    <li> <i class="fa fa-file-code"></i> <a href="{{ url()->current() . '?edit=' . enc64("/scripts.js") }}">
-                            scripts.js</a></li>
-                </ul>
-                @if($controllers = config('modules.custom_controllers'))
-                    <ul style="padding:0;list-style: none;margin:10px 0 0 0">
-                        <li><i class="fa fa-gears"></i> Controllers</li>
-                        @foreach($controllers as $row)
-                            <li style="padding-left:20px"><a href="{{ url()->current() . '?edit=' . enc64($row) }}">
-                                    @if(file_exists(app_path('Http/Controllers/' . $row)))
-                                        {{ $row }}
-                                    @else
-                                        <span class="text-danger">{{ $row }}</span>
-                                    @endif
-                                </a></li>
-                        @endforeach
-
-                    </ul>
-                @endif
-
+            <div class="lz-editor" data-lz-editor data-template="{{ $templateSlug }}" data-file="{{ $e }}" data-url="{{ route('appearance.editor') }}">
+                <div class="lz-editor__bar">
+                    <button type="button" class="lz-editor__files" data-lz-files-toggle aria-expanded="true"
+                        aria-controls="lz-files" title="Tampilkan atau sembunyikan daftar berkas"><i class="fa fa-folder-tree"
+                            aria-hidden="true"></i> <span>Berkas</span></button>
+                    <span class="lz-editor__path" title="{{ $displayEditName }}">{{ $displayEditName }}<span
+                            class="lz-editor__dirty" data-lz-dirty hidden>belum disimpan</span></span>
+                    @if(request()->edit && !str(basename($e))->contains(['modules.blade.php', 'home.blade.php', 'header.blade.php', 'footer.blade.php', 'styles.css', 'scripts.js']))
+                        <button type="button" class="lz-editor__icon" data-lz-delete="file" data-path="{{ $e }}"
+                            title="Hapus berkas ini" aria-label="Hapus berkas ini"><i class="fa fa-trash-alt" aria-hidden="true"></i></button>
+                    @endif
+                    @if(str($e)->contains('modules'))
+                        <span class="pointer badge badge-primary"><i class="fa fa-question-circle"></i> Petunjuk Custom Modul</span>
+                    @endif
+                    <button type="button" class="lz-editor__icon" data-lz-find-open title="Cari di kode (Ctrl+F)"
+                        aria-label="Cari di kode"><i class="fa fa-search" aria-hidden="true"></i></button>
+                    <div class="lz-editor__font" role="group" aria-label="Ukuran huruf kode">
+                        <button type="button" data-lz-font="-1" title="Perkecil huruf" aria-label="Perkecil huruf">A&minus;</button>
+                        <input type="number" data-lz-font-size min="10" max="32" inputmode="numeric" autocomplete="off"
+                            title="Ukuran huruf kode, 10 sampai 32" aria-label="Ukuran huruf kode, 10 sampai 32">
+                        <button type="button" data-lz-font="1" title="Perbesar huruf" aria-label="Perbesar huruf">A+</button>
+                    </div>
+                    <button type="button" class="lz-editor__icon" data-lz-full title="Layar penuh"
+                        aria-label="Layar penuh"><i class="fa fa-expand" aria-hidden="true"></i></button>
+                    <button type="button" class="lz-editor__save" data-lz-save title="Simpan (Ctrl+S)"><i class="fa fa-save"
+                            aria-hidden="true"></i> <span class="save-text">Simpan</span></button>
+                    <button type="button" class="lz-editor__preview" data-lz-live
+                        title="Buka halaman dari berkas ini di jendela lain, termasuk perubahan yang belum disimpan"><i
+                            class="fa fa-eye" aria-hidden="true"></i> <span>Pratinjau</span></button>
+                    @if($snippets)
+                        <button type="button" class="lz-editor__toggle" data-lz-toggle aria-expanded="false"
+                            aria-controls="lz-panel"><i class="fa fa-puzzle-piece" aria-hidden="true"></i> Snippet</button>
+                    @endif
+                </div>
+                <div class="lz-editor__main">
+                    @include('cms::backend.layout.template-explorer', ['active' => $e])
+                    <form action="{{ URL::full() }}" class="editorForm lz-editor__form" method="post"
+                        enctype="multipart/form-data">
+                        @csrf
+                        <input type="hidden" name="type" value="change_file">
+                        <div class="lz-find" data-lz-find role="search" aria-label="Cari di kode" hidden>
+                            <input type="text" data-lz-find-input autocomplete="off" autocapitalize="off" spellcheck="false"
+                                placeholder="Cari di berkas ini" aria-label="Cari di berkas ini">
+                            <span class="lz-find__count" data-lz-find-count role="status"></span>
+                            <button type="button" data-lz-find-case aria-pressed="false" title="Bedakan huruf besar dan kecil"
+                                aria-label="Bedakan huruf besar dan kecil">Aa</button>
+                            <button type="button" data-lz-find-step="-1" title="Sebelumnya (Shift+Enter)"
+                                aria-label="Hasil sebelumnya"><i class="fa fa-arrow-up" aria-hidden="true"></i></button>
+                            <button type="button" data-lz-find-step="1" title="Berikutnya (Enter)"
+                                aria-label="Hasil berikutnya"><i class="fa fa-arrow-down" aria-hidden="true"></i></button>
+                            <button type="button" data-lz-find-close title="Tutup (Esc)" aria-label="Tutup pencarian"><i
+                                    class="fa fa-times" aria-hidden="true"></i></button>
+                        </div>
+                        <textarea id="editor" name="file_src" class="custom_html">{{ $view }}</textarea>
+                    </form>
+                    @if($snippets)
+                        <aside class="lz-panel" id="lz-panel" data-lz-panel aria-label="Snippet" hidden>
+                            <div class="lz-panel__tools">
+                                <label for="lz-search">Cari snippet</label>
+                                <input type="search" id="lz-search" data-lz-search autocomplete="off"
+                                    placeholder="Contoh: menu, banner, index_limit">
+                                <label for="lz-module">Ambil data dari modul</label>
+                                <select id="lz-module" data-lz-module></select>
+                            </div>
+                            <div class="lz-panel__list" data-lz-list></div>
+                            <pre class="lz-panel__preview" data-lz-preview></pre>
+                        </aside>
+                    @endif
+                </div>
+                <div class="lz-editor__status">
+                    @if($snippets)
+                        <span class="lz-editor__context" data-lz-context>Ketik @ atau singkatan lalu Tab, atau pilih dari panel Snippet</span>
+                    @endif
+                    <span role="status"><button type="button" class="lz-editor__live" data-lz-live-status hidden></button></span>
+                </div>
             </div>
-        </div>
-
-
-        <div class="col-lg-10">
-            <form action="{{ URL::full() }}" class="editorForm" method="post" enctype="multipart/form-data">
-                @csrf
-                @if($e = dec64(request()->edit))
-                    @php
-                        $displayEditName = $e;
-                        if ($e === '/global:modules.blade.php') {
-                            $displayEditName = 'views/template/modules.blade.php (Global / Induk)';
-                        } elseif ($e === '/modules.blade.php' && config('modules.multisite_enabled') && is_main_domain()) {
-                            $displayEditName = 'views/template/' . template() . '/modules.blade.php (Template)';
-                        }
-                    @endphp
-                    <h6> <i class="fa fa-edit"></i> {{  'Edit : ' . $displayEditName  }}
-                        @if(!str(basename($e))->contains(['modules.blade.php', 'home.blade.php', 'header.blade.php', 'footer.blade.php', 'styles.css', 'scripts.css']))<i
-                            onclick="deleteFile('{{ $e }}')" class="fa fa-trash-o text-danger pointer"
-                        title="Delete this file "></i>@endif
-                        @if(str(request()->edit)->contains('modules') || str($e)->contains('modules'))
-                            <span class="pointer badge badge-primary pull-right"><i class="fa fa-question-circle"></i> Petunjuk
-                                Custom Modul</span>
-                        @endif
-                    </h6>
-
-                @else
-                    <h6> <i class="fa fa-edit"></i> {{  'Edit : /home.blade.php'  }}</h6>
-
-                @endif
-                <input type="hidden" name="type" value="change_file">
-
-                <textarea id="editor" name="file_src" class="custom_html">{{ $view }}</textarea>
-            </form>
         </div>
     </div>
 
+    @include('cms::backend.layout.template-editor-style')
     @include('cms::backend.layout.codemirrorjs')
+    @if($snippets)
+        @include('cms::backend.layout.template-snippets')
+    @endif
+    <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/template-explorer.js') !!}</script>
+    <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/template-search.js') !!}</script>
+    <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/template-preview.js') !!}</script>
     @push('scripts')
         <script>
             $('.editorForm').on('submit', function (e) {
@@ -159,10 +169,11 @@
                     editor.save();
                 }
                 $('.save-text').html('Menyimpan...');
-                $('.btn-primary').attr('disabled', 'disabled');
+                $('.btn-primary, [data-lz-save]').attr('disabled', 'disabled');
                 let form = this;
                 let actionUrl = $(form).attr('action');
                 let formData = new FormData(form);
+                let generation = window.editor ? editor.changeGeneration() : null;
 
                 $.ajax({
                     url: actionUrl,
@@ -171,14 +182,20 @@
                     processData: false,
                     contentType: false,
                     success: function (response) {
-                        notif('Berhasil menyimpan perubahan!', 'success');
                         $('.save-text').html('Simpan');
-                        $('.btn-primary').removeAttr('disabled');
+                        $('.btn-primary, [data-lz-save]').removeAttr('disabled');
+                        // Server mengalihkan ke halaman (bukan JSON) bila menolak isinya, mis. modules.blade.php yang salah tulis
+                        if (!response || response.msg !== 'success') {
+                            notif('Perubahan belum tersimpan. Isi berkas kosong atau kode PHP-nya salah tulis.', 'danger');
+                            return;
+                        }
+                        notif('Berhasil menyimpan perubahan!', 'success');
+                        $('[data-lz-editor]').trigger('lz:saved', generation);
                     },
                     error: function (xhr, status, error) {
                         console.error(xhr.responseText);
                         $('.save-text').html('Simpan');
-                        $('.btn-primary').removeAttr('disabled');
+                        $('.btn-primary, [data-lz-save]').removeAttr('disabled');
                         notif(xhr.responseText, 'danger');
                     }
                 });
@@ -190,55 +207,6 @@
                     $('.editorForm').trigger('submit');
                 }
             });
-        </script>
-        <script>
-
-            function folderPrompt(current = '') {
-                var userInput = prompt("Folder name :", "");
-                if (userInput != null) {
-
-                    $.post('{{ route('appearance.editor') }}', { type: 'create_dir', dirname: userInput, current_path: current, _token: '{{ csrf_token() }}' }, function (response) {
-                        location.reload();
-                    }).fail(function (xhr, status, error) {
-                        console.error('Error:', error);
-                    });
-                }
-            }
-            function deleteFile(file) {
-                if (confirm('Sure delete this file ? Cannot Undo Action')) {
-
-                    $.post('{{ route('appearance.editor') }}', { type: 'delete_file', filename: file, _token: '{{ csrf_token() }}' }, function (response) {
-                        location.href = '{{ url()->current() }}';
-
-                    }).fail(function (xhr, status, error) {
-                        console.error('Error:', error);
-                    });
-                }
-            }
-            function deleteDir(dir) {
-                if (confirm('Sure delete this folder ? Cannot Undo Action')) {
-                    $.post('{{ route('appearance.editor') }}', { type: 'delete_dir', dirname: dir, _token: '{{ csrf_token() }}' }, function (response) {
-                        location.href = '{{ url()->current() }}';
-                    }).fail(function (xhr, status, error) {
-                        var msg = 'Error: ' + error;
-                        if (xhr.responseJSON && xhr.responseJSON.error) {
-                            msg = xhr.responseJSON.error;
-                        }
-                        notif(msg, 'danger');
-                    });
-                }
-            }
-            function filePrompt(current) {
-                var userInput = prompt("File name (without any ekstension) :", "");
-                if (userInput != null) {
-                    $.post('{{ route('appearance.editor') }}', { type: 'create_file', filepath: current, filename: userInput, _token: '{{ csrf_token() }}' }, function (response) {
-                        location.reload();
-                    }).fail(function (xhr, status, error) {
-                        console.error('Error:', error);
-                    });
-                }
-            }
-
         </script>
         @include('cms::backend.layout.js')
 

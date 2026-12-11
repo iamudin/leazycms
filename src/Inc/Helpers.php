@@ -1662,6 +1662,24 @@ if (!function_exists('add_module')) {
         config(['modules.used' => $data]);
     }
 }
+if (!function_exists('add_snippet')) {
+    /**
+     * Daftarkan snippet untuk editor template, dipanggil dari modules.blade.php.
+     *
+     * add_snippet('Snippet Saya', [
+     *     ['Kartu promo', 'promo', '<div class="promo">${1:Isi}</div>', 'Keterangan singkat'],
+     * ]);
+     *
+     * @param string $group nama kelompok di panel snippet
+     * @param array $snippets daftar [label, singkatan, kode, keterangan (opsional)]
+     */
+    function add_snippet(string $group, array $snippets)
+    {
+        $groups = config('modules.editor_snippets', []);
+        $groups[$group] = array_merge($groups[$group] ?? [], $snippets);
+        config(['modules.editor_snippets' => $groups]);
+    }
+}
 if (!function_exists('no_cache_for_route')) {
     function no_cache_for_route(array $array)
     {
@@ -3593,54 +3611,6 @@ if (!function_exists('get_ip_info')) {
         }
     }
 }
-if (!function_exists('renderTemplateFile')) {
-    function renderTemplateFile($items, $parentPath = '')
-    {
-        echo '<ul style="list-style:none;padding:0 0 0 14px">';
-        foreach ($items as $item) {
-
-            $currentPath = $parentPath . '/' . $item['name'];
-            if (str($currentPath)->contains(['.git', 'assets', 'dummy'])) {
-                continue;
-            }
-            if (!is_main_domain() && str($currentPath)->contains('modules')) {
-                $canEditModules = config('modules.multisite_enabled') && in_array(get_option('allow_edit_modules'), ['1', 1, 'true', true, 'Y', 'y'], true);
-                if (!$canEditModules) {
-                    continue;
-                }
-            }
-            if (isset($item['children']) && !empty($item['children'])) {
-                echo '<li class="folder"> <i class="fa fa-folder"></i> ' . htmlspecialchars($item['name']) . ' <span class="pull-right text-danger"><i class="fa fa-folder-plus pointer" title="Create Folder" onclick="folderPrompt(\'' . $currentPath . '\')"></i> &nbsp; <i class="fa fa-file-circle-plus pointer" title="Create File" onclick="filePrompt(\'' . $currentPath . '\')"></i> &nbsp; <i class="fa fa-trash-alt pointer" title="Delete Folder" onclick="deleteDir(\'' . $currentPath . '\')"></i> </span>';
-                renderTemplateFile($item['children'], $currentPath);
-                echo '</li>';
-            } elseif (strtolower(substr(strrchr($item['name'], '.'), 1))) {
-                if (str($item['name'])->contains('json')) {
-                    continue;
-                }
-                if ($item['name'] === 'modules.blade.php' && $parentPath === '') {
-                    if (config('modules.multisite_enabled') && is_main_domain()) {
-                        $activeEdit = request()->edit ? dec64(request()->edit) : '';
-                        $isTplActive = $activeEdit === '/modules.blade.php';
-                        $isGlobalActive = $activeEdit === '/global:modules.blade.php';
-
-                        // 1. File modules dari views/template/namatemplate/
-                        echo '<li><a wire:navigate href="' . route('appearance.editor') . '?edit=' . enc64('/modules.blade.php') . '" style="' . ($isTplActive ? 'font-weight:bold;color:#0d6efd;' : '') . '"><i class="fab fa-laravel text-danger"></i> modules.blade.php <span class="badge badge-secondary" style="font-size:9px;" title="Template: views/template/' . template() . '/modules.blade.php">' . template() . '</span></a></li>';
-
-                        // 2. File modules dari views/template/ (Global)
-                        echo '<li><a wire:navigate href="' . route('appearance.editor') . '?edit=' . enc64('/global:modules.blade.php') . '" style="' . ($isGlobalActive ? 'font-weight:bold;color:#0d6efd;' : '') . '"><i class="fab fa-laravel text-primary"></i> modules.blade.php <span class="badge badge-primary" style="font-size:9px;" title="Global: views/template/modules.blade.php">Global (views/template)</span></a></li>';
-                        continue;
-                    }
-                }
-                echo '<li><a wire:navigate href="' . route('appearance.editor') . '?edit=' . enc64(htmlspecialchars($currentPath)) . '"><i class="fab fa-laravel text-danger"></i>  ' . htmlspecialchars($item['name']) . '</a></li>';
-            } else {
-
-                echo '<li><i class="fa fa-folder"></i> ' . htmlspecialchars($item['name']) . ' <span class="pull-right text-danger"><i class="fa fa-folder-plus pointer" onclick="folderPrompt(\'' . $currentPath . '\')" title="Create Folder"></i> &nbsp; <i class="fa fa-file-circle-plus pointer" onclick="filePrompt(\'' . $currentPath . '\')" title="Create File"></i> &nbsp; <i class="fa fa-trash pointer" title="Delete Folder" onclick="deleteDir(\'' . $currentPath . '\')"></i> </span></li>';
-            }
-        }
-        echo '</ul>';
-    }
-}
-
 if (!function_exists('browser')) {
 
     function browser()
@@ -3707,34 +3677,6 @@ if (!function_exists('is_local')) {
         return request()->ip() == '127.0.0.1' || request()->ip() == '::1' || config('app.env') == 'local' ? true : false;
     }
 }
-if (!function_exists('getDirectoryContents')) {
-    function getDirectoryContents($path = null, &$results = [], $parentPath = '')
-    {
-        if (is_null($path)) {
-            $path = base_path('resources/views/template/' . template());
-        }
-
-        $files = scandir($path);
-
-        foreach ($files as $key => $value) {
-            $fullPath = $path . DIRECTORY_SEPARATOR . $value;
-            $currentPath = $parentPath . '/' . $value;
-            if (is_dir($fullPath) && $value != "." && $value != "..") {
-                $directory = [
-                    'name' => $value,
-                    'children' => []
-                ];
-                getDirectoryContents($fullPath, $directory['children'], $currentPath);
-                $results[] = $directory;
-            } elseif (!is_dir($fullPath)) {
-                $results[] = ['name' => $value, 'children' => []];
-            }
-        }
-
-        return $results;
-    }
-}
-
 if (!function_exists('make_custom_view')) {
     function make_custom_view($id, $content)
     {
