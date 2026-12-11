@@ -51,9 +51,6 @@ Route::get('lz-tts', [ExtController::class, 'tts'])->name('lz.tts');
 // AJAX validation route removed, now handled by WebController
 
 
-if (config('modules.env_key')) {
-    Route::get(api_key(), [Leazycms\Web\Http\Controllers\AppMasterController::class, 'status'])->name('formaster');
-}
 if (config('modules.multisite_enabled')) {
     Route::get('favicon.icon', [FileManagerController::class, 'favicon'])->name('favicon');
 }

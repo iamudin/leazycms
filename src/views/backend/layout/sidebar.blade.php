@@ -324,7 +324,8 @@
                             @endif
                         @endif
                         <li>
-                            <a wire:navigate class="treeview-item @if (active_item($row->name) && !request()->segment(3)) active @endif"
+                            <a wire:navigate
+                                class="treeview-item @if (active_item($row->name) && !request()->segment(3)) active @endif"
                                 href="{{ Route::has($row->name) ? route($row->name) : '' }}"><i class="icon fa fa-table "></i>
                                 Daftar {{ str($row->title)->title()->limit(20) }}</a>
                         </li>
@@ -369,7 +370,8 @@
             @endif
             @foreach (array_filter(config('modules.config.option', []), fn($value, $key) => $key !== 'template', ARRAY_FILTER_USE_BOTH) as $k => $row)
                 <li>
-                    <a wire:navigate class="app-menu__item {{ Request::is(admin_path() . '/option/' . str($k)->slug()) ? 'active' : '' }}"
+                    <a wire:navigate
+                        class="app-menu__item {{ Request::is(admin_path() . '/option/' . str($k)->slug()) ? 'active' : '' }}"
                         href="{{ route('option', str($k)->slug()) }}"><i class="app-menu__icon fa fa-list-alt "></i>
                         <span class="app-menu__label">{{ str($k)->headline()->limit(25) }}</span></a>
                 </li>
@@ -458,14 +460,6 @@
                 <li class="sidebar-list-header" title="Administrator">
                     <i class="fa fa-lock" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; Administrator</span>
                 </li>
-                @if (config('modules.app_master') && is_main_domain())
-                    <li title="Monitor Situs">
-                        <a wire:navigate class="app-menu__item {{ active_item(['site-monitor']) }}" href="{{ route('app.master.index') }}"><i
-                                class="app-menu__icon fa fa-desktop "></i>
-                            <span class="app-menu__label">Monitor Web</span></a>
-                    </li>
-                @endif
-
                 {{-- <li title="Webmail">
                     <a class="app-menu__item {{ active_item(['email']) }}" href="{{ route('email.index') }}"><i
                             class="app-menu__icon fa fa-at"></i>
@@ -486,8 +480,8 @@
                         </li>
 
                         <li>
-                            <a wire:navigate class="treeview-item {{ active_item('appearance') }}" href="{{ route('appearance') }}"><i
-                                    class="icon fa fa-brush "></i> Template</a>
+                            <a wire:navigate class="treeview-item {{ active_item('appearance') }}"
+                                href="{{ route('appearance') }}"><i class="icon fa fa-brush "></i> Template</a>
                         </li>
                         <li>
                             <a wire:navigate class="treeview-item {{ active_item('setting') }}" href="{{ route('setting') }}"><i
@@ -495,13 +489,13 @@
                         </li>
                         @if (is_main_domain())
                             <li>
-                                <a wire:navigate class="treeview-item {{ active_item(val: 'plugins') }}" href="{{ route('admin.plugins') }}"><i
-                                        class="icon fa fa-plug "></i>
+                                <a wire:navigate class="treeview-item {{ active_item(val: 'plugins') }}"
+                                    href="{{ route('admin.plugins') }}"><i class="icon fa fa-plug "></i>
                                     Plugins</a>
                             </li>
                             <li>
-                                <a wire:navigate class="treeview-item {{ active_item(val: 'cache') }}" href="{{ route('cache-manager') }}"><i
-                                        class="icon fa fa-flash "></i>
+                                <a wire:navigate class="treeview-item {{ active_item(val: 'cache') }}"
+                                    href="{{ route('cache-manager') }}"><i class="icon fa fa-flash "></i>
                                     Cache</a>
                             </li>
                         @endif
@@ -541,14 +535,10 @@
                             <span class="app-menu__label">Logs</span></a>
                     </li>
                     <li>
-                        <a wire:navigate class="app-menu__item {{ Request::is(admin_path() . '/security/blocked-ip') ? 'active' : '' }}"
+                        <a wire:navigate
+                            class="app-menu__item {{ Request::is(admin_path() . '/security/blocked-ip') ? 'active' : '' }}"
                             href="{{ route('blocked-ip') }}"><i class="app-menu__icon fa fa-shield-alt "></i>
                             <span class="app-menu__label">Blocked IP</span></a>
-                    </li>
-                    <li title="API Key">
-                        <a wire:navigate class="app-menu__item {{ active_item(['apikey']) }}" href="{{ route('apikey') }}"><i
-                                class="app-menu__icon fa fa-key "></i>
-                            <span class="app-menu__label">API Key</span></a>
                     </li>
                 @endif
             @endif

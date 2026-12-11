@@ -141,7 +141,7 @@
           </div>
         </div>
         <div class="ml-auto d-flex flex-wrap align-items-center justify-content-end" style="gap: 8px;">
-          @if(need_sync_dummy())
+          @if(auth()->user()->isAdmin() && need_sync_dummy())
             <button type="button" class="btn btn-success btn-sm btn-sync-dummy d-inline-flex align-items-center">
               <i class="fas fa-sync mr-1" aria-hidden="true"></i> Sinkron Data Dummy
             </button>
@@ -474,7 +474,7 @@
   @include('cms::backend.posts.delete_all_modal')
   @include('cms::backend.posts.restore_all_modal')
   @include('cms::backend.posts.bulk_action_modal')
-  @if(need_sync_dummy())
+  @if(auth()->user()->isAdmin() && need_sync_dummy())
     @include('cms::backend.posts.sync_dummy')
   @endif
 

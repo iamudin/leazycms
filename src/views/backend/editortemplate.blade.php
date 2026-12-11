@@ -160,54 +160,8 @@
     <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/template-explorer.js') !!}</script>
     <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/template-search.js') !!}</script>
     <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/template-preview.js') !!}</script>
+    <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/template-save.js') !!}</script>
     @push('scripts')
-        <script>
-            $('.editorForm').on('submit', function (e) {
-                e.preventDefault();
-
-                if (window.editor) {
-                    editor.save();
-                }
-                $('.save-text').html('Menyimpan...');
-                $('.btn-primary, [data-lz-save]').attr('disabled', 'disabled');
-                let form = this;
-                let actionUrl = $(form).attr('action');
-                let formData = new FormData(form);
-                let generation = window.editor ? editor.changeGeneration() : null;
-
-                $.ajax({
-                    url: actionUrl,
-                    method: 'POST',
-                    data: formData,
-                    processData: false,
-                    contentType: false,
-                    success: function (response) {
-                        $('.save-text').html('Simpan');
-                        $('.btn-primary, [data-lz-save]').removeAttr('disabled');
-                        // Server mengalihkan ke halaman (bukan JSON) bila menolak isinya, mis. modules.blade.php yang salah tulis
-                        if (!response || response.msg !== 'success') {
-                            notif('Perubahan belum tersimpan. Isi berkas kosong atau kode PHP-nya salah tulis.', 'danger');
-                            return;
-                        }
-                        notif('Berhasil menyimpan perubahan!', 'success');
-                        $('[data-lz-editor]').trigger('lz:saved', generation);
-                    },
-                    error: function (xhr, status, error) {
-                        console.error(xhr.responseText);
-                        $('.save-text').html('Simpan');
-                        $('.btn-primary, [data-lz-save]').removeAttr('disabled');
-                        notif(xhr.responseText, 'danger');
-                    }
-                });
-            });
-
-            $(document).keydown(function (e) {
-                if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
-                    e.preventDefault();
-                    $('.editorForm').trigger('submit');
-                }
-            });
-        </script>
         @include('cms::backend.layout.js')
 
     @endpush

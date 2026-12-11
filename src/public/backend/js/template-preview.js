@@ -16,7 +16,56 @@
     if (!button) {
         return;
     }
-    if (!window.BroadcastChannel || !cm) {
+
+    var status = root.querySelector('[data-lz-live-status]');
+    var alive = false;
+    var errorLine = null;
+
+    /* ---- Keterangan di bilah bawah ---- */
+
+    function show(kind, message, line) {
+        if (errorLine) {
+            cm.removeLineClass(errorLine, 'background', 'lz-error-line');
+            errorLine = null;
+        }
+        if (cm && line && line <= cm.lineCount()) {
+            errorLine = cm.addLineClass(line - 1, 'background', 'lz-error-line');
+        }
+
+        status.hidden = !kind;
+        status.dataset.kind = kind || '';
+        status.dataset.line = line || '';
+        status.textContent = (line ? 'Baris ' + line + ': ' : '') + (message || '');
+        status.title = line ? 'Ke baris ' + line : status.textContent;
+    }
+
+    /* Dipakai juga oleh template-save.js, termasuk saat pratinjau tidak dibuka. */
+    window.lzEditorStatus = {
+        error: function (message, line) { show('error', message, line); },
+        clear: function () {
+            if (!alive) {
+                show(null);
+            }
+        }
+    };
+
+    if (!cm) {
+        button.hidden = true;
+        return;
+    }
+    cm.on('change', window.lzEditorStatus.clear);
+
+    status.addEventListener('click', function () {
+        var line = Number(status.dataset.line);
+
+        if (line) {
+            cm.setCursor(line - 1, 0);
+            cm.scrollIntoView(null, 120);
+            cm.focus();
+        }
+    });
+
+    if (!window.BroadcastChannel) {
         button.hidden = true;
         return;
     }
@@ -27,9 +76,7 @@
     }
 
     var channel = window.lzPreviewEditor = new window.BroadcastChannel('lz-template-preview');
-    var status = root.querySelector('[data-lz-live-status]');
     var form = root.querySelector('.editorForm');
-    var alive = false;
     var synced = false;
     var draft = true;
     var unused = false;
@@ -40,25 +87,6 @@
     var request = null;
     var typing = null;
     var leaving = null;
-    var errorLine = null;
-
-    /* ---- Keterangan di bilah bawah ---- */
-
-    function show(kind, message, line) {
-        if (errorLine) {
-            cm.removeLineClass(errorLine, 'background', 'lz-error-line');
-            errorLine = null;
-        }
-        if (line && line <= cm.lineCount()) {
-            errorLine = cm.addLineClass(line - 1, 'background', 'lz-error-line');
-        }
-
-        status.hidden = !kind;
-        status.dataset.kind = kind || '';
-        status.dataset.line = line || '';
-        status.textContent = (line ? 'Baris ' + line + ': ' : '') + (message || '');
-        status.title = line ? 'Ke baris ' + line : status.textContent;
-    }
 
     function showLive() {
         if (unused) {
@@ -89,16 +117,6 @@
             show(null);
         }
     }
-
-    status.addEventListener('click', function () {
-        var line = Number(status.dataset.line);
-
-        if (line) {
-            cm.setCursor(line - 1, 0);
-            cm.scrollIntoView(null, 120);
-            cm.focus();
-        }
-    });
 
     /* ---- Kirim draf ---- */
 

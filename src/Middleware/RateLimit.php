@@ -70,7 +70,7 @@ class RateLimit
         if (config('modules.multisite_enabled')) {
             $isMainDomain = is_main_domain();
 
-            if (config('app.debug') && !Route::is('formaster') && !Route::is('captcha') && $isNotLogo) {
+            if (config('app.debug') && !Route::is('captcha') && $isNotLogo) {
 
                 if (!$isMainDomain) {
                     return $renderUnderMaintenance();
@@ -88,7 +88,7 @@ class RateLimit
                     }
                 }
             }
-        } elseif (config('app.debug') && !Route::is('formaster') && !$isAdminRoute && !Route::is('captcha') && !Auth::check() && $isNotLogo) {
+        } elseif (config('app.debug') && !$isAdminRoute && !Route::is('captcha') && !Auth::check() && $isNotLogo) {
             return $renderUnderMaintenance();
         }
 

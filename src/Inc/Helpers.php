@@ -3476,9 +3476,26 @@ if (!function_exists('add_default_category')) {
     }
 }
 if (!function_exists('admin_only')) {
+    /**
+     * Hentikan permintaan bila penggunanya bukan admin. Panggil di baris pertama, di luar try/catch.
+     */
     function admin_only()
     {
-        return !request()->user()->isAdmin() ? to_route('panel.dashboard')->send()->with('danger', 'Akses Terbatas untuk administrator') : true;
+        return request()->user()?->isAdmin() ?: deny_access('Akses Terbatas untuk administrator');
+    }
+}
+if (!function_exists('deny_access')) {
+    /**
+     * Hentikan permintaan: kembali ke dasbor dengan pesan, atau 403 untuk JSON.
+     */
+    function deny_access(string $message): never
+    {
+        // Harus dilempar: redirect()->send() tidak menghentikan kode di bawah pemanggilnya
+        throw new \Illuminate\Http\Exceptions\HttpResponseException(
+            request()->expectsJson()
+                ? response()->json(['message' => $message], 403)
+                : to_route('panel.dashboard')->with('danger', $message)
+        );
     }
 }
 if (!function_exists('_tohref')) {

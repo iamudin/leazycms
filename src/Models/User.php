@@ -94,6 +94,10 @@ class User extends BaseUser
     {
         return $this->hasMany(Role::class, 'level', 'level');
     }
+    /**
+     * Perhatikan: untuk aksi "delete" atau $noredirect, nilai true berarti TIDAK berhak.
+     * Selain itu, pengguna yang tidak berhak langsung dihentikan.
+     */
     public function hasRole($module, $action, $noredirect = false)
     {
         if (!$this->isAdmin() && $this->roles->where('module', $module)->where('action', $action)->where('level', $this->level)->count() == 0) {
@@ -103,7 +107,7 @@ class User extends BaseUser
             if ($noredirect) {
                 return true;
             }
-            return redirect(route('panel.dashboard'))->send()->with('danger', 'Akses terbatas')->send();
+            deny_access('Akses terbatas');
         }
 
 

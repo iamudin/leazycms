@@ -291,6 +291,8 @@ class CmsServiceProvider extends ServiceProvider
         $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\CheckPluginAccess::class);
         @include(__DIR__ . "/Inc/Option.php");
         $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\PreviewTemplate::class);
+        // Isi berkas dari editor template: baris kosong di awal menentukan nomor baris, di akhir milik berkasnya
+        \Illuminate\Foundation\Http\Middleware\TrimStrings::except('file_src');
         $kernel->appendMiddlewareToGroup('web', RateLimit::class);
 
         $this->registerResources();

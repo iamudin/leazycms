@@ -399,6 +399,159 @@
     };
 
     /* ------------------------------------------------------------------
+     * Penutup otomatis untuk {{ }}, {!! !!}, dan {{-- --}}
+     * ------------------------------------------------------------------ */
+
+    /*
+     * Penutup yang dipasang otomatis diingat selama kursor masih di dalamnya. Karena itu mengetik penutupnya
+     * sendiri hanya melewati yang sudah ada, dan Backspace saat masih kosong menghapus keduanya.
+     */
+    function TagCloser(cm) {
+        var CLOSERS = { '{{': '}}', '{!!': '!!}', '{{--': '--}}' };
+        var pair = null;
+        var skip = null;
+
+        function forget() {
+            if (pair) {
+                pair.open.clear();
+                pair.close.clear();
+                pair = null;
+            }
+        }
+
+        function insert(opener, from, to) {
+            var closer = CLOSERS[opener];
+            var inside = from.ch + opener.length + 1;
+
+            function mark(start, length) {
+                return cm.markText({ line: from.line, ch: start }, { line: from.line, ch: start + length });
+            }
+
+            forget();
+            cm.replaceRange(opener + repeat(' ', 2) + closer, from, to, '+autoclose');
+            cm.setCursor(from.line, inside, { origin: '+autoclose' });
+            pair = { opener: opener, closer: closer, open: mark(from.ch, opener.length), close: mark(inside + 1, closer.length) };
+        }
+
+        /* Letak pasangan beserta isi di kiri dan kanan kursor, atau null bila kursor sudah di luarnya. */
+        function around(cursor) {
+            var open = pair && pair.open.find();
+            var close = pair && pair.close.find();
+
+            if (!open || !close || CodeMirror.cmpPos(cursor, open.to) < 0 || CodeMirror.cmpPos(cursor, close.from) > 0) {
+                forget();
+                return null;
+            }
+
+            return { open: open, close: close, left: cm.getRange(open.to, cursor), right: cm.getRange(cursor, close.from) };
+        }
+
+        function canOpen(cursor, opener) {
+            var rest = cm.getLine(cursor.line).slice(cursor.ch);
+            var close = rest.search(/\}\}|!!\}/);
+            var open = rest.search(/\{\{|\{!!/);
+
+            /* Sedang membungkus kode yang sudah ada, atau melengkapi tanda yang penutupnya sudah ada. */
+            if (/^[\w$(\['"]*[\w$(\[]/.test(rest) || (close > -1 && (open < 0 || close < open))) {
+                return false;
+            }
+
+            return !/php|comment/.test(contextAt(cm, { line: cursor.line, ch: cursor.ch - opener.length }));
+        }
+
+        /* Banyaknya huruf penutup yang baru diketik, atau 0 bila itu bagian dari isinya. */
+        function typedCloser(place) {
+            var left = place.left;
+
+            if (/\S/.test(place.right)) {
+                return 0;
+            }
+            if (pair.closer === '}}') {
+                /* Kurung kurawal milik isinya, mis. function () { }, tetap ditulis. */
+                return /\}$/.test(left) && left.split('}').length > left.split('{').length ? 1 : 0;
+            }
+
+            return left.slice(-2) === pair.closer.slice(0, 2) && /\S/.test(left.slice(0, -2)) ? 2 : 0;
+        }
+
+        function leave(cursor, place, typed) {
+            var before = cm.getLine(cursor.line).slice(0, cursor.ch - typed);
+            var text = before.replace(/\s+$/, '');
+            var rest = pair.closer.slice(typed);
+            var end;
+
+            cm.replaceRange(text ? ' ' : '', { line: cursor.line, ch: text ? text.length : before.length }, place.close.from, '+autoclose');
+            end = pair.close.find().to;
+            cm.setCursor(end, null, { origin: '+autoclose' });
+            forget();
+            skip = { at: end, rest: rest };
+        }
+
+        function typed(text) {
+            var cursor = cm.getCursor();
+            var line = cm.getLine(cursor.line).slice(0, cursor.ch);
+            var place;
+            var count;
+
+            if (skip) {
+                /* Sisa penutup yang diketik setelah kursor melewatinya. */
+                if (text === skip.rest.charAt(0) && cursor.line === skip.at.line && cursor.ch === skip.at.ch + 1) {
+                    cm.replaceRange('', skip.at, cursor, '+autoclose');
+                    skip.rest = skip.rest.slice(1);
+                    if (!skip.rest) {
+                        skip = null;
+                    }
+                    return;
+                }
+                skip = null;
+            }
+
+            place = around(cursor);
+            if (place) {
+                if (text === ' ' && place.left === repeat(' ', 2) && place.right === ' ') {
+                    /* Spasinya sudah ada. */
+                    cm.replaceRange('', { line: cursor.line, ch: cursor.ch - 1 }, cursor, '+autoclose');
+                } else if (pair.opener === '{{' && /^\s*\{$/.test(place.left)) {
+                    /* {{{ }}} adalah tanda lain, bukan isi dari {{ }}. */
+                    cm.replaceRange('{{{', place.open.from, place.close.to, '+autoclose');
+                    forget();
+                } else if (pair.opener === '{{' && /^\s*--$/.test(place.left) && !/\S/.test(place.right)) {
+                    insert('{{--', place.open.from, place.close.to);
+                } else if ((count = typedCloser(place))) {
+                    leave(cursor, place, count);
+                }
+                return;
+            }
+
+            ['{{', '{!!'].some(function (opener) {
+                if (line.slice(-opener.length) !== opener || line.slice(-3) === '{{{' || !canOpen(cursor, opener)) {
+                    return false;
+                }
+                insert(opener, { line: cursor.line, ch: cursor.ch - opener.length }, cursor);
+                return true;
+            });
+        }
+
+        cm.on('inputRead', function (editor, change) {
+            if (change.origin === '+input' && change.text.length === 1 && cm.listSelections().length === 1) {
+                cm.operation(function () { typed(change.text[0]); });
+            }
+        });
+
+        cm.addKeyMap({
+            Backspace: function () {
+                var place = cm.somethingSelected() || cm.listSelections().length > 1 ? null : around(cm.getCursor());
+
+                if (!place || /\S/.test(place.left + place.right)) {
+                    return CodeMirror.Pass;
+                }
+                cm.replaceRange('', { line: place.open.to.line, ch: place.open.to.ch - 1 }, place.close.to, '+autoclose');
+                forget();
+            }
+        });
+    }
+
+    /* ------------------------------------------------------------------
      * Panel dan saran kode
      * ------------------------------------------------------------------ */
 
@@ -464,6 +617,7 @@
         if (isBlade) {
             defineBladeMode();
             cm.setOption('mode', 'leazy-blade');
+            TagCloser(cm);
         }
 
         var unit = detectIndent(cm);

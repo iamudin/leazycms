@@ -23,7 +23,12 @@ class MediaManagerController extends Controller implements HasMiddleware
     public static function middleware(): array
     {
         return [
-            new Middleware('auth')
+            new Middleware('auth'),
+            function ($request, $next) {
+                admin_only();
+
+                return $next($request);
+            },
         ];
     }
     /**

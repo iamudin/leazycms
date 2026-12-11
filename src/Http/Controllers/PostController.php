@@ -575,6 +575,7 @@ class PostController extends Controller implements HasMiddleware
     public function update(Request $request, Post $post)
     {
         $request->user()->hasRole(get_post_type(), 'update');
+        $this->authorizePostWrite($request, $post);
 
         $module = current_module();
         $custom_field = [];
@@ -2195,6 +2196,7 @@ class PostController extends Controller implements HasMiddleware
 
     public function syncDummy(Request $request)
     {
+        admin_only();
         @ini_set('max_execution_time', '300');
         @set_time_limit(300);
         @ini_set('memory_limit', '512M');

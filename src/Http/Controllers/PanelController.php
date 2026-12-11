@@ -160,6 +160,7 @@ class PanelController extends Controller implements HasMiddleware
 
     function logs()
     {
+        admin_only();
         abort_if(!is_main_domain(), 404);
 
         if (!is_dir(public_path('vendor/log-viewer'))) {
@@ -175,6 +176,7 @@ class PanelController extends Controller implements HasMiddleware
 
     function plugins(Request $request)
     {
+        admin_only();
         if ($request->isMethod('post')) {
             $pluginName = $request->plugin_name;
             $action = $request->action; // 'enable' or 'disable'
@@ -983,6 +985,7 @@ if(!is_main_domain()){
 
     function profile(Request $request, Option $option)
     {
+        admin_only();
         $data = [
             'logo_organisasi',
             'nama_organisasi',
@@ -1719,6 +1722,7 @@ if(!is_main_domain()){
 
     public function verifyDomain(Request $request)
     {
+        admin_only();
         $tenant = tenant();
         if (!$tenant) {
             return response()->json(['status' => 'error', 'message' => 'Tenant tidak ditemukan.'], 404);
@@ -1901,10 +1905,12 @@ if(!is_main_domain()){
 
     function admin_path(Request $request, $path)
     {
+        admin_only();
         $pathnew = base64_decode($path);
         if ($pathnew && $pathnew != admin_path()) {
             Artisan::call('route:cache');
-            return redirect()->to(secure_url($pathnew . '/setting'));
+            // Garis miring di depan menjaga tujuan tetap di situs ini, bukan alamat luar
+            return redirect()->to(secure_url('/' . ltrim($pathnew, '/\\') . '/setting'));
         }
     }
 
@@ -2141,6 +2147,39 @@ if(!is_main_domain()){
         return null;
     }
 
+    /**
+     * Ambil data dari toko. Null bila toko gagal dihubungi atau jawabannya bukan JSON,
+     * misalnya halaman HTML berstatus 200. Penyebabnya dicatat di log tanpa API Key.
+     */
+    private function fetchCloudJson(string $url, string $cloudKey): ?array
+    {
+        $info = ['alamat' => parse_url($url, PHP_URL_HOST) . parse_url($url, PHP_URL_PATH)];
+
+        try {
+            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($url);
+            $data = $response->successful() ? $response->json() : null;
+            if (is_array($data)) {
+                return $data;
+            }
+            $akhir = $response->effectiveUri();
+            $info += [
+                'status' => $response->status(),
+                'jenis' => $response->header('Content-Type'),
+                'alamat_akhir' => $akhir ? $akhir->getHost() . $akhir->getPath() : null,
+                'isi' => Str::limit(trim(preg_replace('/\s+/', ' ', strip_tags($response->body()))), 200),
+            ];
+        } catch (\Exception $e) {
+            $info['galat'] = $e->getMessage();
+        }
+
+        \Illuminate\Support\Facades\Log::warning('Jawaban toko LeazyCMS tidak bisa dipakai.', array_map(
+            fn ($v) => is_string($v) ? str_replace([$cloudKey, urlencode($cloudKey)], '***', $v) : $v,
+            $info
+        ));
+
+        return null;
+    }
+
     public function templateStore(Request $request)
     {
         admin_only();
@@ -2169,28 +2208,15 @@ if(!is_main_domain()){
         }
 
         // Fetch templates
-        try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($apiUrl);
-
-            if ($response->successful()) {
-                $templates = $response->json();
-            } else {
-                $templates = [];
-                session()->flash('danger', 'Gagal terhubung ke Cloud Template Host.');
-            }
-        } catch (\Exception $e) {
+        $templates = $this->fetchCloudJson($apiUrl, $cloudKey);
+        if ($templates === null || !array_is_list($templates)) {
             $templates = [];
-            session()->flash('danger', 'Error memuat template dari cloud: ' . $e->getMessage());
+            session()->now('danger', 'Daftar template belum bisa dimuat dari toko. Coba lagi beberapa saat.');
         }
 
         // Fetch categories
         $categoriesUrl = $cloudHost . "/api/fetch-categories.json?api_key=" . $cloudKey . "&type=template";
-        try {
-            $catResponse = \Illuminate\Support\Facades\Http::withoutVerifying()->get($categoriesUrl);
-            $categories = $catResponse->successful() ? $catResponse->json() : [];
-        } catch (\Exception $e) {
-            $categories = [];
-        }
+        $categories = $this->fetchCloudJson($categoriesUrl, $cloudKey) ?? [];
 
         // Pagination manual untuk array
         $currentPage = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
@@ -2216,26 +2242,19 @@ if(!is_main_domain()){
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
         $apiUrl = $cloudHost . "/api/template/" . $id . ".json?api_key=" . $cloudKey;
 
-        try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($apiUrl);
-
-            if ($response->successful()) {
-                $template = $response->json();
-
-                if (config('modules.multisite_enabled', false) && !is_main_domain()) {
-                    $tenantCategory = get_option('category');
-                    if ($tenantCategory && isset($template['category']) && $template['category'] !== $tenantCategory) {
-                        return redirect()->route('appearance.template_store')->with('danger', 'Akses ditolak. Kategori template ini tidak sesuai dengan kategori situs Anda.');
-                    }
-                }
-
-                return view('cms::backend.template_store_detail', compact('template'));
-            } else {
-                return redirect()->route('appearance.template_store')->with('danger', 'Template tidak ditemukan atau API bermasalah.');
-            }
-        } catch (\Exception $e) {
-            return redirect()->route('appearance.template_store')->with('danger', 'Error memuat detail template dari cloud.');
+        $template = $this->fetchCloudJson($apiUrl, $cloudKey);
+        if (empty($template['name'])) {
+            return redirect()->route('appearance.template_store')->with('danger', 'Template tidak ditemukan atau API bermasalah.');
         }
+
+        if (config('modules.multisite_enabled', false) && !is_main_domain()) {
+            $tenantCategory = get_option('category');
+            if ($tenantCategory && isset($template['category']) && $template['category'] !== $tenantCategory) {
+                return redirect()->route('appearance.template_store')->with('danger', 'Akses ditolak. Kategori template ini tidak sesuai dengan kategori situs Anda.');
+            }
+        }
+
+        return view('cms::backend.template_store_detail', compact('template'));
     }
 
     public function installCloudTemplate(Request $request)
@@ -2813,49 +2832,21 @@ if(!is_main_domain()){
                 case 'preview':
                     return response()->json(\Leazycms\Web\Support\TemplatePreview::store($file, (string) $request->file_src));
                 case 'change_file':
-                    if ($content = $request->file_src) {
+                    if (trim($content = (string) $request->file_src) !== '') {
                         // Browser mengirim isi textarea dengan CRLF; tanpa ini git menganggap semua baris berubah
                         $content = str_replace("\r\n", "\n", $content);
-                        $data = $content;
+                        $error = \Leazycms\Web\Support\TemplateSyntax::check($file, $content)
+                            ?? (basename($file) === 'modules.blade.php' ? \Leazycms\Web\Support\TemplateSyntax::moduleError($content) : null);
+                        if ($error) {
+                            return response()->json(['msg' => 'error', 'error' => $error], 422);
+                        }
                         $file = $path . $file;
-                        $ext = pathinfo($file, PATHINFO_EXTENSION);
-                        if ($ext == 'php') {
-                            if (basename($file) == 'modules.blade.php') {
-                                if (File::exists($file)) {
-                                    Cache::put(get_current_host() . ':tempmodules', file_get_contents($file));
-                                }
-                                if (File::put($file, $content)) {
-                                    $phpCode = File::get($file);
-                                    try {
-                                        ob_start();
-                                        eval ('?>' . $phpCode);
-                                        ob_end_clean();
-                                    } catch (\ParseError $e) {
-                                        ob_end_clean();
-                                        if (Cache::has(get_current_host() . ':tempmodules')) {
-                                            File::put($file, Cache::get(get_current_host() . ':tempmodules'));
-                                            Cache::forget(get_current_host() . ':tempmodules');
-                                        }
-                                        return back()->with('danger', 'PHP script modules is wrong!');
-                                    }
-                                } else {
-                                    return back()->with('danger', 'Failed write modules script!');
-                                }
-                            } else {
-                                try {
-                                    File::put($file, $content);
-                                } catch (\Exception $e) {
-                                    return back()->with('danger', 'Failed write file : ' . $e->getMessage());
-                                }
-                            }
-                        } else {
-                            $myfile = fopen($file, "w") or die("Unable to open file!");
-                            fwrite($myfile, $data);
-                            fclose($myfile);
+                        if (@File::put($file, $content) === false) {
+                            return response()->json(['msg' => 'error', 'error' => ['message' => 'Berkas tidak bisa ditulis. Periksa izin foldernya.', 'line' => null]], 422);
                         }
                         return response()->json(['msg' => 'success', 'file' => $file]);
                     }
-                    break;
+                    return response()->json(['msg' => 'error', 'error' => ['message' => 'Berkas kosong tidak disimpan.', 'line' => null]], 422);
             }
         }
         $src = $file && file_exists($path . $file) && is_file($path . $file) ? (file_get_contents($path . $file) ? file_get_contents($path . $file) : 'Here You Script') : null;
@@ -3271,6 +3262,7 @@ if(!is_main_domain()){
 
     public function uploadPlugin(Request $request)
     {
+        admin_only();
         abort_if(!is_main_domain(), 403);
         $request->validate([
             'plugin_file' => 'required|string',
@@ -3356,6 +3348,7 @@ if(!is_main_domain()){
 
     public function updatePlugin(Request $request)
     {
+        admin_only();
         $request->validate([
             'plugin_name' => 'required|string',
         ]);
@@ -3397,18 +3390,10 @@ if(!is_main_domain()){
             $apiUrl .= "&category=" . urlencode($request->category);
         }
 
-        try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($apiUrl);
-
-            if ($response->successful()) {
-                $templates = $response->json();
-            } else {
-                $templates = [];
-                session()->flash('danger', 'Gagal terhubung ke Cloud Plugin Store.');
-            }
-        } catch (\Exception $e) {
+        $templates = $this->fetchCloudJson($apiUrl, $cloudKey);
+        if ($templates === null || !array_is_list($templates)) {
             $templates = [];
-            session()->flash('danger', 'Error memuat plugin dari cloud: ' . $e->getMessage());
+            session()->now('danger', 'Daftar plugin belum bisa dimuat dari toko. Coba lagi beberapa saat.');
         }
 
         // Filter out uninstalled plugins for sub-tenants
@@ -3424,12 +3409,7 @@ if(!is_main_domain()){
 
         // Fetch categories
         $categoriesUrl = $cloudHost . "/api/fetch-categories.json?api_key=" . $cloudKey . "&type=plugin";
-        try {
-            $catResponse = \Illuminate\Support\Facades\Http::withoutVerifying()->get($categoriesUrl);
-            $categories = $catResponse->successful() ? $catResponse->json() : [];
-        } catch (\Exception $e) {
-            $categories = [];
-        }
+        $categories = $this->fetchCloudJson($categoriesUrl, $cloudKey) ?? [];
 
         // Pagination manual untuk array
         $currentPage = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
@@ -3455,27 +3435,20 @@ if(!is_main_domain()){
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
         $apiUrl = $cloudHost . "/api/template/" . $id . ".json?api_key=" . $cloudKey;
 
-        try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($apiUrl);
-
-            if ($response->successful()) {
-                $template = $response->json();
-
-                // Block uninstalled plugins for sub-tenants
-                if (config('modules.multisite_enabled') && !is_main_domain()) {
-                    $slug = $template['slug'] ?? \Illuminate\Support\Str::slug($template['name']);
-                    if (!\Illuminate\Support\Facades\File::isDirectory(resource_path('plugins/' . $slug))) {
-                        abort(404, 'Plugin belum diinstall oleh Admin Induk.');
-                    }
-                }
-
-                return view('cms::backend.plugin_store_detail', compact('template'));
-            } else {
-                return redirect()->route('admin.plugins.store')->with('danger', 'Plugin tidak ditemukan atau API bermasalah.');
-            }
-        } catch (\Exception $e) {
-            return redirect()->route('admin.plugins.store')->with('danger', 'Error memuat detail plugin dari cloud.');
+        $template = $this->fetchCloudJson($apiUrl, $cloudKey);
+        if (empty($template['name'])) {
+            return redirect()->route('admin.plugins.store')->with('danger', 'Plugin tidak ditemukan atau API bermasalah.');
         }
+
+        // Block uninstalled plugins for sub-tenants
+        if (config('modules.multisite_enabled') && !is_main_domain()) {
+            $slug = $template['slug'] ?? \Illuminate\Support\Str::slug($template['name']);
+            if (!\Illuminate\Support\Facades\File::isDirectory(resource_path('plugins/' . $slug))) {
+                return redirect()->route('admin.plugins.store')->with('danger', 'Plugin belum diinstall oleh Admin Induk.');
+            }
+        }
+
+        return view('cms::backend.plugin_store_detail', compact('template'));
     }
 
     public function installCloudPlugin(Request $request)

@@ -1,6 +1,5 @@
 <?php
 use Illuminate\Support\Facades\Route;
-use Leazycms\Web\Http\Controllers\AppMasterController;
 use Leazycms\Web\Http\Controllers\CategoryController;
 use Leazycms\Web\Http\Controllers\MediaManagerController;
 use Leazycms\Web\Http\Controllers\PanelController;
@@ -149,15 +148,6 @@ if (config('modules.multisite_enabled')) {
         // Tenant Notice Popup Configuration
         Route::get('tenant/notice-config/form', 'noticeConfigForm')->name('tenant.notice.form');
         Route::post('tenant/notice-config/save', 'noticeConfigSave')->name('tenant.notice.save');
-    });
-}
-if (config('modules.app_master')) {
-    Route::controller(AppMasterController::class)->group(function () {
-        Route::get('site-monitor', 'index')->name('app.master.index');
-        Route::get('site-monitor/update', 'update')->name('app.master.update');
-        Route::get('site-monitor/datatable', 'datatable')->name('app.master.datatable');
-        Route::get('site-monitor/fetch', 'fetch')->name('app.master.fetch');
-        Route::get('site-monitor/refresh', 'refresh')->name('app.master.refresh');
     });
 }
 Route::controller(TagController::class)->group(function () {

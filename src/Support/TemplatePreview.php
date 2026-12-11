@@ -116,12 +116,11 @@ class TemplatePreview
         $content = str_replace("\r\n", "\n", $content);
 
         if (!in_array($file, self::ASSETS, true)) {
-            $content = static::keepLineNumbers($content);
-
-            if ($error = static::syntaxError($content)) {
+            if ($error = TemplateSyntax::check($file, $content)) {
                 return ['msg' => 'error', 'error' => $error] + $result;
             }
 
+            $content = TemplateSyntax::keepLineNumbers($content);
             $engine = View::getEngineResolver()->resolve('blade');
             $result['blocked'] = $engine instanceof SafeViewEngine ? $engine->forbiddenKeywordIn($content) : null;
         }
@@ -166,29 +165,6 @@ class TemplatePreview
 
         if (function_exists('opcache_invalidate')) {
             @opcache_invalidate($compiled, true);
-        }
-    }
-
-    /**
-     * Blade menghapus baris komentar dan menambah baris setelah {{ }}, sehingga nomor baris galat meleset.
-     * Di sini keduanya dibuat tetap, jadi nomor baris hasil kompilasi sama dengan yang tampil di editor.
-     */
-    private static function keepLineNumbers(string $content): string
-    {
-        $content = preg_replace_callback('/\{\{--.*?--\}\}/s', fn ($m) => str_repeat("\n", substr_count($m[0], "\n")), $content);
-
-        return preg_replace('/(\}\}|!!\})\n/', "$1 \n", $content);
-    }
-
-    /** Periksa tulisan kode tanpa menjalankannya. */
-    private static function syntaxError(string $content): ?array
-    {
-        try {
-            token_get_all(app('blade.compiler')->compileString($content), TOKEN_PARSE);
-
-            return null;
-        } catch (\Throwable $e) {
-            return ['message' => $e->getMessage(), 'line' => $e instanceof \ParseError ? $e->getLine() : null];
         }
     }
 
@@ -277,21 +253,34 @@ class TemplatePreview
         ];
         request()->attributes->set('lz_preview_error', ['message' => $error['message'], 'line' => $error['line'], 'file' => $error['file']]);
 
+        // Dibaca template-save.js untuk menolak penyimpanan. Pesannya dipendekkan supaya header tidak ditolak server web
+        $header = rawurlencode(json_encode(['message' => Str::limit($error['message'], 300)] + request()->attributes->get('lz_preview_error'), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE));
+
         // Content-Type tanpa charset: middleware publik tidak menambahkan SEO dan skrip situs ke halaman ini
         return response(view()->file(dirname(__DIR__) . '/views/backend/layout/template-preview-error.blade.php', $error)->render(), 500)
-            ->header('Content-Type', 'text/html');
+            ->header('Content-Type', 'text/html')
+            ->header('X-Lz-Preview-Error', $header);
     }
 
-    /** Cari baris di draf yang memicu galat, langsung maupun lewat fungsi yang dipanggilnya. */
+    /**
+     * Cari baris di draf yang memicu galat, langsung maupun lewat fungsi yang dipanggilnya.
+     * Bila pemicunya berkas lain yang disertakan draf, kesalahannya bukan milik draf.
+     */
     private static function locate(\Throwable $e): array
     {
         $root = static::directory() . '/template/' . template();
+        $frames = array_merge([['file' => $e->getFile(), 'line' => $e->getLine()]], $e->getTrace());
 
         foreach (File::isDirectory($root) ? File::allFiles($root) : [] as $draft) {
             $compiled = app('blade.compiler')->getCompiledPath($draft->getPathname());
 
-            foreach (array_merge([['file' => $e->getFile(), 'line' => $e->getLine()]], $e->getTrace()) as $frame) {
-                if (($frame['file'] ?? null) === $compiled) {
+            foreach ($frames as $frame) {
+                $file = $frame['file'] ?? '';
+
+                if ($file !== $compiled && dirname($file) === dirname($compiled)) {
+                    break;
+                }
+                if ($file === $compiled) {
                     $lines = explode("\n", File::get($draft->getPathname()));
                     $first = max(0, $frame['line'] - 4);
 
@@ -368,7 +357,7 @@ class TemplatePreview
             case 'detail':
                 // Lewati yang dialihkan, berkata sandi, atau punya berkas tampilan sendiri
                 return $module->web->detail
-                    ? static::posts($name)->whereNull('redirect_to')->whereNull('password')->limit(20)->get(['id', 'slug', 'url', 'type', 'created_at'])
+                    ? static::posts($name)->whereNull('redirect_to')->where(fn ($q) => $q->whereNull('password')->orWhereIn('password', ['', '0']))->limit(20)->get(['id', 'slug', 'url', 'type', 'created_at'])
                         ->first(fn ($post) => !View::exists(get_view("$name.{$post->slug}")))?->url
                     : null;
             default:
