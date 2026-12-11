@@ -2732,15 +2732,36 @@ if (!function_exists('not_allow_adminpath')) {
     }
 }
 if (!function_exists('isPre')) {
+    /**
+     * Ringkas HTML seperti minify_all_one_line(), tetapi isi <pre> dibiarkan apa adanya (halaman docs).
+     * Komentar // di script juga diubah seperti halaman lain: tanpa itu, script yang barisnya digabung
+     * (termasuk runtime SPA) ikut menjadi komentar dan berhenti bekerja.
+     */
     function isPre($string)
     {
-        $parts = explode('</pre>', $string);
-        foreach ($parts as &$part) {
-            $subparts = explode('<pre', $part);
-            $subparts[0] = preg_replace('/\s+/', ' ', $subparts[0]);
-            $part = implode('<pre', $subparts);
+        if (empty($string) || !is_string($string) || stripos($string, '<pre') === false) {
+            return minify_all_one_line($string);
         }
-        return implode('</pre>', $parts);
+
+        // <pre> di dalam script (mis. string JS) bukan blok kode halaman, jadi script dilewati utuh.
+        $blocks = [];
+        $token = 'lzpre' . bin2hex(random_bytes(6)) . 'x';
+        $html = preg_replace_callback('#<script\b[^>]*>.*?</script\s*>|<pre\b[^>]*>.*?</pre\s*>#is', function ($m) use (&$blocks, $token) {
+            if (stripos($m[0], '<script') === 0) {
+                return $m[0];
+            }
+            $blocks[] = $m[0];
+
+            return $token . (count($blocks) - 1) . $token;
+        }, $string);
+
+        if ($html === null) {
+            return $string;
+        }
+
+        $html = minify_all_one_line($html);
+
+        return preg_replace_callback('#' . $token . '(\d+)' . $token . '#', fn ($m) => $blocks[(int) $m[1]] ?? $m[0], $html) ?? $html;
     }
 }
 if (!function_exists('get_thumbnail')) {
