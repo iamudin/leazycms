@@ -103,8 +103,7 @@ class Web
             // Navigasi SPA frontend (wire:navigate) untuk template yang mendukung.
             $spaFront = \Leazycms\Web\Support\SpaNavigate::frontendEnabled()
                 && \Leazycms\Web\Support\SpaNavigate::templatePageRendered()
-                && !is_custom_web_route_matched()
-                && $request->segment(1) != 'docs';
+                && !is_custom_web_route_matched();
             $spaNavigateRequest = $spaFront && \Leazycms\Web\Support\SpaNavigate::isNavigateRequest();
 
             $disableSeo = config('modules.disable_dynamic_seo');
