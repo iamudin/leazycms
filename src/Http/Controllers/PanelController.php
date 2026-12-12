@@ -2192,6 +2192,10 @@ if(!is_main_domain()){
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
         $apiUrl = $cloudHost . base64_decode(strrev("9kXZr9VawF2Pu92cq5SZ0FGbw1WZ01CajRXZm9SawF2L")) . $cloudKey;
 
+        if (!config('modules.multisite_enabled', false)) {
+            return $this->storeCatalog($apiUrl, $cloudKey, 'template');
+        }
+
         $tenantCategory = null;
         if (config('modules.multisite_enabled', false) && !is_main_domain()) {
             $tenantCategory = get_option('category');
@@ -2222,12 +2226,113 @@ if(!is_main_domain()){
         $currentPage = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
         $perPage = 6;
         $currentItems = array_slice($templates, ($currentPage - 1) * $perPage, $perPage);
-        $paginatedTemplates = new \Illuminate\Pagination\LengthAwarePaginator($currentItems, count($templates), $perPage, $currentPage, [
+        $paginatedTemplates = new \Illuminate\Pagination\LengthAwarePaginator($this->storeItems($currentItems, 'template'), count($templates), $perPage, $currentPage, [
             'path' => $request->url(),
             'query' => $request->query(),
         ]);
 
-        return view('cms::backend.template_store', compact('paginatedTemplates', 'categories'));
+        return view('cms::backend.template_store', compact('paginatedTemplates', 'categories', 'tenantCategory') + ['groups' => null]);
+    }
+
+    /**
+     * Toko untuk situs tunggal: seluruh katalog diambil sekali lalu dikelompokkan per kategori di sini,
+     * tanpa fetch-categories.json. Pencarian dan saringan berjalan di browser.
+     */
+    private function storeCatalog(string $apiUrl, string $cloudKey, string $kind)
+    {
+        $items = $this->fetchCloudJson($apiUrl, $cloudKey);
+        if ($items === null || !array_is_list($items)) {
+            $items = [];
+            session()->now('danger', 'Daftar ' . $kind . ' belum bisa dimuat dari toko. Coba lagi beberapa saat.');
+        }
+
+        $items = $this->storeItems($items, $kind);
+
+        return view('cms::backend.' . $kind . '_store', [
+            'groups' => $this->storeGroups($items),
+            'total' => count($items),
+            'paginatedTemplates' => null,
+            'categories' => [],
+            'tenantCategory' => null,
+        ]);
+    }
+
+    /**
+     * Lengkapi tiap barang toko dengan data tampilan: kategori, harga akhir, dan keadaannya di situs ini.
+     * Hasilnya disimpan di kunci `_store` supaya data asli dari toko tetap utuh.
+     */
+    private function storeItems(array $items, string $kind): array
+    {
+        $isTenant = config('modules.multisite_enabled') && !is_main_domain();
+        $installedPlugins = [];
+        $activePlugins = [];
+
+        if ($kind === 'plugin') {
+            $installedPlugins = File::isDirectory(resource_path('plugins'))
+                ? array_map('basename', File::directories(resource_path('plugins')))
+                : [];
+            if ($isTenant) {
+                $tenantPlugins = tenant()->plugins ?? [];
+                $activePlugins = is_string($tenantPlugins) ? (json_decode($tenantPlugins, true) ?: []) : (array) $tenantPlugins;
+            } else {
+                $activePlugins = array_diff($installedPlugins, (array) get_disabled_plugins());
+            }
+        }
+
+        $prepared = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || empty($item['name'])) {
+                continue;
+            }
+
+            $originalSlug = $item['slug'] ?? Str::slug($item['name']);
+            if ($kind === 'template') {
+                $slug = $isTenant ? str_replace('.', '-', request()->getHost()) . '-' . $originalSlug : $originalSlug;
+                $isInstalled = File::isDirectory(resource_path('views/template/' . $slug));
+                $isActive = template() === $slug;
+            } else {
+                $slug = $originalSlug;
+                $isInstalled = in_array($slug, $installedPlugins, true);
+                $isActive = $isInstalled && in_array($slug, $activePlugins, true);
+            }
+
+            $price = (int) ($item['price'] ?? 0);
+            $discount = (int) ($item['discount_price'] ?? 0);
+            $isPremium = !empty($item['is_premium']);
+
+            $item['_store'] = [
+                'slug' => $slug,
+                'original_slug' => $originalSlug,
+                // Kategori di toko boleh berisi beberapa nama yang dipisah koma, misalnya "Desa, Sekolah".
+                'categories' => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($item['category'] ?? '')))))),
+                'is_premium' => $isPremium,
+                'is_owned' => !$isPremium || !empty($item['is_purchased']),
+                'price' => $discount > 0 ? $discount : $price,
+                'price_before' => $discount > 0 && $price > $discount ? $price : null,
+                'is_installed' => $isInstalled,
+                'is_active' => $isActive,
+            ];
+            $prepared[] = $item;
+        }
+
+        return $prepared;
+    }
+
+    /** Kelompokkan barang toko per kategori menurut abjad. Barang tanpa kategori masuk "Lainnya" di urutan terakhir. */
+    private function storeGroups(array $items): array
+    {
+        $groups = [];
+        foreach ($items as $item) {
+            foreach ($item['_store']['categories'] ?: ['Lainnya'] as $category) {
+                $key = Str::slug($category) ?: 'lainnya';
+                $groups[$key] ??= ['key' => $key, 'name' => $category, 'items' => []];
+                $groups[$key]['items'][] = $item;
+            }
+        }
+
+        uasort($groups, fn ($a, $b) => [$a['key'] === 'lainnya', Str::lower($a['name'])] <=> [$b['key'] === 'lainnya', Str::lower($b['name'])]);
+
+        return array_values($groups);
     }
 
     public function templateDetail(Request $request, $id)
@@ -2253,6 +2358,8 @@ if(!is_main_domain()){
                 return redirect()->route('appearance.template_store')->with('danger', 'Akses ditolak. Kategori template ini tidak sesuai dengan kategori situs Anda.');
             }
         }
+
+        $template = $this->storeItems([$template], 'template')[0];
 
         return view('cms::backend.template_store_detail', compact('template'));
     }
@@ -3383,6 +3490,10 @@ if(!is_main_domain()){
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
         $apiUrl = $cloudHost . base64_decode(strrev("9kXZr9VawF2Pu92cq5SZ0FGbw1WZ01CajRXZm9SawF2L")) . $cloudKey . base64_decode(strrev("ul2Z1xGc9UGc5RnJ"));
 
+        if (!config('modules.multisite_enabled', false)) {
+            return $this->storeCatalog($apiUrl, $cloudKey, 'plugin');
+        }
+
         if ($request->has('search') && $request->search) {
             $apiUrl .= "&search=" . urlencode($request->search);
         }
@@ -3415,12 +3526,12 @@ if(!is_main_domain()){
         $currentPage = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
         $perPage = 6;
         $currentItems = array_slice($templates, ($currentPage - 1) * $perPage, $perPage);
-        $paginatedTemplates = new \Illuminate\Pagination\LengthAwarePaginator($currentItems, count($templates), $perPage, $currentPage, [
+        $paginatedTemplates = new \Illuminate\Pagination\LengthAwarePaginator($this->storeItems($currentItems, 'plugin'), count($templates), $perPage, $currentPage, [
             'path' => $request->url(),
             'query' => $request->query(),
         ]);
 
-        return view('cms::backend.plugin_store', compact('paginatedTemplates', 'categories'));
+        return view('cms::backend.plugin_store', compact('paginatedTemplates', 'categories') + ['groups' => null, 'tenantCategory' => null]);
     }
 
     public function pluginDetail(Request $request, $id)
@@ -3447,6 +3558,8 @@ if(!is_main_domain()){
                 return redirect()->route('admin.plugins.store')->with('danger', 'Plugin belum diinstall oleh Admin Induk.');
             }
         }
+
+        $template = $this->storeItems([$template], 'plugin')[0];
 
         return view('cms::backend.plugin_store_detail', compact('template'));
     }
