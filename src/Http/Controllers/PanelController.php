@@ -1012,19 +1012,48 @@ if(!is_main_domain()){
             'welcome_speech_active'
         ];
         if ($request->isMethod('put')) {
+            // Koordinat boleh diketik dengan koma desimal, misalnya "1,4667"
+            foreach (['latitude', 'longitude'] as $sumbu) {
+                if (is_string($request->input($sumbu))) {
+                    $request->merge([$sumbu => str_replace(',', '.', trim($request->input($sumbu)))]);
+                }
+            }
+            $request->validate([
+                'nama_organisasi' => 'required|string|max:255',
+                'email' => 'nullable|email|max:255',
+                'latitude' => 'nullable|numeric|between:-90,90|required_with:longitude',
+                'longitude' => 'nullable|numeric|between:-180,180|required_with:latitude',
+                'logo_organisasi' => $request->hasFile('logo_organisasi') ? 'image|mimes:png,jpg,jpeg,webp|max:5120' : 'nullable|string|max:500',
+            ], [
+                'nama_organisasi.required' => 'Nama organisasi wajib diisi.',
+                'email.email' => 'Format email belum benar.',
+                'latitude.between' => 'Latitude harus di antara -90 dan 90.',
+                'longitude.between' => 'Longitude harus di antara -180 dan 180.',
+                'latitude.numeric' => 'Latitude harus berupa angka, contoh: 1.4667.',
+                'longitude.numeric' => 'Longitude harus berupa angka, contoh: 102.1095.',
+                'latitude.required_with' => 'Isi latitude dan longitude sekaligus.',
+                'longitude.required_with' => 'Isi latitude dan longitude sekaligus.',
+                'logo_organisasi.image' => 'Logo harus berupa gambar PNG, JPG, atau WebP.',
+                'logo_organisasi.mimes' => 'Logo harus berupa gambar PNG, JPG, atau WebP.',
+                'logo_organisasi.max' => 'Ukuran logo maksimal 5 MB.',
+            ]);
+
             foreach ($data as $row) {
                 $key = $row;
 
                 if ($row == 'logo_organisasi') {
                     $fid = $option->firstOrCreate(['name' => $key], ['value' => null, 'autoload' => 1]);
                     if ($request->hasFile($key)) {
-                        $fid->update([
-                            'value' => $fid->addFile([
-                                'file' => $request->file($key),
-                                'purpose' => $key,
-                                'mime_type' => ['image/png', 'image/jpeg'],
-                            ])
+                        $logo = $fid->addFile([
+                            'file' => $request->file($key),
+                            'purpose' => $key,
+                            'mime_type' => ['image/png', 'image/jpeg', 'image/webp'],
                         ]);
+                        // Unggahan gagal tidak boleh mengosongkan logo yang sudah ada
+                        if (!$logo) {
+                            throw \Illuminate\Validation\ValidationException::withMessages([$key => 'Logo gagal disimpan. Coba unggah lagi.']);
+                        }
+                        $fid->update(['value' => $logo]);
                     } elseif ($request->has($key) && is_string($request->$key)) {
                         $fid->update([
                             'value' => strip_tags($request->$key)
@@ -1050,6 +1079,13 @@ if(!is_main_domain()){
                 cache()->forget('tenant:' . tenant()->domain . ':options');
             }
 
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => 'Profil berhasil disimpan.',
+                    'logo' => (string) Option::where('name', 'logo_organisasi')->value('value'),
+                ]);
+            }
 
             return back()->with('success', 'Profile berhasil diupdate!');
         }

@@ -87,7 +87,25 @@
             color: #0d6efd;
             font-weight: 700;
         }
+
+        .profil-peta { margin-bottom: 1.35rem; }
+        .profil-peta-alat { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
+        .profil-peta-cari { position: relative; flex: 1 1 260px; }
+        .profil-peta-cari > i { position: absolute; top: 50%; left: 12px; transform: translateY(-50%); color: #94a3b8; }
+        .profil-peta-cari input { height: 40px; padding-left: 34px; border-radius: 8px; border: 1.5px solid #cbd5e1; }
+        .profil-peta-hasil { position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 1001; max-height: 260px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; box-shadow: 0 10px 24px rgba(15, 23, 42, .14); }
+        .profil-peta-hasil button { display: block; width: 100%; padding: .55rem .8rem; border: 0; border-bottom: 1px solid #f1f5f9; background: none; color: #1e293b; font-size: .9rem; text-align: left; }
+        .profil-peta-hasil button:hover, .profil-peta-hasil button:focus { background: #eff6ff; outline: none; }
+        .profil-peta-hasil p { margin: 0; padding: .6rem .8rem; color: #64748b; font-size: .9rem; }
+        .profil-peta-kanvas { height: 340px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #e2e8f0; z-index: 0; }
+        .profil-peta-kabar { margin-top: .5rem; color: #64748b; font-size: .875rem; }
+        .profil-peta-kabar.ok { color: #15803d; }
+        .profil-peta-kabar.galat { color: #b91c1c; }
+        .form-profile .form-control-lg.baru-terisi { border-color: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, .18); }
+        .form-profile .invalid-feedback { display: block; }
+        @media (max-width: 575px) { .profil-peta-kanvas { height: 280px; } .profil-peta-alat .btn { width: 100%; } }
     </style>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
 
     <div class="row">
         <div class="col-lg-12">
@@ -95,7 +113,7 @@
                 <i class="fa-solid fa-building text-primary" aria-hidden="true"></i> Setting › Profile
                 <div class="btn-group pull-right">
                     @if(!app()->configurationIsCached())
-                        <button type="button" onclick="$('.btn-submit').click()" class="btn btn-primary btn-md">
+                        <button type="button" onclick="$('.btn-submit').click()" class="btn btn-primary btn-md" data-profil-simpan>
                             <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan
                         </button>
                     @endif
@@ -117,7 +135,7 @@
                 </div>
             @else
 
-                <form method="POST" action="{{ route('profile') }}" class="form-profile" enctype="multipart/form-data">
+                <form method="POST" action="{{ route('profile') }}" class="form-profile" id="form-profil" data-logo="{{ get_option('logo_organisasi') }}" enctype="multipart/form-data" novalidate>
                     @csrf
                     @method('PUT')
 
@@ -159,7 +177,7 @@
                                 <div class="tab-pane fade show active" id="identitas" role="tabpanel"
                                     aria-labelledby="identitas-tab">
                                     <div class="row">
-                                        <div class="col-lg-3 col-xl-2">
+                                        <div class="col-lg-3 col-xl-2" data-logo-kolom>
                                             <div class="form-group text-center">
                                                 <label class="form-label font-weight-bold d-block text-center mb-2" for="logo_organisasi">
                                                     <i class="fa-solid fa-image text-primary"></i> Logo Organisasi
@@ -385,6 +403,25 @@
                                                 <i class="fa-solid fa-location-crosshairs text-primary"></i> Titik Koordinat GPS
                                             </div>
                                         </div>
+                                        <div class="col-lg-12">
+                                            <div class="profil-peta" data-profil-peta>
+                                                <div class="profil-peta-alat">
+                                                    <div class="profil-peta-cari">
+                                                        <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                                                        <input type="search" class="form-control" data-peta-cari autocomplete="off"
+                                                            placeholder="Cari tempat, misalnya Kantor Bupati Bengkalis" aria-label="Cari tempat di peta">
+                                                        <div class="profil-peta-hasil" data-peta-hasil hidden></div>
+                                                    </div>
+                                                    <button type="button" class="btn btn-outline-primary" data-peta-gps>
+                                                        <i class="fa-solid fa-location-arrow mr-1" aria-hidden="true"></i> Lokasi saya
+                                                    </button>
+                                                </div>
+                                                <div class="profil-peta-kanvas" data-peta-kanvas></div>
+                                                <div class="profil-peta-kabar" data-peta-kabar aria-live="polite">
+                                                    Klik peta atau geser penanda untuk menentukan titik kantor. Wilayah administrasi terisi otomatis bila terdeteksi.
+                                                </div>
+                                            </div>
+                                        </div>
                                         <div class="col-md-6">
                                             <div class="form-group">
                                                 <label class="form-label font-weight-bold" for="latitude">
@@ -506,6 +543,8 @@
     </div>
     @push('scripts')
         @include('cms::backend.layout.js')
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+        <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/profile-form.js') !!}</script>
         <script>
             (() => {
                 const copyText = async (text) => {
