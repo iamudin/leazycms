@@ -794,13 +794,21 @@ class PostController extends Controller implements HasMiddleware
                     case 'file':
                         $mimeType = mime_type_string(is_array($meta) ? ($meta['mime_type'] ?? null) : (is_object($meta) ? ($meta->mime_type ?? null) : null));
                         $isEncrypt = is_array($meta) ? ($meta['is_encrypt'] ?? false) : (is_object($meta) ? ($meta->is_encrypt ?? false) : false);
-                        $custom_field[$fieldname] = $request->hasFile($fieldname) ?
-                            $post->addFile([
-                                'file' => $request->file($fieldname),
+                        $uploaded = $request->file($fieldname);
+                        $rawVal = $request->$fieldname;
+                        if ($uploaded instanceof \Illuminate\Http\UploadedFile) {
+                            $custom_field[$fieldname] = $post->addFile([
+                                'file' => $uploaded,
                                 'purpose' => $fieldname,
                                 'mime_type' => explode(',', $mimeType ?? allow_mime()),
                                 'is_encrypt' => $isEncrypt,
-                            ]) : strip_tags($request->$fieldname);
+                            ]);
+                        } elseif (is_array($rawVal) || is_array($uploaded)) {
+                            // Nama field bentrok dengan kolom looping_data (name="x[]"): pertahankan nilai lama, jangan error.
+                            $custom_field[$fieldname] = data_get($post->data_field, $fieldname);
+                        } else {
+                            $custom_field[$fieldname] = strip_tags((string) $rawVal);
+                        }
                         break;
                     case 'rich-text':
                         $cleanRich = isset($request->$fieldname) ? strip_tags($request->$fieldname, $allowed_tags) : null;
@@ -830,7 +838,10 @@ class PostController extends Controller implements HasMiddleware
                         }
                         break;
                     default:
-                        $custom_field[$fieldname] = strip_tags($request->$fieldname) ?? null;
+                        $rawVal = $request->$fieldname;
+                        $custom_field[$fieldname] = is_array($rawVal)
+                            ? data_get($post->data_field, $fieldname)
+                            : strip_tags((string) $rawVal);
                         break;
                 }
             }
@@ -878,46 +889,50 @@ class PostController extends Controller implements HasMiddleware
             }
 
             if ($jmlh > 0) {
+                $isMenu = get_post_type() == 'menu';
+                $isEmptyVal = function ($v) {
+                    return $v === null || $v === 'nofile' || (is_string($v) && trim($v) === '');
+                };
                 for ($i = 0; $i < $jmlh; $i++) {
                     $h = [];
+                    $pendingFiles = [];
                     foreach ($looping_data as $y) {
                         $r = _us($y[0]);
-                        $as = $request->$r;
+                        // Hanya terima nilai array (name="x[]"); nilai string dari field lain bernama sama diabaikan.
+                        $as = is_array($request->$r) ? $request->$r : [];
+                        $val = $as[$i] ?? null;
+                        $val = is_array($val) ? null : $val;
                         if ($y[1] == 'file') {
                             $files = $request->file($r);
-                            if (isset($files[$i]) && $files[$i] instanceof \Illuminate\Http\UploadedFile) {
-                                $h[$r] = $post->addFile([
-                                    'file' => $files[$i],
-                                    'purpose' => $r,
-                                    'child_id' => $i,
-                                    'mime_type' => explode(',', allow_mime())
-                                ]);
-                            } elseif (isset($as[$i])) {
-                                $val = $as[$i];
-                                if ($val === 'nofile' || $val === '' || $val === null) {
-                                    $h[$r] = null;
-                                } else {
-                                    $h[$r] = strip_tags($val);
-                                }
+                            if (is_array($files) && isset($files[$i]) && $files[$i] instanceof \Illuminate\Http\UploadedFile) {
+                                // Upload ditunda sampai baris dipastikan lengkap, agar tidak ada file yatim.
+                                $pendingFiles[$r] = $files[$i];
+                                $h[$r] = '__pending__';
                             } else {
-                                $h[$r] = null;
+                                $h[$r] = $isEmptyVal($val) ? null : strip_tags((string) $val);
                             }
                         } else {
-                            $h[$r] = isset($as[$i]) ? strip_tags($as[$i]) : null;
+                            $h[$r] = $isEmptyVal($val) ? null : strip_tags((string) $val);
                         }
                     }
 
-                    // Check if this row has any non-empty data
-                    $hasData = false;
-                    foreach ($h as $kVal => $vVal) {
-                        if (!empty($vVal) && $vVal !== 'nofile') {
-                            $hasData = true;
-                            break;
-                        }
+                    $filled = array_filter($h, fn ($v) => !$isEmptyVal($v));
+                    // Menu: cukup ada satu isian (index harus selaras dengan menu_json).
+                    // Selain menu: baris hanya disimpan jika semua kolom terisi.
+                    $keep = $isMenu ? count($filled) > 0 : count($filled) === count($h);
+                    if (!$keep) {
+                        continue;
                     }
-                    if ($hasData) {
-                        array_push($datanya, $h);
+
+                    foreach ($pendingFiles as $r => $file) {
+                        $h[$r] = $post->addFile([
+                            'file' => $file,
+                            'purpose' => $r,
+                            'child_id' => $i,
+                            'mime_type' => explode(',', allow_mime())
+                        ]);
                     }
+                    $datanya[] = $h;
                 }
             }
             $data['data_loop'] = $datanya;

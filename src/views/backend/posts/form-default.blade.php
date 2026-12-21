@@ -1121,7 +1121,15 @@
                         if (newThumb && document.getElementById('thumb')) {
                             document.getElementById('thumb').src = newThumb.src;
                             $('#thumb').data('original-src', newThumb.src);
-                            $('input[name="media"]').val('');
+
+                            // Reset picker thumbnail sepenuhnya (hapus hidden gmedia, sembunyikan preview & tombol X)
+                            // agar simpan berikutnya tidak mengirim media kosong yang menghapus thumbnail.
+                            let $thumbWrapper = $('.upload-overlay .global-file-wrapper');
+                            if ($thumbWrapper.length) {
+                                $thumbWrapper.find('.btn-clear-gmedia').trigger('click');
+                            } else {
+                                $('.upload-overlay input[type="file"][name="media"]').val('');
+                            }
                         }
 
                         // Update Custom Fields Container
