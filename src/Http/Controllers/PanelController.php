@@ -198,7 +198,7 @@ class PanelController extends Controller implements HasMiddleware
                         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
                         $verifyUrl = $cloudHost . "/api/verify-purchase?api_key=" . urlencode($cloudKey) . "&slug=" . urlencode($pluginName);
                         try {
-                            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($verifyUrl);
+                            $response = $this->cloudHttp()->get($verifyUrl);
                             if ($response->successful()) {
                                 $verifyData = $response->json();
                                 if (isset($verifyData['is_premium']) && $verifyData['is_premium']) {
@@ -243,7 +243,7 @@ class PanelController extends Controller implements HasMiddleware
                         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
                         $verifyUrl = $cloudHost . "/api/verify-purchase?api_key=" . urlencode($cloudKey) . "&slug=" . urlencode($pluginName);
                         try {
-                            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($verifyUrl);
+                            $response = $this->cloudHttp()->get($verifyUrl);
                             if ($response->successful()) {
                                 $verifyData = $response->json();
                                 if (isset($verifyData['is_premium']) && $verifyData['is_premium']) {
@@ -880,6 +880,7 @@ if(!is_main_domain()){
 
         if ($request->isMethod('post')) {
             $option = new Option;
+            $gagal = [];
             foreach ($data as $field) {
                 $isArrayTable = false;
                 if (is_array($field) && !isset($field[0])) {
@@ -944,6 +945,11 @@ if(!is_main_domain()){
                             'mime_type' => !empty($mimeType) ? (is_array($mimeType) ? $mimeType : explode(',', $mimeType)) : $defaultMimes,
                             'self_upload' => true,
                         ]);
+                        // Unggahan gagal tidak boleh mengosongkan berkas yang sudah ada
+                        if (!$value) {
+                            $gagal[$key] = str($fieldName)->headline() . ' gagal diunggah. Periksa jenis dan ukuran berkasnya.';
+                            continue;
+                        }
                         $option->updateOrCreate(['name' => $key], ['value' => $value, 'autoload' => 1]);
                     } elseif ($request->request->has($key)) {
                         // Path dari media library, atau string kosong (jadi null) saat file dihapus.
@@ -978,7 +984,13 @@ if(!is_main_domain()){
                 cache()->forget("tenant:master:" . parse_url(config('app.url'), PHP_URL_HOST) . ":options");
             }
 
-            return back()->with('success', 'Berhasil Diupdate');
+            if ($request->expectsJson()) {
+                return $gagal
+                    ? response()->json(['message' => 'Pengaturan lain tersimpan, tetapi ada berkas yang gagal diunggah.', 'errors' => array_map(fn($pesan) => [$pesan], $gagal)], 422)
+                    : response()->json(['message' => 'Pengaturan berhasil disimpan.']);
+            }
+
+            return $gagal ? back()->with('danger', implode(' ', $gagal)) : back()->with('success', 'Berhasil Diupdate');
         }
         return view('cms::backend.option', compact('data', 'slug'));
     }
@@ -2192,7 +2204,7 @@ if(!is_main_domain()){
         $info = ['alamat' => parse_url($url, PHP_URL_HOST) . parse_url($url, PHP_URL_PATH)];
 
         try {
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($url);
+            $response = $this->cloudHttp()->get($url);
             $data = $response->successful() ? $response->json() : null;
             if (is_array($data)) {
                 return $data;
@@ -2400,6 +2412,22 @@ if(!is_main_domain()){
         return view('cms::backend.template_store_detail', compact('template'));
     }
 
+    /** Sertifikat HTTPS toko selalu diperiksa, kecuali di komputer pengembang. */
+    private function cloudHttp(): \Illuminate\Http\Client\PendingRequest
+    {
+        return \Illuminate\Support\Facades\Http::withOptions(['verify' => !app()->isLocal()]);
+    }
+
+    /** Template dan plugin berisi kode, jadi hanya boleh diunduh dari toko resmi. */
+    private function isCloudUrl(string $url): bool
+    {
+        $host = parse_url($url, PHP_URL_HOST);
+        $cloud = parse_url(\Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get(), PHP_URL_HOST);
+
+        return is_string($host) && is_string($cloud) && strcasecmp($host, $cloud) === 0
+            && (app()->isLocal() || strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https');
+    }
+
     public function installCloudTemplate(Request $request)
     {
         admin_only();
@@ -2409,7 +2437,10 @@ if(!is_main_domain()){
 
         try {
             $url = $request->url;
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($url);
+            if (!$this->isCloudUrl($url)) {
+                return back()->with('danger', 'Alamat unduhan bukan dari toko resmi.');
+            }
+            $response = $this->cloudHttp()->get($url);
             if (!$response->successful()) {
                 return back()->with('danger', 'Gagal mendownload template dari cloud.');
             }
@@ -2586,6 +2617,11 @@ if(!is_main_domain()){
         try {
             $zip = new ZipArchive;
             if ($zip->open($zipFilePath) === TRUE) {
+                if ($problem = \Leazycms\Web\Support\ArchiveGuard::problem($zip)) {
+                    $zip->close();
+
+                    return back()->with('danger', 'File Template Tidak Valid. ' . $problem);
+                }
                 // Ekstrak file ZIP ke direktori sementara
                 $extractPath = storage_path('app/temp');
                 if (File::exists($extractPath)) {
@@ -2605,7 +2641,7 @@ if(!is_main_domain()){
                     }
                 }
 
-                if (empty($mainFolderName) || !File::isDirectory($extractPath . '/' . $mainFolderName)) {
+                if (!\Leazycms\Web\Support\ArchiveGuard::isSafeName($mainFolderName) || !File::isDirectory($extractPath . '/' . $mainFolderName)) {
                     // Hapus folder sementara
                     File::deleteDirectory($extractPath);
 
@@ -2616,6 +2652,8 @@ if(!is_main_domain()){
                 // Path sumber dari folder temaku
                 $sourcePath = $extractPath . '/' . $mainFolderName;
                 $assetsSourcePath = $sourcePath . '/assets';
+                // Folder aset dibuka untuk umum, jadi file yang bisa dijalankan server dibuang sebelum disalin
+                \Leazycms\Web\Support\ArchiveGuard::cleanAssets($assetsSourcePath);
                 $hasAssets = File::isDirectory($assetsSourcePath);
 
                 $danger = [
@@ -2771,7 +2809,7 @@ if(!is_main_domain()){
             $verifyUrl = $cloudHost . "/api/verify-purchase?api_key=" . urlencode($cloudKey) . "&slug=" . urlencode($originalSlug);
 
             try {
-                $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($verifyUrl);
+                $response = $this->cloudHttp()->get($verifyUrl);
                 if ($response->successful()) {
                     $verifyData = $response->json();
                     if (isset($verifyData['is_premium']) && $verifyData['is_premium']) {
@@ -3609,7 +3647,10 @@ if(!is_main_domain()){
 
         try {
             $url = $request->url;
-            $response = \Illuminate\Support\Facades\Http::withoutVerifying()->get($url);
+            if (!$this->isCloudUrl($url)) {
+                return back()->with('danger', 'Alamat unduhan bukan dari toko resmi.');
+            }
+            $response = $this->cloudHttp()->get($url);
             if (!$response->successful()) {
                 return back()->with('danger', 'Gagal mendownload plugin dari cloud.');
             }
@@ -3638,6 +3679,11 @@ if(!is_main_domain()){
 
         $zip = new ZipArchive;
         if ($zip->open($zipFilePath) === TRUE) {
+            if ($problem = \Leazycms\Web\Support\ArchiveGuard::problem($zip)) {
+                $zip->close();
+
+                return back()->with('danger', 'File plugin tidak valid. ' . $problem);
+            }
             $extractPath = storage_path('app/temp_plugins/' . time());
             if (!File::exists($extractPath)) {
                 File::makeDirectory($extractPath, 0755, true);
@@ -3662,6 +3708,11 @@ if(!is_main_domain()){
                 if ($json && isset($json['name'])) {
                     $pluginName = $json['name'];
                 }
+            }
+            if (!\Leazycms\Web\Support\ArchiveGuard::isSafeName($pluginName)) {
+                File::deleteDirectory($extractPath);
+
+                return back()->with('danger', 'Nama plugin di plugin.json tidak valid.');
             }
             if (!File::isDirectory(resource_path('plugins'))) {
                 File::makeDirectory(resource_path('plugins'), 0755, true);

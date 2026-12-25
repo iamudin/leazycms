@@ -164,7 +164,7 @@
     }
 </style>
 
-<form action="{{ URL::full() }}" method="post" enctype="multipart/form-data">
+<form action="{{ URL::full() }}" method="post" enctype="multipart/form-data" id="form-opsi">
     @csrf
 
     {{-- Sticky Header Bar --}}
@@ -176,10 +176,10 @@
             <small class="text-muted">Kelola pengaturan dan konfigurasi template dengan mudah</small>
         </div>
         <div class="d-flex align-items-center gap-2">
-            <a href="{{ route('panel.dashboard') }}" class="btn btn-back-option mr-2">
+            <a wire:navigate href="{{ route('panel.dashboard') }}" class="btn btn-back-option mr-2">
                 <i class="fa fa-arrow-left mr-1"></i> Kembali
             </a>
-            <button type="submit" name="save_setting" value="true" class="btn btn-save-option">
+            <button type="submit" name="save_setting" value="true" class="btn btn-save-option" data-opsi-simpan>
                 <i class="fa fa-check mr-1.5"></i> Simpan Pengaturan
             </button>
         </div>
@@ -414,7 +414,7 @@
                     </div>
 
                 @elseif ($fieldType === 'file' || $fieldType === 'image')
-                    <div class="{{ $colClass }} mb-3">
+                    <div class="{{ $colClass }} mb-3" data-opsi-media="{{ $fieldSlug }}">
                         <label class="option-label">
                             <span>{{ str($fieldName)->headline() }}</span>
                             @if($fieldRequired)<span class="text-danger small">*</span>@endif
@@ -693,6 +693,7 @@
 @push('scripts')
     <script src="https://cdn.jsdelivr.net/npm/summernote@0.8.18/dist/summernote-bs4.min.js"></script>
     <script src="https://cdn.jsdelivr.net/gh/gitbrent/bootstrap4-toggle@3.6.1/js/bootstrap4-toggle.min.js"></script>
+    <script>{!! \Leazycms\Web\Support\SpaNavigate::packageScript('backend/js/option-form.js') !!}</script>
     <script>
         $(document).ready(function() {
             if (typeof $.fn.bootstrapToggle === 'function') {

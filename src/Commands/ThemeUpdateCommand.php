@@ -120,8 +120,8 @@ class ThemeUpdateCommand extends Command
                 if (basename($dir) === 'assets') {
                     File::ensureDirectoryExists($targetDir);
                     foreach (File::allFiles($dir) as $file) {
-                        if ($file->getExtension() === 'php') {
-                            $this->warn("Skip file PHP di assets: " . $file->getRelativePathname());
+                        if (\Leazycms\Web\Support\ArchiveGuard::isForbiddenAsset($file->getFilename())) {
+                            $this->warn("Skip file berbahaya di assets: " . $file->getRelativePathname());
                             continue;
                         }
                         $target = $targetDir . '/' . $file->getRelativePathname();

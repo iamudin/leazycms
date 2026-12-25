@@ -679,6 +679,9 @@ class MediaManagerController extends Controller implements HasMiddleware
                         'id' => $finalFile->id,
                         'file_name' => $finalFile->file_name,
                         'file_size' => $this->formatBytes($finalFile->file_size),
+                        'file_size_bytes' => (int) $finalFile->file_size,
+                        // Gambar yang sama sudah ada: addFile memakai file lama, tidak ada ruang tambahan yang terpakai
+                        'reused' => $finalFile->child_id !== $fileHash,
                         'url' => $this->getFileUrl($finalFile, $host),
                         'host' => $host,
                     ];
@@ -1020,6 +1023,7 @@ class MediaManagerController extends Controller implements HasMiddleware
 
                 $file->file_size = $newSizeBytes;
                 $file->updated_at = now();
+                $file->refreshFingerprint($encodedBytes);
                 $file->save();
 
                 // Bersihkan cache media
@@ -1081,7 +1085,7 @@ class MediaManagerController extends Controller implements HasMiddleware
 
                 Storage::disk($file->disk)->put($newPath, $encodedBytes);
 
-                $newFile = File::create([
+                $newFile = (new File)->refreshFingerprint($encodedBytes)->fill([
                     'user_id' => Auth::id(),
                     'file_path' => $newPath,
                     'file_type' => 'image/' . ($targetExt === 'jpg' ? 'jpeg' : $targetExt),
@@ -1093,6 +1097,7 @@ class MediaManagerController extends Controller implements HasMiddleware
                     'purpose' => 'edited-media',
                     'child_id' => md5($encodedBytes),
                 ]);
+                $newFile->save();
 
                 Cache::rememberForever($newFile->host . ":media:{$newFile->file_name}", function () use ($newFile) {
                     return [

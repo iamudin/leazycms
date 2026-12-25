@@ -126,6 +126,9 @@ class WebController extends Controller
             ) {
                 return 'memakai format yang tidak diizinkan.';
             }
+            if (!\Leazycms\FLC\Support\UploadType::accepts($file)) {
+                return 'isinya tidak sesuai dengan format berkasnya.';
+            }
             if ($file->getSize() > 10 * 1024 * 1024) { // 10MB limit
                 return 'terlalu besar, maksimal 10MB.';
             }
@@ -925,6 +928,9 @@ class WebController extends Controller
         }
 
         if ($request->ajax() && $request->isMethod('post')) {
+            if ($detail->allow_comment !== 'Y') {
+                return response()->json(['error' => 'Closed', 'message' => 'Komentar ditutup.'], 403);
+            }
             $request->validate([
                 'name' => 'required',
                 'captcha' => 'required|min:5|max:5'
@@ -933,12 +939,22 @@ class WebController extends Controller
                 $request->session()->regenerateToken();
                 return response()->json(['error' => 'Captcha'], 200);
             }
+            // Nama isian ikut tampil di panel admin, jadi hanya huruf, angka, spasi, titik, dan garis yang diterima
+            $metaName = fn($key) => preg_match('/^[\pL\pN][\pL\pN _.\-]{0,59}$/uD', (string) $key) === 1;
             $meta = [];
-            if (is_array($request->input('comment_meta'))) {
-                foreach ($request->input('comment_meta') as $key => $val) {
-                    if (is_string($val)) {
-                        $meta[$key] = strip_tags($val);
-                    }
+            foreach (array_slice((array) $request->input('comment_meta'), 0, 30, true) as $key => $val) {
+                if (is_string($val) && $metaName($key)) {
+                    $meta[$key] = mb_substr(strip_tags($val), 0, 1000);
+                }
+            }
+            $commentFiles = array_filter((array) $request->file('comment_meta'));
+            foreach ($commentFiles as $key => $file) {
+                if (
+                    count($commentFiles) > 5 || !$metaName($key) || !$file instanceof \Illuminate\Http\UploadedFile
+                    || !$file->isValid() || $file->getSize() > 10 * 1024 * 1024
+                    || !\Leazycms\FLC\Support\UploadType::accepts($file, ['image/webp', 'application/pdf'])
+                ) {
+                    return response()->json(['error' => 'File', 'message' => 'Lampiran harus berupa gambar atau PDF, maksimal 5 berkas dan 10MB per berkas.'], 422);
                 }
             }
 
@@ -951,23 +967,16 @@ class WebController extends Controller
                 'comment_meta' => $meta,
             ]);
 
-            if (is_array($request->file('comment_meta'))) {
-                $hasFiles = false;
-                foreach ($request->file('comment_meta') as $key => $file) {
-                    if ($file && $file->isValid()) {
-                        $savedPath = $comment->addFile([
-                            'file' => $file,
-                            'purpose' => $key,
-                            'mime_type' => ['image/webp', 'application/pdf'],
-                            'random_name' => true
-                        ]);
-                        $meta[$key] = $savedPath;
-                        $hasFiles = true;
-                    }
+            if ($commentFiles) {
+                foreach ($commentFiles as $key => $file) {
+                    $meta[$key] = $comment->addFile([
+                        'file' => $file,
+                        'purpose' => (string) $key,
+                        'mime_type' => ['image/webp', 'application/pdf'],
+                        'random_name' => true
+                    ]);
                 }
-                if ($hasFiles) {
-                    $comment->update(['comment_meta' => $meta]);
-                }
+                $comment->update(['comment_meta' => $meta]);
             }
             $request->session()->regenerateToken();
             return response()->json(['error' => 'None'], 200);

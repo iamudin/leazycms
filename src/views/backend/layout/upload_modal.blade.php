@@ -1024,6 +1024,7 @@
                         '<div class="progress mt-2" style="height: 10px; display: none;" id="progress-container-' + validIndex + '">' +
                         '<div class="progress-bar progress-bar-striped progress-bar-animated" id="progress-bar-' + validIndex + '" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>' +
                         '</div>' +
+                        '<div class="text-muted mt-1" style="font-size: 12px; display: none;" role="status" id="process-msg-' + validIndex + '"><i class="fa fa-spinner fa-spin"></i> ' + (isImage ? 'Memproses gambar di server…' : 'Menyimpan file di server…') + '</div>' +
                         '<div class="text-danger mt-1" style="font-size: 11px; display: none;" id="error-msg-' + validIndex + '"></div>' +
                         '<div class="text-success mt-1" style="font-size: 11px; display: none;" id="success-msg-' + validIndex + '"><i class="fa fa-check-circle"></i> Terupload</div>' +
                         '</div>'
@@ -1160,10 +1161,15 @@
                                         .attr('aria-valuenow', percentComplete);
                                 }
                             }, false);
+                            /* Bar penuh berarti file sudah sampai di server, tetapi server masih mengolah dan menyimpannya. */
+                            xhr.upload.addEventListener("load", function () {
+                                $('#process-msg-' + i).show();
+                            }, false);
                             return xhr;
                         }
                     });
 
+                    $('#process-msg-' + i).hide();
                     if (response.status === 'success' && response.file_name) {
                         successCount++;
                         if (typeof updateDiskSpaceUI === 'function') {
@@ -1232,6 +1238,7 @@
                     }
                 } catch (err) {
                     hasError = true;
+                    $('#process-msg-' + i).hide();
                     let msg = 'Gagal';
                     if (err.responseJSON && err.responseJSON.message) {
                         msg += ': ' + err.responseJSON.message;

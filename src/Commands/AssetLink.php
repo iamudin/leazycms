@@ -34,10 +34,9 @@ class AssetLink extends Command
         $this->info("🔍 Membersihkan file berbahaya di: $target");
 
         $deletedCount = 0;
-        $forbiddenExt = ['php', 'zip', 'rar'];
 
         // fungsi rekursif pakai scandir agar hidden file ikut keambil
-        $iterator = function ($dir) use (&$iterator, $forbiddenExt, &$deletedCount) {
+        $iterator = function ($dir) use (&$iterator, &$deletedCount) {
             foreach (scandir($dir) as $item) {
                 if ($item === '.' || $item === '..') continue;
 
@@ -46,14 +45,10 @@ class AssetLink extends Command
                 if (is_dir($path)) {
                     $iterator($path);
                 } else {
-                    // Ambil ekstensi terakhir secara manual
-                    if (preg_match('/\.([a-zA-Z0-9]+)$/', $item, $m)) {
-                        $ext = strtolower($m[1]);
-                        if (in_array($ext, $forbiddenExt)) {
-                            @unlink($path);
-                            $deletedCount++;
-                            $this->warn("Dihapus: " . str_replace(base_path(), '', $path));
-                        }
+                    if (\Leazycms\Web\Support\ArchiveGuard::isForbiddenAsset($item)) {
+                        @unlink($path);
+                        $deletedCount++;
+                        $this->warn("Dihapus: " . str_replace(base_path(), '', $path));
                     }
                 }
             }

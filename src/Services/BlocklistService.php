@@ -214,6 +214,14 @@ class BlocklistService
         }
 
         $this->flushCaches();
+
+        // Sesi dari IP ini ikut diblokir 30 hari, jadi harus dibuka juga supaya browsernya tidak tetap ditolak
+        $host = parse_url(config('app.url'), PHP_URL_HOST);
+        foreach ((array) Cache::get($this->ipSessionEscalationKey($ip), []) as $fingerprint) {
+            Cache::forget($host . ':session_blacklist_' . $fingerprint);
+            Cache::forget($host . ':attack_attempt_session_' . $fingerprint);
+        }
+        Cache::forget($host . ':attack_attempt_ip_' . $ip);
         Cache::forget($this->ipSessionEscalationKey($ip));
 
         return $changed;
@@ -243,7 +251,7 @@ class BlocklistService
         $cleanedKeywords = str_replace(' ', '', $rawKeywords);
         $keywords = explode(',', $cleanedKeywords);
 
-        if (Str::contains(strtolower($request->fullUrl()), array_unique(array_merge($keywords, forbidden_keyword())))) {
+        if (Str::contains($this->urlToScan($request), array_unique(array_merge($keywords, forbidden_keyword())))) {
             $cacheKey = parse_url(config('app.url'), PHP_URL_HOST) . ':attack_attempt_ip_' . $ip;
             $sessionCacheKey = $sessionId ? parse_url(config('app.url'), PHP_URL_HOST) . ':attack_attempt_session_' . sha1($sessionId) : null;
 
@@ -345,6 +353,20 @@ class BlocklistService
     {
         return $request->query->has('signature')
             && (URL::hasCorrectSignature($request, false) || URL::hasCorrectSignature($request));
+    }
+
+    /**
+     * URL tanpa bagian yang dibuat CMS sendiri. Kode acak (md5, sha1, UUID) dan nama file media yang memang tersimpan
+     * bisa kebetulan memuat kata terlarang seperti "c99" atau "cmd", lalu pengunjung biasa ikut terblokir.
+     */
+    private function urlToScan(Request $request): string
+    {
+        $url = strtolower($request->fullUrl());
+        if ($request->is('media/*') && media_exists('/' . $request->path())) {
+            $url = str_replace(strtolower($request->path()), 'media', $url);
+        }
+
+        return preg_replace('/(?<![a-z0-9])(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})(?![a-z0-9])/', '', $url) ?? $url;
     }
 
     private function flushCaches(): void

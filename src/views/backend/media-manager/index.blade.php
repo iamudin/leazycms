@@ -273,6 +273,49 @@
             z-index: 5;
         }
 
+        /* Antrean upload */
+        .mm-upload-panel {
+            background: #fff;
+            border: 1px solid #bae6fd;
+            border-left: 4px solid #0284c7;
+            border-radius: 8px;
+            padding: 12px 16px;
+        }
+
+        .mm-upload-list {
+            max-height: 320px;
+            overflow-y: auto;
+            margin-top: 6px;
+        }
+
+        .mm-upload-row {
+            padding: 8px 0;
+            border-top: 1px solid #f1f5f9;
+            font-size: 12px;
+        }
+
+        .mm-upload-row .mm-up-line {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 2px 12px;
+        }
+
+        .mm-upload-row .mm-up-name {
+            flex: 1 1 180px;
+            min-width: 0;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-weight: 600;
+            color: #0f172a;
+        }
+
+        .mm-upload-row .progress {
+            height: 4px;
+            margin-top: 5px;
+        }
+
         /* Upload Zone */
         .mm-dropzone {
             border: 2px dashed #38bdf8;
@@ -351,22 +394,31 @@
             </div>
         </div>
 
-        <!-- Upload Progress Bar (Muncul saat proses upload file dari perangkat) -->
+        <!-- Antrean upload: progres dan ukuran tiap file -->
         <div class="col-12 mb-3" id="mm-upload-progress" style="display: none;">
-            <div class="alert alert-info border-0 shadow-sm py-2 px-3 mb-0"
-                style="background: #e0f2fe; border-left: 4px solid #0284c7 !important; border-radius: 8px;">
-                <div class="d-flex align-items-center justify-content-between mb-1">
-                    <span class="font-weight-bold text-primary" style="font-size: 13px;">
-                        <i class="fa fa-spinner fa-spin mr-1"></i> Sedang mengunggah file dari perangkat ke Media Library...
+            <div class="mm-upload-panel shadow-sm">
+                <div class="d-flex align-items-center justify-content-between" style="gap: 10px;">
+                    <strong id="mm-upload-title" style="font-size: 13px;" aria-live="polite">Menyiapkan file...</strong>
+                    <span class="d-flex align-items-center" style="gap: 10px;">
+                        <span id="mm-upload-progress-percent" class="font-weight-bold text-primary"
+                            style="font-size: 12px;">0%</span>
+                        <button type="button" class="close" id="mm-upload-close" aria-label="Tutup daftar upload"
+                            style="display: none; font-size: 20px;">&times;</button>
                     </span>
-                    <span id="mm-upload-progress-percent" class="font-weight-bold text-primary"
-                        style="font-size: 12px;">0%</span>
                 </div>
-                <div class="progress" style="height: 6px; border-radius: 4px;">
-                    <div id="mm-upload-progress-bar"
-                        class="progress-bar progress-bar-striped progress-bar-animated bg-primary" role="progressbar"
-                        style="width: 0%;"></div>
+                <div class="text-muted" id="mm-upload-summary" style="font-size: 12px;"></div>
+                <div class="text-danger" id="mm-upload-warning" style="font-size: 12px; display: none;" role="alert"></div>
+                <div id="mm-upload-actions" class="mt-2" style="display: none;">
+                    <button type="button" class="btn btn-primary btn-sm" id="mm-upload-start">
+                        <i class="fa fa-cloud-upload mr-1"></i> <span>Upload Sekarang</span>
+                    </button>
+                    <button type="button" class="btn btn-outline-secondary btn-sm ml-1" id="mm-upload-cancel">Batal</button>
                 </div>
+                <div class="progress mt-2" id="mm-upload-total-bar" style="height: 6px; border-radius: 4px; display: none;">
+                    <div id="mm-upload-progress-bar" class="progress-bar bg-primary" role="progressbar"
+                        aria-label="Progres semua file" aria-valuemin="0" aria-valuemax="100" style="width: 0%;"></div>
+                </div>
+                <div id="mm-upload-list" class="mm-upload-list"></div>
             </div>
         </div>
 
@@ -873,8 +925,8 @@
                 style="border: 3px dashed #38bdf8; border-radius: 20px; padding: 50px 70px; text-align: center; color: #fff; background: rgba(15, 23, 42, 0.7); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);">
                 <i class="fa fa-cloud-upload text-info fa-5x mb-3"></i>
                 <h3 class="font-weight-bold mb-2">Lepaskan File di Sini</h3>
-                <p style="font-size: 14px; color: #cbd5e1; margin: 0;">File akan langsung diunggah dari perangkat Anda ke
-                    Media Library</p>
+                <p style="font-size: 14px; color: #cbd5e1; margin: 0;">File masuk ke antrean dulu, lalu tekan Upload
+                    Sekarang untuk mengirimnya</p>
             </div>
         </div>
     </div>
@@ -977,7 +1029,7 @@
                     }, 350);
                 });
 
-                // File input change handler (Langsung upload saat file dipilih dari explorer device)
+                // File input change handler (file masuk antrean, dikirim setelah tombol Upload Sekarang ditekan)
                 $('#mm-file-input').on('change', function () {
                     if (this.files && this.files.length > 0) {
                         handleFileUpload(this.files);
@@ -1108,6 +1160,15 @@
                     .replace(/'/g, '&#039;');
             }
 
+            // Thumbnail gagal: coba gambar aslinya sekali, lalu gambar pengganti, lalu berhenti
+            window.mmThumbError = function (img, url) {
+                let step = parseInt(img.dataset.gagal || '0', 10) + 1;
+                img.dataset.gagal = step;
+                if (step === 1) img.src = url;
+                else if (step === 2) img.src = '/backend/images/noimage.png';
+                else img.onerror = null;
+            };
+
             function buildCardHtml(item) {
                 let isImage = item.is_image;
                 let isVideo = item.is_video;
@@ -1133,7 +1194,7 @@
                 // Thumb inner
                 let thumbHtml = '';
                 if (isImage) {
-                    thumbHtml = `<img src="${item.thumb_url}" alt="${safeName}" class="mm-thumb-img" loading="lazy" onerror="this.src='${item.url}'">`;
+                    thumbHtml = `<img src="${item.thumb_url}" alt="${safeName}" class="mm-thumb-img" loading="lazy" onerror="mmThumbError(this, ${jsonUrl})">`;
                 } else {
                     thumbHtml = `<div class="d-flex flex-column align-items-center justify-content-center h-100 text-center"><i class="fa ${icon}" style="font-size: 42px;"></i></div>`;
                 }
@@ -1314,95 +1375,248 @@
             // ==========================================
             // UPLOAD HANDLER (LANGSUNG DARI PERANGKAT)
             // ==========================================
+            // Satu file satu permintaan, supaya progres dan hasil tiap file nyata dan satu file gagal tidak membatalkan yang lain.
+            var mmUploadQueue = [];
+            var mmPreparing = false;
+            var mmSending = false;
+
+            // Memilih file hanya memasukkannya ke antrean. Pengiriman dimulai lewat tombol Upload Sekarang.
             async function handleFileUpload(fileList) {
-                if (!fileList || fileList.length === 0) return;
+                // Disalin dulu: daftar aslinya ikut kosong saat input dikosongkan
+                let files = Array.from(fileList || []);
+                $('#mm-file-input').val('');
+                if (files.length === 0) return;
 
-                $('#mm-upload-progress').slideDown(200);
-                $('#mm-upload-progress-bar').css('width', '10%');
-                $('#mm-upload-progress-percent').text('Memproses...');
+                if (!mmSending) mmDropUploads(['selesai', 'gagal']);
+                files.forEach(function (file) {
+                    let item = { file: file, original: file.size, size: file.size, loaded: 0, state: 'antre', isImage: mmIsCompressible(file) };
+                    item.row = $(`<div class="mm-upload-row">
+                        <div class="mm-up-line">
+                            <span class="mm-up-name" title="${escapeHtml(file.name)}">${escapeHtml(file.name)}</span>
+                            <span class="mm-up-status text-muted"></span>
+                            <button type="button" class="close mm-up-remove" aria-label="Keluarkan ${escapeHtml(file.name)} dari antrean" title="Keluarkan dari antrean" style="font-size: 16px;">&times;</button>
+                        </div>
+                        <div class="mm-up-size text-muted"></div>
+                        <div class="progress"><div class="progress-bar" role="progressbar" aria-label="Progres ${escapeHtml(file.name)}" aria-valuemin="0" aria-valuemax="100" style="width: 0%;"></div></div>
+                    </div>`);
+                    $('#mm-upload-list').append(item.row);
+                    mmUploadQueue.push(item);
+                    mmRenderUpload(item);
+                });
+                $('#mm-upload-progress').show();
+                await mmPrepareUploads();
+            }
 
-                // 1. Kompresi file gambar di sisi client (browser canvas -> .webp)
-                let processedFiles = [];
-                for (let i = 0; i < fileList.length; i++) {
-                    try {
-                        let comp = await compressImageClientSide(fileList[i]);
-                        processedFiles.push(comp);
-                    } catch (e) {
-                        processedFiles.push(fileList[i]);
-                    }
-                }
-
-                // 2. Client-side disk space check dengan ukuran file setelah kompresi
-                if (tenantDiskLimit && !tenantDiskLimit.is_unmetered) {
-                    let totalSelectedBytes = 0;
-                    for (let i = 0; i < processedFiles.length; i++) {
-                        totalSelectedBytes += (processedFiles[i].size || 0);
-                    }
-                    if (tenantDiskLimit.remaining_bytes <= 0 || totalSelectedBytes > tenantDiskLimit.remaining_bytes) {
-                        let selFormatted = formatFileSize(totalSelectedBytes);
-                        $('#mm-upload-progress').slideUp(200);
-                        notifyAlert('danger', `<strong>Kapasitas Disk Tidak Mencukupi!</strong><br>Total file yang dipilih (${selFormatted}) melebihi sisa kuota penyimpanan (${tenantDiskLimit.remaining_formatted} dari ${tenantDiskLimit.limit_mb} MB). Silakan hapus file lama terlebih dahulu.`);
-                        $('#mm-file-input').val('');
-                        return;
-                    }
-                }
-
-                let formData = new FormData();
-                for (let i = 0; i < processedFiles.length; i++) {
-                    formData.append('media[]', processedFiles[i]);
-                }
-                formData.append('_token', "{{ csrf_token() }}");
-
-                $('#mm-upload-progress-bar').css('width', '25%');
-                $('#mm-upload-progress-percent').text('Mengunggah...');
-
-                $.ajax({
-                    url: ROUTES.upload,
-                    method: 'POST',
-                    data: formData,
-                    processData: false,
-                    contentType: false,
-                    xhr: function () {
-                        let xhr = new window.XMLHttpRequest();
-                        xhr.upload.addEventListener("progress", function (evt) {
-                            if (evt.lengthComputable) {
-                                let percent = Math.round((evt.loaded / evt.total) * 95);
-                                $('#mm-upload-progress-bar').css('width', percent + '%');
-                                $('#mm-upload-progress-percent').text(percent + '%');
-                            }
-                        }, false);
-                        return xhr;
-                    },
-                    success: function (res) {
-                        $('#mm-upload-progress-bar').css('width', '100%');
-                        $('#mm-upload-progress-percent').text('100%');
-                        setTimeout(function () {
-                            $('#mm-upload-progress').slideUp(300);
-                            $('#mm-file-input').val('');
-                        }, 600);
-
-                        if (res.status === 'success') {
-                            notifyAlert('success', res.message);
-                            if (res.disk_info) {
-                                updateDiskStatsUI(res.disk_info);
-                            }
-                            loadMedia(1, false);
-                        }
-                    },
-                    error: function (xhr) {
-                        $('#mm-upload-progress').slideUp(300);
-                        $('#mm-file-input').val('');
-                        let msg = 'Gagal mengupload file.';
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            msg = xhr.responseJSON.message;
-                        }
-                        if (xhr.responseJSON && xhr.responseJSON.disk_info) {
-                            updateDiskStatsUI(xhr.responseJSON.disk_info);
-                        }
-                        notifyAlert('danger', msg);
-                    }
+            function mmDropUploads(states) {
+                mmUploadQueue = mmUploadQueue.filter(function (item) {
+                    if (!states.includes(item.state)) return true;
+                    item.row.remove();
+                    return false;
                 });
             }
+
+            function mmIsCompressible(file) {
+                return ['jpg', 'jpeg', 'png', 'webp'].includes(file.name.split('.').pop().toLowerCase());
+            }
+
+            // Gambar dikompres sejak di antrean, supaya ruang yang akan dipakai diketahui sebelum dikirim
+            async function mmPrepareUploads() {
+                if (mmPreparing) return;
+                mmPreparing = true;
+                let item;
+                while ((item = mmUploadQueue.find(i => i.state === 'antre'))) {
+                    if (item.isImage) {
+                        item.state = 'kompres';
+                        mmRenderUpload(item);
+                        try {
+                            item.file = await compressImageClientSide(item.file);
+                        } catch (e) { /* file asli tetap dikirim */ }
+                        item.size = item.file.size;
+                    }
+                    item.state = 'siap';
+                    mmRenderUpload(item);
+                }
+                mmPreparing = false;
+            }
+
+            function mmQuotaExceeded(bytes) {
+                return !!tenantDiskLimit && !tenantDiskLimit.is_unmetered
+                    && (tenantDiskLimit.remaining_bytes <= 0 || bytes > tenantDiskLimit.remaining_bytes);
+            }
+
+            async function mmStartUploads() {
+                let batch = mmUploadQueue.filter(i => i.state === 'siap');
+                if (mmSending || batch.length === 0 || mmQuotaExceeded(batch.reduce((sum, i) => sum + i.size, 0))) return;
+
+                mmSending = true;
+                mmDropUploads(['selesai', 'gagal']);
+                batch.forEach(function (item) {
+                    item.state = 'giliran';
+                    mmRenderUpload(item);
+                });
+                for (let item of batch) {
+                    await mmSendFile(item);
+                }
+                mmSending = false;
+                mmFinishUploads(batch);
+            }
+
+            function mmSendFile(item) {
+                return new Promise(function (resolve) {
+                    let formData = new FormData();
+                    formData.append('media[]', item.file);
+                    formData.append('_token', "{{ csrf_token() }}");
+                    item.state = 'kirim';
+                    mmRenderUpload(item);
+                    let list = $('#mm-upload-list');
+                    list.scrollTop(list.scrollTop() + item.row.position().top - list.position().top - 80);
+
+                    $.ajax({
+                        url: ROUTES.upload,
+                        method: 'POST',
+                        data: formData,
+                        dataType: 'json',
+                        processData: false,
+                        contentType: false,
+                        xhr: function () {
+                            let xhr = new window.XMLHttpRequest();
+                            xhr.upload.addEventListener('progress', function (evt) {
+                                if (evt.lengthComputable && item.state === 'kirim') {
+                                    item.loaded = evt.loaded / evt.total;
+                                    if (evt.loaded >= evt.total) item.state = 'simpan';
+                                    mmRenderUpload(item);
+                                }
+                            }, false);
+                            return xhr;
+                        }
+                    }).done(function (res) {
+                        let saved = (res.uploaded || [])[0];
+                        item.state = 'selesai';
+                        if (saved) {
+                            item.reused = !!saved.reused;
+                            item.size = item.reused ? 0 : (saved.file_size_bytes || item.size);
+                        }
+                        if (res.disk_info) updateDiskStatsUI(res.disk_info);
+                    }).fail(function (xhr) {
+                        let res = xhr.responseJSON || {};
+                        let reason = { 0: 'Koneksi terputus', 413: 'File terlalu besar untuk server', 419: 'Sesi berakhir, muat ulang halaman' };
+                        item.state = 'gagal';
+                        item.message = reason[xhr.status] || res.message || 'Gagal mengupload file';
+                        if (res.disk_info) updateDiskStatsUI(res.disk_info);
+                    }).always(function () {
+                        mmRenderUpload(item);
+                        resolve();
+                    });
+                });
+            }
+
+            function mmSizeText(item) {
+                let before = formatFileSize(item.original);
+                if (item.state === 'gagal') return before;
+                if (item.reused) return `${before}, file yang sama sudah ada, tidak menambah ukuran`;
+                if (!item.isImage) return item.state === 'selesai' ? `${formatFileSize(item.size)} tersimpan` : before;
+                if (['antre', 'kompres'].includes(item.state)) return `${before}, menghitung ukuran setelah kompres...`;
+
+                let diff = item.original > 0 ? Math.round((1 - item.size / item.original) * 100) : 0;
+                let note = diff > 0 ? ` (hemat ${diff}%)` : (diff < 0 ? ` (lebih besar ${-diff}%)` : '');
+                return item.state === 'selesai'
+                    ? `${before} → ${formatFileSize(item.size)} tersimpan${note}`
+                    : `${before} → perkiraan ${formatFileSize(item.size)}${note}`;
+            }
+
+            function mmRenderUpload(item) {
+                let percent = item.state === 'selesai' || item.state === 'simpan' ? 100 : Math.floor(item.loaded * 100);
+                let status = {
+                    antre: 'Menunggu',
+                    kompres: 'Mengompres...',
+                    siap: 'Siap diupload',
+                    giliran: 'Menunggu giliran',
+                    kirim: percent + '%',
+                    simpan: 'Menyimpan di server...',
+                    selesai: 'Selesai',
+                    gagal: String(item.message || 'Gagal').replace(/\.$/, '')
+                }[item.state];
+                item.row.find('.mm-up-status').text(status)
+                    .toggleClass('text-muted', !['selesai', 'gagal'].includes(item.state))
+                    .toggleClass('text-success', item.state === 'selesai')
+                    .toggleClass('text-danger', item.state === 'gagal');
+                item.row.find('.mm-up-size').text(mmSizeText(item));
+                item.row.find('.mm-up-remove').toggle(['antre', 'kompres', 'siap'].includes(item.state));
+                item.row.find('.progress').toggle(!['antre', 'kompres', 'siap'].includes(item.state));
+                item.row.find('.progress-bar').css('width', percent + '%').attr('aria-valuenow', percent)
+                    .toggleClass('progress-bar-striped progress-bar-animated', item.state === 'simpan')
+                    .toggleClass('bg-success', item.state === 'selesai')
+                    .toggleClass('bg-danger', item.state === 'gagal');
+                mmRenderUploadTotal();
+            }
+
+            function mmRenderUploadTotal() {
+                let waiting = mmUploadQueue.filter(i => ['antre', 'kompres', 'siap'].includes(i.state));
+                let batch = mmUploadQueue.filter(i => !waiting.includes(i));
+                let measuring = waiting.some(i => i.state !== 'siap');
+                let sum = (items, key) => items.reduce((total, i) => total + i[key], 0);
+                let showBatch = mmSending || waiting.length === 0;
+
+                if (showBatch) {
+                    let done = batch.filter(i => i.state === 'selesai').length;
+                    let failed = batch.filter(i => i.state === 'gagal').length;
+                    let running = done + failed < batch.length;
+                    let valid = batch.filter(i => i.state !== 'gagal');
+                    let sent = batch.reduce((total, i) => total + i.original * (['selesai', 'gagal'].includes(i.state) ? 1 : i.loaded * 0.95), 0);
+                    let percent = running ? Math.min(99, Math.floor(sent / (sum(batch, 'original') || 1) * 100)) : 100;
+                    $('#mm-upload-progress-percent').text(percent + '%');
+                    $('#mm-upload-progress-bar').css('width', percent + '%').attr('aria-valuenow', percent);
+                    $('#mm-upload-title').text(running
+                        ? `Mengunggah file: ${done + failed} dari ${batch.length} selesai`
+                        : `${done} file berhasil diunggah` + (failed ? `, ${failed} gagal` : ''));
+                    $('#mm-upload-summary').text((valid.length ? `Ukuran asli ${formatFileSize(sum(valid, 'original'))}, ${running ? 'perkiraan ruang yang dipakai' : 'ruang yang dipakai'} ${formatFileSize(sum(valid, 'size'))}` : '')
+                        + (waiting.length ? `. ${waiting.length} file lain menunggu tombol Upload Sekarang` : ''));
+                } else {
+                    let before = formatFileSize(sum(waiting, 'original'));
+                    let quota = tenantDiskLimit && !tenantDiskLimit.is_unmetered ? `, sisa kuota ${tenantDiskLimit.remaining_formatted}` : '';
+                    $('#mm-upload-title').text(`${waiting.length} file dalam antrean`);
+                    $('#mm-upload-summary').text(measuring
+                        ? `Ukuran asli ${before}, menghitung ukuran setelah kompres...`
+                        : `Ukuran asli ${before}, perkiraan ruang yang dipakai ${formatFileSize(sum(waiting, 'size'))}${quota}`);
+                }
+
+                let exceeded = !showBatch && !measuring && mmQuotaExceeded(sum(waiting, 'size'));
+                $('#mm-upload-warning').toggle(exceeded).text(exceeded ? 'Kuota tidak cukup. Keluarkan beberapa file dari antrean atau hapus file lama.' : '');
+                $('#mm-upload-progress-percent, #mm-upload-total-bar').toggle(showBatch);
+                $('#mm-upload-actions').toggle(!showBatch);
+                $('#mm-upload-start').prop('disabled', measuring || exceeded).find('span').text(measuring ? 'Menghitung ukuran...' : `Upload Sekarang (${waiting.length})`);
+                $('#mm-upload-close').toggle(!mmSending && waiting.length === 0);
+            }
+
+            function mmFinishUploads(batch) {
+                let done = batch.filter(i => i.state === 'selesai').length;
+                let failed = batch.length - done;
+                mmRenderUploadTotal();
+                if (done > 0) {
+                    notifyAlert(failed ? 'warning' : 'success', `${done} file berhasil diunggah.` + (failed ? ` ${failed} file gagal, lihat keterangannya di daftar upload.` : ''));
+                    loadMedia(1, false);
+                }
+            }
+
+            $(document).off('.mmUpload')
+                .on('click.mmUpload', '#mm-upload-start', mmStartUploads)
+                .on('click.mmUpload', '#mm-upload-close', function () {
+                    $('#mm-upload-progress').hide();
+                })
+                .on('click.mmUpload', '#mm-upload-cancel', function () {
+                    mmDropUploads(['antre', 'kompres', 'siap']);
+                    if (mmUploadQueue.length) mmRenderUploadTotal();
+                    else $('#mm-upload-progress').hide();
+                })
+                .on('click.mmUpload', '.mm-up-remove', function () {
+                    let row = $(this).closest('.mm-upload-row')[0];
+                    let item = mmUploadQueue.find(i => i.row[0] === row);
+                    if (!item || !['antre', 'kompres', 'siap'].includes(item.state)) return;
+                    mmUploadQueue = mmUploadQueue.filter(i => i !== item);
+                    item.row.remove();
+                    if (mmUploadQueue.length) mmRenderUploadTotal();
+                    else $('#mm-upload-progress').hide();
+                });
 
             // ==========================================
             // PREVIEW MODAL

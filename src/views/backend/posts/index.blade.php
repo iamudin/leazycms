@@ -623,6 +623,9 @@
               if (comments.length === 0) {
                 $("#commentList").append(`<li class="list-group-item text-muted">Belum ada komentar</li>`);
               } else {
+                /* Isian komentar datang dari pengunjung: jangan pernah dipasang sebagai HTML */
+                const esc = v => String(v ?? '').replace(/[&<>\u0022\u0027\u0060]/g, t => '&#' + t.charCodeAt(0) + ';');
+                const escBr = v => esc(v).replace(/&#60;br\s*\/?&#62;/gi, '<br>');
                 comments.forEach(c => {
                   let metaHtml = '';
                   try {
@@ -631,16 +634,16 @@
                       metaHtml += '<div class="mt-2 p-2 bg-light border rounded" style="font-size:0.85em;"><strong class="text-muted d-block mb-1">Informasi Tambahan:</strong><ul class="list-unstyled mb-0">';
                       for (let key in metaObj) {
                         let val = metaObj[key];
-                        let displayKey = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+                        let displayKey = esc(key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()));
 
-                        if (val && typeof val === 'string' && (val.match(/\.(webp|pdf)$/i) || val.startsWith('/media') || val.startsWith('/storage/'))) {
+                        if (val && typeof val === 'string' && /^\/(media|storage)\//.test(val)) {
                           if (val.match(/\.(jpeg|jpg|gif|png|webp)$/i)) {
-                            metaHtml += `<li><strong>${displayKey}:</strong> <br><a href="${val}" target="_blank"><img src="${val}" style="max-height: 80px; max-width: 100%;" class="img-thumbnail mt-1"></a></li>`;
+                            metaHtml += `<li><strong>${displayKey}:</strong> <br><a href="${esc(val)}" target="_blank" rel="noopener"><img src="${esc(val)}" style="max-height: 80px; max-width: 100%;" class="img-thumbnail mt-1"></a></li>`;
                           } else {
-                            metaHtml += `<li><strong>${displayKey}:</strong> <a href="${val}" target="_blank" class="badge badge-info"><i class="fa fa-download"></i> Unduh Lampiran</a></li>`;
+                            metaHtml += `<li><strong>${displayKey}:</strong> <a href="${esc(val)}" target="_blank" rel="noopener" class="badge badge-info"><i class="fa fa-download"></i> Unduh Lampiran</a></li>`;
                           }
                         } else {
-                          metaHtml += `<li><strong>${displayKey}:</strong> ${val}</li>`;
+                          metaHtml += `<li><strong>${displayKey}:</strong> ${esc(val)}</li>`;
                         }
                       }
                       metaHtml += '</ul></div>';
@@ -648,13 +651,13 @@
                   } catch (e) { console.error('Error parsing comment meta', e); }
 
                   let contactHtml = '';
-                  if (c.email) contactHtml += `<i class="fa fa-envelope"></i> ${c.email}`;
-                  if (c.link) contactHtml += `<a href="${c.link}" target="_blank" class="text-muted ml-1" title="${c.link}"><i class="fa fa-link"></i></a>`;
+                  if (c.email) contactHtml += `<i class="fa fa-envelope"></i> ${esc(c.email)}`;
+                  if (/^https?:\/\//i.test(c.link || '')) contactHtml += `<a href="${esc(c.link)}" target="_blank" rel="noopener noreferrer" class="text-muted ml-1" title="${esc(c.link)}"><i class="fa fa-link"></i></a>`;
 
                   $("#commentList").append(`
                                                                               <li class="list-group-item">
                                                                                 <strong>
-                                                                                  <i class="fa fa-user"></i> ${c.name} ${contactHtml}
+                                                                                  <i class="fa fa-user"></i> ${esc(c.name)} ${contactHtml}
                                                                                   <span class="float-right ml-2"> <code><i class="fa fa-calendar"></i> ${new Date(c.created_at).toLocaleDateString("id-ID", {
                     day: "numeric", month: "long", year: "numeric"
                   }) + " " + new Date(c.created_at).toLocaleTimeString("id-ID", {
@@ -662,7 +665,7 @@
                   })}</code></span>
                                                                                 </strong>
                                                                                 <br>
-                                                                                <div style="font-size:0.9em; margin-top:5px;">${c.content}</div>
+                                                                                <div style="font-size:0.9em; margin-top:5px;">${escBr(c.content)}</div>
                                                                                 ${metaHtml}
                                                                               </li>
                                                                             `);
