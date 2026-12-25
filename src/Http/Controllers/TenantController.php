@@ -16,10 +16,13 @@ use Leazycms\Web\Models\Option;
 use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Models\Theme;
 use Leazycms\Web\Models\User;
+use Leazycms\Web\Support\SiteCategory;
 use Yajra\DataTables\DataTables;
 
 class TenantController extends Controller implements HasMiddleware
 {
+    private const NO_CATEGORY = 'Tanpa Kategori';
+
 
 
     public function loginToTenant(Tenant $tenant)
@@ -74,12 +77,11 @@ class TenantController extends Controller implements HasMiddleware
             ->select('options.value as category', \Illuminate\Support\Facades\DB::raw('count(tenants.id) as total'))
             ->groupBy('options.value')
             ->get()
-            ->map(function ($item) {
-                if (empty($item->category)) {
-                    $item->category = 'Uncategorized';
-                }
-                return $item;
-            });
+            // Nama lama dan nama barunya dihitung sebagai satu kategori
+            ->groupBy(fn ($item) => SiteCategory::current($item->category) ?: self::NO_CATEGORY)
+            ->map(fn ($items, $category) => (object) ['category' => $category, 'total' => $items->sum('total')])
+            ->sortBy(fn ($item) => [$item->category === self::NO_CATEGORY, -$item->total, $item->category])
+            ->values();
 
         return view('cms::backend.tenants.index', compact('stats'));
     }
@@ -120,12 +122,17 @@ class TenantController extends Controller implements HasMiddleware
                 $query->where('name', 'like', "%{$keyword}%");
             })
             ->addColumn('category', function ($row) {
-                $category = $row->options->where('name', 'category')->first()?->value;
-                return $category ? '<span class="badge badge-info">' . $category . '</span>' : '-';
+                $category = SiteCategory::current($row->options->where('name', 'category')->first()?->value);
+                return $category !== '' ? '<span class="badge badge-info">' . e($category) . '</span>' : '-';
             })
             ->filterColumn('category', function ($query, $keyword) {
+                if (Str::lower($keyword) === Str::lower(self::NO_CATEGORY)) {
+                    return $query->whereDoesntHave('options', fn ($q) => $q->where('name', 'category')->where('value', '!=', ''));
+                }
                 $query->whereHas('options', function ($q) use ($keyword) {
-                    $q->where('name', 'category')->where('value', 'like', "%{$keyword}%");
+                    $q->where('name', 'category')->where(fn ($value) => $value
+                        ->whereIn('value', SiteCategory::storedNamesMatching($keyword))
+                        ->orWhere('value', 'like', "%{$keyword}%"));
                 });
             })
             ->filterColumn('theme', function ($query, $keyword) {

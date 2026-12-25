@@ -73,7 +73,7 @@
 @endpush
 
 <div class="toko" data-toko data-toko-jenis="{{ $kind }}">
-    <a href="{{ $storeUrl }}" class="toko-kembali" data-toko-kembali="{{ $storeUrl }}">
+    <a wire:navigate href="{{ $storeUrl }}" class="toko-kembali" data-toko-kembali="{{ $storeUrl }}">
         <i class="fa fa-arrow-left"></i> {{ $isTemplate ? 'Toko Template' : 'Toko Plugin' }}
     </a>
 
@@ -149,8 +149,7 @@
                             <i class="fa fa-power-off"></i> Nonaktifkan plugin
                         </button>
                     @elseif($info['is_installed'])
-                        <button type="button" class="toko-tombol toko-tombol--utama toko-tombol--besar" data-toko-aksi="aktifkan" data-slug="{{ $info['slug'] }}"
-                            data-original-slug="{{ $info['original_slug'] }}" data-nama="{{ $template['name'] }}">
+                        <button type="button" class="toko-tombol toko-tombol--utama toko-tombol--besar" data-toko-aksi="aktifkan" data-slug="{{ $info['slug'] }}" data-nama="{{ $template['name'] }}">
                             <i class="fa fa-power-off"></i> Aktifkan {{ $noun }}
                         </button>
                     @elseif($canInstall)
@@ -181,14 +180,18 @@
                     @if(count($info['categories']) > 0)
                         <dt>Kategori</dt>
                         <dd>
-                            @foreach($info['categories'] as $category)
-                                <a href="{{ $storeUrl }}?{{ config('modules.multisite_enabled') ? 'category=' . urlencode($category) : 'kategori=' . Str::slug($category) }}">{{ $category }}</a>
+                            @foreach($info['categories'] as $key => $category)
+                                <a wire:navigate href="{{ $storeUrl }}?kategori={{ $key }}">{{ $category }}</a>
                             @endforeach
                         </dd>
                     @endif
                     @if(!empty($template['version']))
                         <dt>Versi</dt>
                         <dd>{{ ltrim($template['version'], 'vV') }}</dd>
+                    @endif
+                    @if($info['installed_version'])
+                        <dt>Versi terpasang</dt>
+                        <dd>{{ $info['installed_version'] }} @if($info['has_update'])<span class="toko-label toko-label--baru">Ada versi baru</span>@endif</dd>
                     @endif
                     @if(!empty($template['author']))
                         <dt>Pembuat</dt>
@@ -220,11 +223,15 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!root || root.dataset.tokoDetailSiap) return;
     root.dataset.tokoDetailSiap = '1';
 
-    // Kembali ke toko dengan kategori dan pencarian yang tadi dipilih, bila pengguna datang dari sana.
+    // Kembali ke toko dengan tab, pencarian, dan posisi gulir yang tadi, bila pengguna datang dari sana.
     var kembali = root.querySelector('[data-toko-kembali]');
-    if (kembali && document.referrer.indexOf(kembali.dataset.tokoKembali) === 0) {
-        kembali.href = document.referrer;
-    }
+    try {
+        var asal = JSON.parse(sessionStorage.getItem('toko-asal') || 'null');
+        if (asal && asal.url.split('?')[0] === kembali.dataset.tokoKembali) {
+            kembali.href = asal.url;
+            kembali.addEventListener('click', function () { sessionStorage.setItem('toko-gulir', JSON.stringify(asal)); });
+        }
+    } catch (e) { /* penyimpanan sesi tidak tersedia */ }
 
     var galeri = root.querySelector('[data-toko-galeri]');
     var pilihan = galeri ? Array.prototype.slice.call(galeri.querySelectorAll('[data-toko-galeri-pilih]')) : [];

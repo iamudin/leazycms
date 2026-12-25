@@ -368,23 +368,12 @@
                             <div class="form-group mt-2 mb-2">
                                 <label class="mb-0">Kategori</label>
                                 @php
-                                    $categories = [
-                                        'Pendidikan' => ['Sekolah', 'Perguruan Tinggi', 'Pesantren & Madrasah', 'Kursus & Bimbingan Belajar', 'Pendidikan Lainnya'],
-                                        'Pemerintahan' => ['Desa & Kelurahan', 'Kecamatan', 'Dinas & Instansi', 'BUMDes', 'Layanan Publik'],
-                                        'Bisnis' => ['UMKM', 'Perusahaan', 'Toko & E-Commerce', 'Jasa', 'Kuliner', 'Properti', 'Industri', 'Bisnis Lainnya'],
-                                        'Organisasi' => ['Yayasan', 'Komunitas', 'Organisasi Profesi', 'Organisasi Sosial', 'Organisasi Pemuda', 'Organisasi Lainnya'],
-                                        'Publik' => ['Kesehatan', 'Keagamaan', 'Sosial & Kemanusiaan', 'Pariwisata', 'Media & Informasi', 'Layanan Publik'],
-                                        'Personal' => ['Portfolio', 'Personal Branding', 'Blog', 'Profesional', 'Kreator'],
-                                    ];
+                                    $kategoriTenant = \Leazycms\Web\Support\SiteCategory::current(old('options.category', $options['category'] ?? ''));
                                 @endphp
                                 <select name="options[category]" class="form-control form-control-sm">
                                     <option value="">-- Pilih Kategori --</option>
-                                    @foreach($categories as $group => $cats)
-                                        <optgroup label="{{ $group }}">
-                                            @foreach($cats as $cat)
-                                                <option value="{{ $cat }}" {{ (old('options.category', $options['category'] ?? '') == $cat) ? 'selected' : '' }}>{{ $cat }}</option>
-                                            @endforeach
-                                        </optgroup>
+                                    @foreach(\Leazycms\Web\Support\SiteCategory::options([$kategoriTenant]) as $cat => $contoh)
+                                        <option value="{{ $cat }}" {{ $kategoriTenant === $cat ? 'selected' : '' }}>{{ $cat }}{{ $contoh ? ' (' . $contoh . ')' : '' }}</option>
                                     @endforeach
                                 </select>
                             </div>

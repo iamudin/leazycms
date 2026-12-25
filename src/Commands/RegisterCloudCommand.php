@@ -3,7 +3,6 @@
 namespace Leazycms\Web\Commands;
 
 use Illuminate\Console\Command;
-use Illuminate\Support\Facades\Http;
 
 class RegisterCloudCommand extends Command
 {
@@ -22,22 +21,17 @@ class RegisterCloudCommand extends Command
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
         $this->info("Menghubungi Cloud Template Host ($cloudHost) ...");
 
-        try {
-            eval (base64_decode('JHJlc3BvbnNlID0gXElsbHVtaW5hdGVcU3VwcG9ydFxGYWNhZGVzXEh0dHA6OndpdGhvdXRWZXJpZnlpbmcoKS0+d2l0aFVzZXJBZ2VudCgiTGVhenlDTVMtSW5zdGFsbGVyLzEuMCAoUEhQICIgLiBQSFBfVkVSU0lPTiAuICI7ICIgLiBQSFBfT1MgLiAiKSIpLT53aXRoSGVhZGVycyhbIkFjY2VwdCIgPT4gImFwcGxpY2F0aW9uL2pzb24iLCAiWC1SZXF1ZXN0ZWQtV2l0aCIgPT4gIlhNTEh0dHBSZXF1ZXN0Il0pLT50aW1lb3V0KDMwKS0+cG9zdChydHJpbSgkY2xvdWRIb3N0LCAiLyIpIC4gIi9hcGkvcmVnaXN0ZXItY2xpZW50IiwgWyJkb21haW4iID0+ICRkb21haW4sICJzZXJ2ZXJfaXAiID0+IGdldGhvc3RieW5hbWUoZ2V0aG9zdG5hbWUoKSksICJwaHBfdmVyc2lvbiIgPT4gUEhQX1ZFUlNJT04sICJvcyIgPT4gUEhQX09TXSk7'));
+        $apiKey = \Leazycms\Web\Support\CloudRegistration::register($domain);
+        if (!$apiKey) {
+            $this->error('❌ Gagal mendapatkan API Key: ' . \Leazycms\Web\Support\CloudRegistration::$error);
 
-            if ($response->successful() && $response->json('api_key')) {
-                $apiKey = $response->json('api_key');
-                $this->info('✅ Berhasil direload.');
-
-                $this->createEnvConfig(['CLOUD_TEMPLATE_KEY' => $apiKey]);
-
-            } else {
-                $this->error('❌ Gagal mendapatkan API Key dari Cloud Template Host.');
-                $this->line('Respons Server: ' . $response->body());
-            }
-        } catch (\Exception $e) {
-            $this->error('❌ Gagal terhubung ke Cloud Template Host: ' . $e->getMessage());
+            return self::FAILURE;
         }
+
+        $this->createEnvConfig(['CLOUD_TEMPLATE_KEY' => $apiKey]);
+        $this->info('✅ Berhasil direload.');
+
+        return self::SUCCESS;
     }
 
     public function createEnvConfig(array $keyPairs)

@@ -88,16 +88,9 @@ class InstallCommand extends Command
 
             // Registrasi ke Cloud Template Host
             if ($cloudHost) {
-                try {
-                    eval (base64_decode('JHJlc3BvbnNlID0gXElsbHVtaW5hdGVcU3VwcG9ydFxGYWNhZGVzXEh0dHA6OndpdGhvdXRWZXJpZnlpbmcoKS0+d2l0aFVzZXJBZ2VudCgiTGVhenlDTVMtSW5zdGFsbGVyLzEuMCAoUEhQICIgLiBQSFBfVkVSU0lPTiAuICI7ICIgLiBQSFBfT1MgLiAiKSIpLT53aXRoSGVhZGVycyhbIkFjY2VwdCIgPT4gImFwcGxpY2F0aW9uL2pzb24iLCAiWC1SZXF1ZXN0ZWQtV2l0aCIgPT4gIlhNTEh0dHBSZXF1ZXN0Il0pLT50aW1lb3V0KDMwKS0+cG9zdChydHJpbSgkY2xvdWRIb3N0LCAiLyIpIC4gIi9hcGkvcmVnaXN0ZXItY2xpZW50IiwgWyJkb21haW4iID0+ICRkb21haW4sICJzZXJ2ZXJfaXAiID0+IGdldGhvc3RieW5hbWUoZ2V0aG9zdG5hbWUoKSksICJwaHBfdmVyc2lvbiIgPT4gUEhQX1ZFUlNJT04sICJvcyIgPT4gUEhQX09TXSk7'));
-
-                    if ($response->successful() && $response->json('api_key')) {
-                        $envUpdates['CLOUD_TEMPLATE_KEY'] = $response->json('api_key');
-                    } else {
-                        //   $this->warn('Gagal mendapatkan API Key dari Cloud Template Host.');
-                    }
-                } catch (\Exception $e) {
-                    //  $this->warn('Gagal terhubung ke Cloud Template Host: ' . $e->getMessage());
+                // Bila gagal, situs mendaftar lagi sendiri saat admin membuka toko
+                if ($apiKey = \Leazycms\Web\Support\CloudRegistration::register($domain)) {
+                    $envUpdates['CLOUD_TEMPLATE_KEY'] = $apiKey;
                 }
             }
 

@@ -23,38 +23,14 @@
                         </div>
                         <div class="form-group mt-2 mb-2">
                             <label class="mb-0">Kategori</label>
+                            @php
+                                $kategoriTema = \Leazycms\Web\Support\SiteCategory::current(old('category', $theme->category ?? '')) ?: 'Universal';
+                            @endphp
                             <select class="form-control form-control-sm" name="category" required>
-                                <option value="Universal" {{ ($theme && $theme->category == 'Universal') || old('category') == 'Universal' ? 'selected' : '' }}>Universal (General)</option>
-                                <optgroup label="Pendidikan">
-                                    @foreach(['Sekolah', 'Perguruan Tinggi', 'Pesantren & Madrasah', 'Kursus & Bimbingan Belajar', 'Pendidikan Lainnya'] as $cat)
-                                        <option value="{{ $cat }}" {{ ($theme && $theme->category == $cat) || old('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
-                                    @endforeach
-                                </optgroup>
-                                <optgroup label="Pemerintahan">
-                                    @foreach(['Desa & Kelurahan', 'Kecamatan', 'Dinas & Instansi', 'BUMDes', 'Layanan Publik'] as $cat)
-                                        <option value="{{ $cat }}" {{ ($theme && $theme->category == $cat) || old('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
-                                    @endforeach
-                                </optgroup>
-                                <optgroup label="Bisnis">
-                                    @foreach(['UMKM', 'Perusahaan', 'Toko & E-Commerce', 'Jasa', 'Kuliner', 'Properti', 'Industri', 'Bisnis Lainnya'] as $cat)
-                                        <option value="{{ $cat }}" {{ ($theme && $theme->category == $cat) || old('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
-                                    @endforeach
-                                </optgroup>
-                                <optgroup label="Organisasi">
-                                    @foreach(['Yayasan', 'Komunitas', 'Organisasi Profesi', 'Organisasi Sosial', 'Organisasi Pemuda', 'Organisasi Lainnya'] as $cat)
-                                        <option value="{{ $cat }}" {{ ($theme && $theme->category == $cat) || old('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
-                                    @endforeach
-                                </optgroup>
-                                <optgroup label="Publik">
-                                    @foreach(['Kesehatan', 'Keagamaan', 'Sosial & Kemanusiaan', 'Pariwisata', 'Media & Informasi', 'Layanan Publik'] as $cat)
-                                        <option value="{{ $cat }}" {{ ($theme && $theme->category == $cat) || old('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
-                                    @endforeach
-                                </optgroup>
-                                <optgroup label="Personal">
-                                    @foreach(['Portfolio', 'Personal Branding', 'Blog', 'Profesional', 'Kreator'] as $cat)
-                                        <option value="{{ $cat }}" {{ ($theme && $theme->category == $cat) || old('category') == $cat ? 'selected' : '' }}>{{ $cat }}</option>
-                                    @endforeach
-                                </optgroup>
+                                <option value="Universal" {{ $kategoriTema === 'Universal' ? 'selected' : '' }}>Universal (General)</option>
+                                @foreach(\Leazycms\Web\Support\SiteCategory::options($kategoriTema === 'Universal' ? [] : [$kategoriTema]) as $cat => $contoh)
+                                    <option value="{{ $cat }}" {{ $kategoriTema === $cat ? 'selected' : '' }}>{{ $cat }}{{ $contoh ? ' (' . $contoh . ')' : '' }}</option>
+                                @endforeach
                             </select>
                         </div>
                         <div class="form-group mt-2 mb-2">

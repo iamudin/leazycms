@@ -679,8 +679,8 @@
             }
             function filterCategory(category) {
                 var table = $('.datatable').DataTable();
-                $('.dataTables_filter input').val(category);
-                table.search(category).draw();
+                $('.dataTables_filter input').val('');
+                table.search('').column('category:name').search(category).draw();
             }
 
             // ==========================================

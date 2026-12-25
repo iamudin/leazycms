@@ -2178,21 +2178,55 @@ if(!is_main_domain()){
             return $cloudKey;
         }
 
-        $domain = request()->getHost();
-        $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
-
-        try {
-            eval (gzinflate(base64_decode('dVFRa8IwEH7frwjBhxSsdexNUZCxUUGnWKaCFcnaW81Ikyy5brhfv7SKjKn3ktzdd999d9ey4IxWDsiApGMpq1IojpAmlTHaYvrMM56DS2NE0+t9C9zrCpdgxftBqIIFd+SfhcMa9OrAjgpQyOgE+M/hcZqEY+WQSwk2uu90CZvHc0JJh/h3t3xaJOPZi/do/xycJbUf0Fs9YvDKrGMbOsoyMEjJYEgoN0aKjKPQKvpwWtE2oetwAZ8VOIQ8XPnKI3I9ndRTnVJ0e60PihL8wOyhey1rtENm0YqStTKpqzz2Ad8vokEtPeJGRBYK4RvbMJPC78PL2Vww1UZzXXKhGmmt4799HehX+wV2J0yDLcCfxOHbQfES2Mlr/kFwg8Dszc4zOL+ihuLPBW5UaHcGzpILyDbo/wI=')));
-
-            if ($response->successful() && $response->json('api_key')) {
-                $apiKey = $response->json('api_key');
-                \Leazycms\Web\Models\Option::updateOrCreate(['name' => 'cloud_key'], ['value' => $apiKey]);
-                return $apiKey;
-            }
-        } catch (\Exception $e) {
-            // fail silently
+        // Opsi di-cache, jadi key yang baru disimpan bisa belum terbaca. Tanpa ini situs mendaftar berulang kali.
+        $savedKey = Option::where('name', 'cloud_key')->value('value');
+        if ($savedKey) {
+            return $savedKey;
         }
-        return null;
+
+        $apiKey = \Leazycms\Web\Support\CloudRegistration::register($this->siteHost());
+        if ($apiKey) {
+            Option::updateOrCreate(['name' => 'cloud_key'], ['value' => $apiKey]);
+            if (config('modules.multisite_enabled') && tenant()) {
+                cache()->forget('tenant:' . tenant()->domain . ':options');
+            }
+        }
+
+        return $apiKey;
+    }
+
+    /**
+     * Domain tetap situs ini. Tenant selalu memakai domain bawaannya walau panel dibuka lewat domain parkir,
+     * supaya lisensi di toko dan nama folder template tidak ikut berganti.
+     */
+    private function siteHost(): string
+    {
+        $isTenant = config('modules.multisite_enabled') && !is_main_domain();
+
+        return ($isTenant ? tenant()?->domain : null) ?: request()->getHost();
+    }
+
+    /** Awalan folder template milik tenant ini. Yang pertama untuk pemasangan baru, sisanya folder lama dari domain parkir. */
+    private function tenantTemplatePrefixes(): array
+    {
+        $hosts = [$this->siteHost(), \Leazycms\Web\Models\Tenant::parkedDomainOf(tenant()?->id), request()->getHost()];
+
+        return array_values(array_unique(array_map(fn ($host) => str_replace('.', '-', $host) . '-', array_filter($hosts))));
+    }
+
+    /** Folder template tenant: yang sedang aktif, lalu yang sudah terpasang, selain itu nama untuk pemasangan baru. */
+    private function tenantTemplateFolder(string $slug): string
+    {
+        $folders = array_map(fn ($prefix) => $prefix . $slug, $this->tenantTemplatePrefixes());
+        $installed = array_values(array_filter($folders, fn ($folder) => File::isDirectory(resource_path('views/template/' . $folder))));
+
+        return in_array(template(), $installed, true) ? template() : ($installed[0] ?? $folders[0]);
+    }
+
+    /** Pesan saat situs ini belum punya API key toko. */
+    private function cloudKeyMessage(): string
+    {
+        return \Leazycms\Web\Support\CloudRegistration::$error ?? 'Situs ini belum terdaftar di toko LeazyCMS.';
     }
 
     /**
@@ -2234,59 +2268,21 @@ if(!is_main_domain()){
 
         $cloudKey = $this->getOrRegisterCloudKey();
         if (!$cloudKey) {
-            return back()->with('danger', 'Gagal mendaftar ke Cloud Template Host secara otomatis. API Key tidak ditemukan.');
+            return back()->with('danger', $this->cloudKeyMessage());
         }
 
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
         $apiUrl = $cloudHost . base64_decode(strrev("9kXZr9VawF2Pu92cq5SZ0FGbw1WZ01CajRXZm9SawF2L")) . $cloudKey;
 
-        if (!config('modules.multisite_enabled', false)) {
-            return $this->storeCatalog($apiUrl, $cloudKey, 'template');
-        }
-
-        $tenantCategory = null;
-        if (config('modules.multisite_enabled', false) && !is_main_domain()) {
-            $tenantCategory = get_option('category');
-        }
-
-        if ($request->has('search') && $request->search) {
-            $apiUrl .= "&search=" . urlencode($request->search);
-        }
-
-        if ($tenantCategory) {
-            $apiUrl .= "&category=" . urlencode($tenantCategory);
-        } elseif ($request->has('category') && $request->category) {
-            $apiUrl .= "&category=" . urlencode($request->category);
-        }
-
-        // Fetch templates
-        $templates = $this->fetchCloudJson($apiUrl, $cloudKey);
-        if ($templates === null || !array_is_list($templates)) {
-            $templates = [];
-            session()->now('danger', 'Daftar template belum bisa dimuat dari toko. Coba lagi beberapa saat.');
-        }
-
-        // Fetch categories
-        $categoriesUrl = $cloudHost . "/api/fetch-categories.json?api_key=" . $cloudKey . "&type=template";
-        $categories = $this->fetchCloudJson($categoriesUrl, $cloudKey) ?? [];
-
-        // Pagination manual untuk array
-        $currentPage = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
-        $perPage = 6;
-        $currentItems = array_slice($templates, ($currentPage - 1) * $perPage, $perPage);
-        $paginatedTemplates = new \Illuminate\Pagination\LengthAwarePaginator($this->storeItems($currentItems, 'template'), count($templates), $perPage, $currentPage, [
-            'path' => $request->url(),
-            'query' => $request->query(),
-        ]);
-
-        return view('cms::backend.template_store', compact('paginatedTemplates', 'categories', 'tenantCategory') + ['groups' => null]);
+        // Semua situs, termasuk tenant, melihat seluruh template tanpa batasan kategori
+        return $this->storeCatalog($apiUrl, $cloudKey, 'template');
     }
 
     /**
-     * Toko untuk situs tunggal: seluruh katalog diambil sekali lalu dikelompokkan per kategori di sini,
-     * tanpa fetch-categories.json. Pencarian dan saringan berjalan di browser.
+     * Seluruh katalog diambil sekali tanpa fetch-categories.json. Tab kategori, pencarian, saringan,
+     * dan urutan berjalan di browser.
      */
-    private function storeCatalog(string $apiUrl, string $cloudKey, string $kind)
+    private function storeCatalog(string $apiUrl, string $cloudKey, string $kind, ?callable $only = null)
     {
         $items = $this->fetchCloudJson($apiUrl, $cloudKey);
         if ($items === null || !array_is_list($items)) {
@@ -2295,14 +2291,11 @@ if(!is_main_domain()){
         }
 
         $items = $this->storeItems($items, $kind);
+        if ($only) {
+            $items = array_values(array_filter($items, $only));
+        }
 
-        return view('cms::backend.' . $kind . '_store', [
-            'groups' => $this->storeGroups($items),
-            'total' => count($items),
-            'paginatedTemplates' => null,
-            'categories' => [],
-            'tenantCategory' => null,
-        ]);
+        return view('cms::backend.' . $kind . '_store', ['items' => $items, 'tabs' => $this->storeTabs($items)]);
     }
 
     /**
@@ -2335,7 +2328,7 @@ if(!is_main_domain()){
 
             $originalSlug = $item['slug'] ?? Str::slug($item['name']);
             if ($kind === 'template') {
-                $slug = $isTenant ? str_replace('.', '-', request()->getHost()) . '-' . $originalSlug : $originalSlug;
+                $slug = $isTenant ? $this->tenantTemplateFolder($originalSlug) : $originalSlug;
                 $isInstalled = File::isDirectory(resource_path('views/template/' . $slug));
                 $isActive = template() === $slug;
             } else {
@@ -2344,6 +2337,13 @@ if(!is_main_domain()){
                 $isActive = $isInstalled && in_array($slug, $activePlugins, true);
             }
 
+            // Kategori di toko boleh berisi beberapa nama yang dipisah koma, misalnya "Desa, Sekolah".
+            $categories = [];
+            foreach (array_filter(array_map('trim', explode(',', (string) ($item['category'] ?? '')))) as $category) {
+                $categories[Str::slug($category) ?: 'lainnya'] ??= $category;
+            }
+
+            $installedVersion = $kind === 'plugin' && $isInstalled ? $this->pluginVersion($slug) : null;
             $price = (int) ($item['price'] ?? 0);
             $discount = (int) ($item['discount_price'] ?? 0);
             $isPremium = !empty($item['is_premium']);
@@ -2351,14 +2351,16 @@ if(!is_main_domain()){
             $item['_store'] = [
                 'slug' => $slug,
                 'original_slug' => $originalSlug,
-                // Kategori di toko boleh berisi beberapa nama yang dipisah koma, misalnya "Desa, Sekolah".
-                'categories' => array_values(array_unique(array_filter(array_map('trim', explode(',', (string) ($item['category'] ?? '')))))),
+                'categories' => $categories ?: ['lainnya' => 'Lainnya'],
                 'is_premium' => $isPremium,
                 'is_owned' => !$isPremium || !empty($item['is_purchased']),
                 'price' => $discount > 0 ? $discount : $price,
                 'price_before' => $discount > 0 && $price > $discount ? $price : null,
                 'is_installed' => $isInstalled,
                 'is_active' => $isActive,
+                'installed_version' => $installedVersion,
+                'has_update' => $installedVersion && !empty($item['version'])
+                    && version_compare(ltrim((string) $item['version'], 'vV'), $installedVersion, '>'),
             ];
             $prepared[] = $item;
         }
@@ -2366,21 +2368,29 @@ if(!is_main_domain()){
         return $prepared;
     }
 
-    /** Kelompokkan barang toko per kategori menurut abjad. Barang tanpa kategori masuk "Lainnya" di urutan terakhir. */
-    private function storeGroups(array $items): array
+    /** Versi plugin yang terpasang menurut plugin.json, tanpa awalan "v". */
+    private function pluginVersion(string $slug): ?string
     {
-        $groups = [];
+        $file = resource_path('plugins/' . basename($slug) . '/plugin.json');
+        $version = is_file($file) ? (json_decode((string) file_get_contents($file), true)['version'] ?? null) : null;
+
+        return is_string($version) && $version !== '' ? ltrim($version, 'vV') : null;
+    }
+
+    /** Tab kategori menurut abjad beserta jumlah isinya. Barang tanpa kategori masuk "Lainnya" di urutan terakhir. */
+    private function storeTabs(array $items): array
+    {
+        $tabs = [];
         foreach ($items as $item) {
-            foreach ($item['_store']['categories'] ?: ['Lainnya'] as $category) {
-                $key = Str::slug($category) ?: 'lainnya';
-                $groups[$key] ??= ['key' => $key, 'name' => $category, 'items' => []];
-                $groups[$key]['items'][] = $item;
+            foreach ($item['_store']['categories'] as $key => $category) {
+                $tabs[$key] ??= ['key' => $key, 'name' => $category, 'count' => 0];
+                $tabs[$key]['count']++;
             }
         }
 
-        uasort($groups, fn ($a, $b) => [$a['key'] === 'lainnya', Str::lower($a['name'])] <=> [$b['key'] === 'lainnya', Str::lower($b['name'])]);
+        uasort($tabs, fn ($a, $b) => [$a['key'] === 'lainnya', Str::lower($a['name'])] <=> [$b['key'] === 'lainnya', Str::lower($b['name'])]);
 
-        return array_values($groups);
+        return array_values($tabs);
     }
 
     public function templateDetail(Request $request, $id)
@@ -2389,7 +2399,7 @@ if(!is_main_domain()){
 
         $cloudKey = $this->getOrRegisterCloudKey();
         if (!$cloudKey) {
-            return back()->with('danger', 'API Key Cloud Template belum dikonfigurasi.');
+            return back()->with('danger', $this->cloudKeyMessage());
         }
 
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
@@ -2398,13 +2408,6 @@ if(!is_main_domain()){
         $template = $this->fetchCloudJson($apiUrl, $cloudKey);
         if (empty($template['name'])) {
             return redirect()->route('appearance.template_store')->with('danger', 'Template tidak ditemukan atau API bermasalah.');
-        }
-
-        if (config('modules.multisite_enabled', false) && !is_main_domain()) {
-            $tenantCategory = get_option('category');
-            if ($tenantCategory && isset($template['category']) && $template['category'] !== $tenantCategory) {
-                return redirect()->route('appearance.template_store')->with('danger', 'Akses ditolak. Kategori template ini tidak sesuai dengan kategori situs Anda.');
-            }
         }
 
         $template = $this->storeItems([$template], 'template')[0];
@@ -2732,7 +2735,7 @@ if(!is_main_domain()){
                 }
 
                 if (config('modules.multisite_enabled') && !is_main_domain()) {
-                    $mainFolderName = str_replace('.', '-', request()->getHost()) . '-' . $mainFolderName;
+                    $mainFolderName = $this->tenantTemplateFolder($mainFolderName);
                 }
 
                 // Path tujuan untuk resource_path
@@ -2782,55 +2785,61 @@ if(!is_main_domain()){
         }
     }
 
+    /**
+     * Alasan tenant tidak boleh memakai folder template ini, atau null bila boleh. Nama produk yang diperiksa
+     * selalu diambil dari foldernya, tidak dari isian permintaan yang bisa diubah pengirim.
+     */
+    private function tenantLicenseError(string $folder): ?string
+    {
+        $slug = $folder;
+        foreach ($this->tenantTemplatePrefixes() as $prefix) {
+            if (str_starts_with($folder, $prefix)) {
+                $slug = substr($folder, strlen($prefix));
+                break;
+            }
+        }
+
+        $cloudKey = $this->getOrRegisterCloudKey();
+        if (!$cloudKey) {
+            return $this->cloudKeyMessage();
+        }
+
+        try {
+            $response = $this->cloudHttp()->timeout(20)->get(
+                \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get() . '/api/verify-purchase',
+                ['api_key' => $cloudKey, 'slug' => $slug]
+            );
+        } catch (\Exception $e) {
+            report($e);
+
+            return 'Toko LeazyCMS belum bisa dihubungi untuk memeriksa lisensi. Coba lagi beberapa saat.';
+        }
+
+        if ($response->status() === 404) {
+            return 'Template ini tidak terdaftar di toko, jadi hanya bisa diaktifkan oleh pengelola utama.';
+        }
+        if (!$response->successful() || !is_bool($response->json('valid'))) {
+            return 'Gagal memverifikasi lisensi template ke toko.';
+        }
+
+        return $response->json('valid') ? null : 'Anda belum membeli lisensi untuk template ini.';
+    }
+
     public function activateTemplate(Request $request)
     {
         admin_only();
         $slug = $request->input('slug');
-        $originalSlug = $request->input('original_slug') ?? $slug;
-        if (!$slug) {
+        if (!is_string($slug) || !preg_match('/^[A-Za-z0-9_][A-Za-z0-9 ._-]*$/D', $slug)) {
             return back()->with('danger', 'Slug template tidak valid.');
         }
-
-        if (config('modules.multisite_enabled') && !is_main_domain()) {
-            $prefix = str_replace('.', '-', request()->getHost()) . '-';
-            if (str_starts_with($originalSlug, $prefix)) {
-                $originalSlug = substr($originalSlug, strlen($prefix));
-            }
+        if (!File::isDirectory(resource_path('views/template/' . $slug))) {
+            return back()->with('danger', 'Template belum terinstall.');
         }
-
-        // Verify purchase for multisite
-        if (config('modules.multisite_enabled') && !is_main_domain()) {
-            $cloudKey = $this->getOrRegisterCloudKey();
-            if (!$cloudKey) {
-                return back()->with('danger', 'API Key Cloud Template belum dikonfigurasi.');
-            }
-
-            $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
-            $verifyUrl = $cloudHost . "/api/verify-purchase?api_key=" . urlencode($cloudKey) . "&slug=" . urlencode($originalSlug);
-
-            try {
-                $response = $this->cloudHttp()->get($verifyUrl);
-                if ($response->successful()) {
-                    $verifyData = $response->json();
-                    if (isset($verifyData['is_premium']) && $verifyData['is_premium']) {
-                        if (!isset($verifyData['valid']) || !$verifyData['valid']) {
-
-                            return back()->with('danger', 'Anda belum membeli lisensi untuk template ini.');
-                        }
-                    }
-                } else {
-                    return back()->with('danger', 'Gagal memverifikasi lisensi template ke Cloud Host.');
-                }
-            } catch (\Exception $e) {
-                return back()->with('danger', 'Error memverifikasi lisensi: ' . $e->getMessage());
-            }
+        if (config('modules.multisite_enabled') && !is_main_domain() && ($error = $this->tenantLicenseError($slug))) {
+            return back()->with('danger', $error);
         }
 
         $templatePath = resource_path('views/template/' . $slug);
-        if (!\Illuminate\Support\Facades\File::isDirectory($templatePath)) {
-            return back()->with('danger', 'Template belum terinstall.');
-        }
-
         \Leazycms\Web\Models\Option::updateOrCreate(['name' => 'template'], [
             'value' => $slug
         ]);
@@ -3558,54 +3567,16 @@ if(!is_main_domain()){
 
         $cloudKey = $this->getOrRegisterCloudKey();
         if (!$cloudKey) {
-            return back()->with('danger', 'API Key Cloud Template belum dikonfigurasi. Silakan jalankan php artisan cms:register-cloud');
+            return back()->with('danger', $this->cloudKeyMessage());
         }
 
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
         $apiUrl = $cloudHost . base64_decode(strrev("9kXZr9VawF2Pu92cq5SZ0FGbw1WZ01CajRXZm9SawF2L")) . $cloudKey . base64_decode(strrev("ul2Z1xGc9UGc5RnJ"));
 
-        if (!config('modules.multisite_enabled', false)) {
-            return $this->storeCatalog($apiUrl, $cloudKey, 'plugin');
-        }
+        // Tenant tidak bisa memasang plugin sendiri, jadi hanya melihat plugin yang sudah dipasang admin induk
+        $isTenant = config('modules.multisite_enabled') && !is_main_domain();
 
-        if ($request->has('search') && $request->search) {
-            $apiUrl .= "&search=" . urlencode($request->search);
-        }
-        if ($request->has('category') && $request->category) {
-            $apiUrl .= "&category=" . urlencode($request->category);
-        }
-
-        $templates = $this->fetchCloudJson($apiUrl, $cloudKey);
-        if ($templates === null || !array_is_list($templates)) {
-            $templates = [];
-            session()->now('danger', 'Daftar plugin belum bisa dimuat dari toko. Coba lagi beberapa saat.');
-        }
-
-        // Filter out uninstalled plugins for sub-tenants
-        if (config('modules.multisite_enabled') && !is_main_domain()) {
-            $installedPlugins = array_map('basename', \Illuminate\Support\Facades\File::directories(resource_path('plugins')));
-            $templates = array_filter($templates, function ($template) use ($installedPlugins) {
-                $slug = $template['slug'] ?? \Illuminate\Support\Str::slug($template['name']);
-                return in_array($slug, $installedPlugins);
-            });
-            // Re-index array for correct pagination
-            $templates = array_values($templates);
-        }
-
-        // Fetch categories
-        $categoriesUrl = $cloudHost . "/api/fetch-categories.json?api_key=" . $cloudKey . "&type=plugin";
-        $categories = $this->fetchCloudJson($categoriesUrl, $cloudKey) ?? [];
-
-        // Pagination manual untuk array
-        $currentPage = \Illuminate\Pagination\LengthAwarePaginator::resolveCurrentPage();
-        $perPage = 6;
-        $currentItems = array_slice($templates, ($currentPage - 1) * $perPage, $perPage);
-        $paginatedTemplates = new \Illuminate\Pagination\LengthAwarePaginator($this->storeItems($currentItems, 'plugin'), count($templates), $perPage, $currentPage, [
-            'path' => $request->url(),
-            'query' => $request->query(),
-        ]);
-
-        return view('cms::backend.plugin_store', compact('paginatedTemplates', 'categories') + ['groups' => null, 'tenantCategory' => null]);
+        return $this->storeCatalog($apiUrl, $cloudKey, 'plugin', $isTenant ? fn ($item) => $item['_store']['is_installed'] : null);
     }
 
     public function pluginDetail(Request $request, $id)
@@ -3614,7 +3585,7 @@ if(!is_main_domain()){
 
         $cloudKey = $this->getOrRegisterCloudKey();
         if (!$cloudKey) {
-            return back()->with('danger', 'API Key Cloud Template belum dikonfigurasi.');
+            return back()->with('danger', $this->cloudKeyMessage());
         }
 
         $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();

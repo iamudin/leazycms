@@ -56,7 +56,7 @@ class ThemeController extends Controller implements HasMiddleware
                 return $row->status == 'active' ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-danger">Nonaktif</span>';
             })
             ->addColumn('category', function ($row) {
-                return $row->category ?: 'Universal';
+                return e(\Leazycms\Web\Support\SiteCategory::current($row->category) ?: 'Universal');
             })
             ->addColumn('preview', function ($row) {
                 if ($row->preview) {
