@@ -35,8 +35,14 @@
     }
 
     // Apply immediately on load based on user ID
-    var savedTheme = localStorage.getItem('sidebar_theme_{{ request()->user()->id ?? 0 }}') || 'dark';
-    applyPanelTheme(savedTheme);
+    function applySavedPanelTheme() {
+        applyPanelTheme(localStorage.getItem('sidebar_theme_{{ request()->user()->id ?? 0 }}') || 'dark');
+    }
+    applySavedPanelTheme();
+    // Navigasi SPA mengganti atribut <html>, sehingga warna yang tersimpan di sana ikut hilang
+    document.addEventListener('livewire:navigating', function (e) {
+        if (e.detail && typeof e.detail.onSwap === 'function') e.detail.onSwap(applySavedPanelTheme);
+    });
 
     $(document).on('click', '.copy', function () {
         var $temp = $("<input>");

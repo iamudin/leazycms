@@ -136,10 +136,8 @@
     </ul>
 </header>
 <script>
-    /* Dipasang sekali; skrip ini berjalan lagi di setiap navigasi SPA, jadi elemennya selalu dicari ulang. */
+    /* Berjalan lagi di setiap navigasi SPA. CmsSpa sudah melepas pendengar halaman sebelumnya, jadi jangan diberi penanda "sudah dipasang". */
     (function () {
-        if (window.__hdSiap) { return; }
-        window.__hdSiap = true;
         var tunggu, minta, konten = [], keadaan = '';
         function kotak() { return document.querySelector('[data-cari]'); }
         function isian() { return kotak().querySelector('input'); }
@@ -247,6 +245,5 @@
         });
         function siap() { tandaiWarna(); var k = document.querySelector('.hd-cari kbd'); if (k && /Mac/.test(navigator.platform)) { k.textContent = '⌘ K'; } }
         siap();
-        document.addEventListener('livewire:navigated', siap);
     })();
 </script>
