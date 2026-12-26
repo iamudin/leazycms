@@ -131,7 +131,7 @@ Route::controller(UserController::class)->group(function () {
 if (config('modules.multisite_enabled')) {
     Route::controller(TenantController::class)->group(function () {
         Route::get('tenant', 'index')->name('tenant.index');
-        Route::post('tenant', 'datatable')->name('tenant.datatable');
+        Route::patch('tenant/{tenant}/status', 'status')->name('tenant.status');
         Route::get('tenant/create', 'create')->name('tenant.create');
         Route::post('tenant/create', 'store')->name('tenant.store');
         Route::get('tenant/{tenant}/login', 'loginToTenant')->name('tenant.login');

@@ -1,432 +1,374 @@
-@extends('cms::backend.layout.app', ['title' => $tenant ? 'Edit Tenant' : 'Tambah Tenant'])
+@extends('cms::backend.layout.app', ['title' => $tenant ? 'Kelola Tenant' : 'Tambah Tenant'])
+@include('cms::backend.tenants.style')
+@php
+    $utama = $tenant && parse_url(config('app.url'), PHP_URL_HOST) == $tenant->domain;
+    $menyala = fn (string $nama, string $bawaan = '0') => in_array(old("options.$nama", $options[$nama] ?? $bawaan), ['1', 1, 'true', true, 'Y', 'y'], true);
+    $statusKini = old('status', $tenant->status ?? 'active');
+    $kategoriTenant = \Leazycms\Web\Support\SiteCategory::current(old('options.category', $options['category'] ?? ''));
+    $activeTheme = old('theme', $tenant ? ($options['template'] ?? $tenant->theme) : null);
+    $temaKhusus = old('custom_theme') == '1' || ($tenant && $tenant->custom_theme);
+    $modulMati = old('modules', $tenant->modules ?? []) ?: [];
+    // Modul yang sudah tidak terdaftar tetap ditampilkan supaya tidak hilang saat disimpan
+    $daftarModul = collect($modules)->union(collect($modulMati)->mapWithKeys(fn ($nama) => [$nama => $nama]));
+    $statusDomain = $options['parked_domain_status'] ?? 'verified';
+    $bagian = array_filter([
+        'website' => 'Website',
+        'tampilan' => 'Tampilan',
+        'akun' => $utama ? null : 'Akun admin',
+        'izin' => 'Kapasitas & izin',
+        'fitur' => 'Modul & plugin',
+        'seo' => $utama ? null : 'SEO',
+    ]);
+    $izin = [
+        ['allow_park_domain', 'Pasang domain sendiri', 'Tenant bisa menghubungkan domainnya lewat Setting → Domain.', '0', true],
+        ['allow_manage_user', 'Kelola pengguna', 'Menu User tampil di panel tenant.', '0', true],
+        ['allow_multi_login', 'Login di banyak perangkat', 'Satu akun bisa dipakai bersamaan di beberapa perangkat.', '0', true],
+        ['allow_edit_modules', 'Edit modul template', 'Tenant bisa mengubah berkas modules di editor template.', '0', true],
+        ['bebas_iklan', 'Bebas iklan', 'Iklan dari platform tidak tampil di website ini.', '0', !$utama],
+        ['show_master_brand', 'Tampilkan merek platform', 'Tulisan "Powered by" tampil di footer website.', '1', !$utama],
+    ];
+@endphp
 @section('content')
-    <div class="row">
-        <div class="col-lg-12 mb-3">
-            <h3 id="page-title-text" style="font-weight:normal;float:left"><i class="fa fa-globe" aria-hidden="true"></i>
-                {{ $tenant ? 'Edit Tenant' : 'Tambah Tenant' }}</h3>
-            <div class="pull-right">
-                <a wire:navigate href="{{ route('tenant.index') }}" class="btn btn-danger btn-sm"> <i class="fa fa-undo" aria-hidden></i>
-                    Batal</a>
-            </div>
+<div class="tnt">
+    <div class="tnt-atas">
+        <div>
+            <h1 id="page-title-text">{{ $tenant ? $tenant->name : 'Tambah tenant' }}</h1>
+            @if($tenant)<a href="{{ (request()->secure() ? 'https://' : 'http://') . $tenant->domain }}" target="_blank" rel="noopener" class="tnt-alamat">{{ $tenant->domain }}</a>@endif
         </div>
-        <div class="col-lg-12">
-            <div id="ajax-alert-container"></div>
-            @include('cms::backend.layout.error')
-            <form id="form-tenant" autocomplete="off" action="{{ $tenant ? route('tenant.update', $tenant->id) : route('tenant.store') }}"
-                method="post">
-                @csrf
-                @if($tenant)
-                    @method('PUT')
-                @endif
-                <div class="card mb-3">
-                    <div class="card-header bg-dark text-white">Informasi Tenant</div>
-                    <div class="card-body">
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Nama Tenant</label>
-                            <input class="form-control form-control-sm" name="name" type="text"
-                                placeholder="Masukkan Nama Tenant" value="{{ $tenant ? $tenant->name : old('name') }}"
-                                required>
-                        </div>
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Domain / URL</label>
-                            <input class="form-control form-control-sm" name="domain" type="text"
-                                placeholder="Masukkan Domain atau URL"
-                                value="{{ $tenant ? $tenant->domain : old('domain') }}" required>
-                            <small class="text-muted">Jika memasukkan URL (misal: http://sub.domain.com), sistem akan
-                                otomatis mengambil hostname-nya.</small>
-                        </div>
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Custom Domain / Parkir Domain (Opsional)</label>
-                            <div class="input-group input-group-sm">
-                                <div class="input-group-prepend">
-                                    <span class="input-group-text"><i class="fa fa-globe"></i></span>
-                                </div>
-                                <input class="form-control form-control-sm" name="parked_domain" id="input_parked_domain" type="text"
-                                    placeholder="Contoh: domainanda.com atau namasekolah.sch.id"
-                                    value="{{ old('parked_domain', $options['parked_domain'] ?? '') }}">
-                            </div>
-                            <small class="text-muted">Domain kustom milik tenant tanpa <code>http://</code> atau <code>https://</code>. Kosongkan jika tenant hanya menggunakan subdomain bawaan.</small>
-                            @if(!empty($options['parked_domain']))
-                                @php
-                                    $domainStatus = $options['parked_domain_status'] ?? 'verified';
-                                    $badgeColor = $domainStatus === 'verified' ? 'success' : ($domainStatus === 'pending' ? 'warning' : 'secondary');
-                                @endphp
-                                <div class="mt-1 small">
-                                    Status Domain: <span class="badge badge-{{ $badgeColor }}">{{ ucfirst($domainStatus) }}</span>
-                                    @if(!empty($options['parked_domain_verified_at']))
-                                        <span class="text-muted ml-1">(Diverifikasi: {{ $options['parked_domain_verified_at'] }})</span>
-                                    @endif
-                                </div>
-                            @endif
-                        </div>
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Kapasitas Penyimpanan (MB)</label>
-                            <input class="form-control form-control-sm" name="disk_space" type="number"
-                                placeholder="Misal: 500"
-                                value="{{ $tenant ? $tenant->disk_space : old('disk_space') }}">
-                            <small class="text-muted">Biarkan kosong atau isi 0 jika tidak ingin membatasi (unmetered).</small>
-                        </div>
-                
-                        <div class="form-group mt-2 mb-2">
-                            <label for="">Nonaktifkan Modul (Disallow Modules)</label>
-                            <select name="modules[]" id="select2" class="form-control form-control-sm form-control-select"
-                                multiple id="">
-                                @foreach($modules as $k => $row)
-                                    <option {{ in_array($k, $tenant->modules ?? []) ? 'selected' : '' }} value="{{  $k }}">
-                                        {{ $row }}</option>
-                                @endforeach
-                            </select>
-                            <small class="text-muted d-block mt-1">Pilih modul dari sistem (config modules.menu) yang <strong>TIDAK DIIZINKAN / Nonaktif</strong> untuk tenant ini.</small>
-                        </div>
-
-                        @if(isset($availablePlugins) && count($availablePlugins) > 0)
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-2 d-block">Akses Plugin</label>
-                                @foreach($availablePlugins as $pluginName)
-                                    <div class="form-check form-check-inline">
-                                        <input class="form-check-input" type="checkbox" name="plugins[]"
-                                            id="plugin_{{ $pluginName }}" value="{{ $pluginName }}" {{ in_array($pluginName, $tenant->plugins ?? []) ? 'checked' : '' }}>
-                                        <label class="form-check-label"
-                                            for="plugin_{{ $pluginName }}">{{ Str::title(str_replace('-', ' ', $pluginName)) }}</label>
-                                    </div>
-                                @endforeach
-                                <br><small class="text-muted">Pilih plugin mana saja yang aktif untuk tenant ini.</small>
-                            </div>
-                        @endif
-
-                        <div class="form-group mt-2 mb-2">
-                            <div class="d-flex justify-content-between align-items-center mb-1">
-                                <label class="mb-0">Pilih Tema</label>
-                                <a href="javascript:void(0)" id="toggle-theme-input" class="text-primary font-weight-bold" style="font-size: 11px; text-decoration: none;">
-                                    <i class="fa fa-pencil" id="toggle-theme-icon"></i> <span id="toggle-theme-text">Input Manual</span>
-                                </a>
-                            </div>
-                            @php
-                                $activeTheme = old('theme', $tenant ? ($options['template'] ?? $tenant->theme) : null);
-                            @endphp
-
-                            {{-- Mode Dropdown Select --}}
-                            <div id="theme-select-wrapper">
-                                <select class="form-control form-control-sm" name="theme" id="theme-select" {{ (old('custom_theme') == '1' || ($tenant && $tenant->custom_theme)) ? '' : 'required' }}>
-                                    <option value="">-- Pilih Tema --</option>
-                                    <option value="default" {{ $activeTheme == 'default' ? 'selected' : '' }}>Default</option>
-
-                                    @if($activeTheme && $activeTheme != 'default' && !$themes->contains('path', $activeTheme))
-                                        <option value="{{ $activeTheme }}" selected>
-                                            {{ Str::title(str_replace('-', ' ', $activeTheme)) }} (Cloud / Custom Aktif)
-                                        </option>
-                                    @endif
-
-                                    @foreach($themes as $row)
-                                        <option value="{{ $row->path }}" {{ $activeTheme == $row->path ? 'selected' : '' }}>{{ $row->name }} ({{ $row->path }})
-                                        </option>
-                                    @endforeach
-                                    <option value="__manual__">+ Input Manual / Kustom...</option>
-                                </select>
-                            </div>
-
-                            {{-- Mode Input Text Manual --}}
-                            <div id="theme-manual-wrapper" style="display: none;">
-                                <div class="input-group input-group-sm">
-                                    <input type="text" class="form-control form-control-sm" id="theme-manual-input" placeholder="Masukkan nama/path tema (misal: desa, websekolah)" value="{{ $activeTheme }}" disabled>
-                                    <div class="input-group-append">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" id="btn-switch-theme-select" title="Kembali ke pilihan dropdown">
-                                            <i class="fa fa-list"></i> Pilih dari Daftar
-                                        </button>
-                                    </div>
-                                </div>
-                                <small class="text-muted d-block mt-1">Masukkan nama folder tema yang ada di <code>resources/views/template/</code>.</small>
-                            </div>
-                        </div>
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Custom Theme ?</label><br>
-                            <input name="custom_theme" id="custom-theme-check" type="checkbox" value="1" {{ (old('custom_theme') == '1' || ($tenant && $tenant->custom_theme)) ? 'checked' : '' }}> <small
-                                class="text-muted">Ceklis jika ingin menduplikasi tema terpilih khusus untuk tenant ini agar
-                                bisa diedit secara terpisah.</small>
-                        </div>
-
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Izinkan Parkir Domain ?</label><br>
-                            <input type="hidden" name="options[allow_park_domain]" value="0">
-                            <input name="options[allow_park_domain]" id="allow-park-domain-check" type="checkbox" value="1" {{ (old('options.allow_park_domain') == '1' || ($options['allow_park_domain'] ?? '0') == '1') ? 'checked' : '' }}> <small
-                                class="text-muted">Ceklis jika ingin mengizinkan tenant ini melakukan parkir custom domain melalui menu Setting -> Domain di panel mereka.</small>
-                        </div>
-
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Izinkan Kelola Pengguna (Manage User) ?</label><br>
-                            <input type="hidden" name="options[allow_manage_user]" value="0">
-                            <input name="options[allow_manage_user]" id="allow-manage-user-check" type="checkbox" value="1" {{ (old('options.allow_manage_user') == '1' || in_array($options['allow_manage_user'] ?? '0', ['1', 1, 'true', true, 'Y', 'y'], true)) ? 'checked' : '' }}> <small
-                                class="text-muted">Ceklis jika ingin mengizinkan tenant ini mengelola pengguna / menampilkan menu User di sidebar tenant.</small>
-                        </div>
-
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Izinkan Login Multi ?</label><br>
-                            <input type="hidden" name="options[allow_multi_login]" value="0">
-                            <input name="options[allow_multi_login]" id="allow-multi-login-check" type="checkbox" value="1" {{ (old('options.allow_multi_login') == '1' || in_array($options['allow_multi_login'] ?? '0', ['1', 1, 'true', true, 'Y', 'y'], true)) ? 'checked' : '' }}> <small
-                                class="text-muted">Ceklis jika ingin mengizinkan login simultan / multi-login (login dari banyak perangkat secara bersamaan) pada tenant ini.</small>
-                        </div>
-
-                        <div class="form-group mt-2 mb-2">
-                            <label class="mb-0">Izinkan Edit Modul Template (Allow Edit Modules) ?</label><br>
-                            <input type="hidden" name="options[allow_edit_modules]" value="0">
-                            <input name="options[allow_edit_modules]" id="allow-edit-modules-check" type="checkbox" value="1" {{ (old('options.allow_edit_modules') == '1' || in_array($options['allow_edit_modules'] ?? '0', ['1', 1, 'true', true, 'Y', 'y'], true)) ? 'checked' : '' }}> <small
-                                class="text-muted">Ceklis jika ingin mengizinkan tenant ini melihat dan mengedit berkas/folder modules pada editor template.</small>
-                        </div>
-
-                        <script>
-                            document.addEventListener('DOMContentLoaded', function () {
-                                const themeSelect = document.getElementById('theme-select');
-                                const themeSelectWrapper = document.getElementById('theme-select-wrapper');
-                                const themeManualInput = document.getElementById('theme-manual-input');
-                                const themeManualWrapper = document.getElementById('theme-manual-wrapper');
-                                const toggleThemeBtn = document.getElementById('toggle-theme-input');
-                                const toggleThemeText = document.getElementById('toggle-theme-text');
-                                const toggleThemeIcon = document.getElementById('toggle-theme-icon');
-                                const btnSwitchSelect = document.getElementById('btn-switch-theme-select');
-                                const customThemeCheck = document.getElementById('custom-theme-check');
-
-                                let isManualMode = false;
-
-                                function updateThemeRequired() {
-                                    const isCustomTheme = customThemeCheck && customThemeCheck.checked;
-                                    if (isManualMode) {
-                                        themeSelect.removeAttribute('required');
-                                        if (isCustomTheme) {
-                                            themeManualInput.removeAttribute('required');
-                                        } else {
-                                            themeManualInput.setAttribute('required', 'required');
-                                        }
-                                    } else {
-                                        themeManualInput.removeAttribute('required');
-                                        if (isCustomTheme) {
-                                            themeSelect.removeAttribute('required');
-                                        } else {
-                                            themeSelect.setAttribute('required', 'required');
-                                        }
-                                    }
-                                }
-
-                                function setMode(manual) {
-                                    isManualMode = manual;
-                                    if (isManualMode) {
-                                        themeSelectWrapper.style.display = 'none';
-                                        themeManualWrapper.style.display = 'block';
-
-                                        themeSelect.disabled = true;
-                                        themeSelect.removeAttribute('name');
-
-                                        themeManualInput.disabled = false;
-                                        themeManualInput.setAttribute('name', 'theme');
-
-                                        if (!themeManualInput.value && themeSelect.value && themeSelect.value !== '__manual__') {
-                                            themeManualInput.value = themeSelect.value;
-                                        }
-
-                                        if (toggleThemeText) toggleThemeText.textContent = 'Pilih dari Daftar';
-                                        if (toggleThemeIcon) toggleThemeIcon.className = 'fa fa-list';
-                                        themeManualInput.focus();
-                                    } else {
-                                        themeManualWrapper.style.display = 'none';
-                                        themeSelectWrapper.style.display = 'block';
-
-                                        themeManualInput.disabled = true;
-                                        themeManualInput.removeAttribute('name');
-
-                                        themeSelect.disabled = false;
-                                        themeSelect.setAttribute('name', 'theme');
-
-                                        if (themeSelect.value === '__manual__') {
-                                            themeSelect.value = '';
-                                        }
-
-                                        if (themeManualInput.value) {
-                                            const matchedOption = Array.from(themeSelect.options).find(opt => opt.value === themeManualInput.value);
-                                            if (matchedOption) {
-                                                themeSelect.value = themeManualInput.value;
-                                            }
-                                        }
-
-                                        if (toggleThemeText) toggleThemeText.textContent = 'Input Manual';
-                                        if (toggleThemeIcon) toggleThemeIcon.className = 'fa fa-pencil';
-                                    }
-                                    updateThemeRequired();
-                                }
-
-                                if (toggleThemeBtn) {
-                                    toggleThemeBtn.addEventListener('click', function (e) {
-                                        e.preventDefault();
-                                        setMode(!isManualMode);
-                                    });
-                                }
-
-                                if (btnSwitchSelect) {
-                                    btnSwitchSelect.addEventListener('click', function () {
-                                        setMode(false);
-                                    });
-                                }
-
-                                if (themeSelect) {
-                                    themeSelect.addEventListener('change', function () {
-                                        if (this.value === '__manual__') {
-                                            setMode(true);
-                                        }
-                                    });
-                                }
-
-                                if (customThemeCheck) {
-                                    customThemeCheck.addEventListener('change', updateThemeRequired);
-                                }
-
-                                updateThemeRequired();
-                            });
-                        </script>
-                        @if($tenant && parse_url(config('app.url'), PHP_URL_HOST) != $tenant->domain || !$tenant)
-
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0">Status</label><br>
-                                @foreach(['active' => 'Aktif', 'inactive' => 'Nonaktif', 'suspended' => 'Suspended', 'maintenance' => 'Maintenance'] as $key => $val)
-                                    <input name="status" type="radio" value="{{ $key }}" {{ (($tenant && $tenant->status == $key) || old('status', 'active') == $key) ? 'checked' : '' }}> {{ $val }} &nbsp; &nbsp;
-                                @endforeach
-                            </div>
-                        @endif
-                    </div>
-                </div>
-                @if($tenant && parse_url(config('app.url'), PHP_URL_HOST) != $tenant->domain || !$tenant)
-                    <div class="card mb-3">
-                        <div class="card-header bg-primary text-white">Akun Administrator Tenant</div>
-                        <div class="card-body">
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0">Nama Admin</label>
-                                <input class="form-control form-control-sm" name="admin_name" type="text"
-                                    placeholder="Masukkan Nama Administrator"
-                                    value="{{ $admin ? $admin->name : old('admin_name') }}" required>
-                            </div>
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0">Email Admin</label>
-                                <input class="form-control form-control-sm" name="admin_email" type="email"
-                                    placeholder="Masukkan Email Admin" value="{{ $admin ? $admin->email : old('admin_email') }}"
-                                    required>
-                            </div>
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0">Username Admin</label>
-                                <div class="input-group">
-                                    <input onkeyup="this.value = this.value.replace(/\s+/g, '').toLowerCase();"
-                                        class="form-control form-control-sm" name="admin_username" id="admin_username" type="text"
-                                        placeholder="Masukkan Username Admin"
-                                        value="{{ $admin ? $admin->username : old('admin_username') }}" required>
-                                    <div class="input-group-append">
-                                        <button type="button" class="btn btn-secondary btn-sm" onclick="generateUsername()">Generate</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0" id="label-admin-password">Password Admin {{ $admin ? '(Kosongkan jika tidak ganti)' : '' }}</label>
-                                <div class="input-group">
-                                    <input type="password" id="admin_password" name="admin_password"
-                                        class="form-control form-control-sm" placeholder="Masukkan Password Admin" {{ $admin ? '' : 'required' }}>
-                                    <div class="input-group-append">
-                                        <button type="button" class="btn btn-secondary btn-sm"
-                                            onclick="generatePassword()">Generate</button>
-                                        <button type="button" class="btn btn-info btn-sm"
-                                            onclick="togglePassword()">Show</button>
-                                    </div>
-                                </div>
-                                <small class="text-danger">Minimal 8 karakter, mengandung Huruf Besar, Huruf Kecil, Angka, dan
-                                    Simbol.</small>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="card mb-3">
-                        <div class="card-header bg-success text-white">Konfigurasi & Opsi Tenant</div>
-                        <div class="card-body">
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0 font-weight-bold">Tampilkan Brand Master (Watermark Powered By) ?</label><br>
-                                <input type="hidden" name="options[show_master_brand]" value="0">
-                                <input name="options[show_master_brand]" id="show-master-brand-check" type="checkbox" value="1" {{ (old('options.show_master_brand', $options['show_master_brand'] ?? '1') == '1') ? 'checked' : '' }}>
-                                <small class="text-muted">Ceklis jika ingin menampilkan watermark "Powered by : [Logo Master] [Brand Name]" di bagian footer website tenant ini.</small>
-                            </div>
-
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0 font-weight-bold">Bebas Iklan (Ad-Free) ?</label><br>
-                                <input type="hidden" name="options[bebas_iklan]" value="0">
-                                <input name="options[bebas_iklan]" id="bebas-iklan-check" type="checkbox" value="1" {{ (old('options.bebas_iklan', $options['bebas_iklan'] ?? '0') == '1') ? 'checked' : '' }}>
-                                <small class="text-muted">Ceklis jika tenant ini berlangganan paket Bebas Iklan (iklan dari induk tidak akan tampil pada website tenant ini).</small>
-                            </div>
-
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0">Dapat Edit Template ?</label><br>
-                                <input name="options[can_edit_template]" type="radio" value="Y" {{ (old('options.can_edit_template', $options['can_edit_template'] ?? 'N') == 'Y') ? 'checked' : '' }}> Iya &nbsp; &nbsp;
-                                <input name="options[can_edit_template]" type="radio" value="N" {{ (old('options.can_edit_template', $options['can_edit_template'] ?? 'N') == 'N') ? 'checked' : '' }}> Tidak
-                            </div>
-
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0">Dapat Upload Template ?</label><br>
-                                <input name="options[can_upload_template]" type="radio" value="Y" {{ (old('options.can_upload_template', $options['can_upload_template'] ?? 'N') == 'Y') ? 'checked' : '' }}> Iya &nbsp; &nbsp;
-                                <input name="options[can_upload_template]" type="radio" value="N" {{ (old('options.can_upload_template', $options['can_upload_template'] ?? 'N') == 'N') ? 'checked' : '' }}> Tidak
-                            </div>
-
-                            <div class="form-group mt-2 mb-2">
-                                <label class="mb-0">Kategori</label>
-                                @php
-                                    $kategoriTenant = \Leazycms\Web\Support\SiteCategory::current(old('options.category', $options['category'] ?? ''));
-                                @endphp
-                                <select name="options[category]" class="form-control form-control-sm">
-                                    <option value="">-- Pilih Kategori --</option>
-                                    @foreach(\Leazycms\Web\Support\SiteCategory::options([$kategoriTenant]) as $cat => $contoh)
-                                        <option value="{{ $cat }}" {{ $kategoriTenant === $cat ? 'selected' : '' }}>{{ $cat }}{{ $contoh ? ' (' . $contoh . ')' : '' }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
-
-                            <hr>
-                            <h6>Informasi Situs (SEO & General)</h6>
-                            @php
-                                $siteAttributes = [
-                                    ['Alamat Situs Web', 'site_url', 'text'],
-                                    ['Nama Situs Web', 'site_title', 'text'],
-                                    ['Deskripsi Situs Web', 'site_description', 'text'],
-                                    ['SEO Meta Keyword', 'site_meta_keyword', 'text'],
-                                    ['SEO Meta Description', 'site_meta_description', 'text'],
-                                    ['Google Analytics Code', 'google_analytics_code', 'text'],
-                                    ['Google Verification Code', 'google_verification_code', 'text'],
-                                    ['Postingan Perhalaman', 'post_perpage', 'number'],
-                                ];
-                            @endphp
-
-                            @foreach($siteAttributes as $attr)
-                                <div class="form-group mt-2 mb-2">
-                                    <label class="mb-0">{{ $attr[0] }}</label>
-                                    @if($attr[2] == 'textarea')
-                                        <textarea class="form-control form-control-sm" name="options[{{ $attr[1] }}]"
-                                            rows="2">{{ old("options.{$attr[1]}", $options[$attr[1]] ?? '') }}</textarea>
-                                    @elseif($attr[1] == 'google_verification_code')
-                                        <input class="form-control form-control-sm" name="options[{{ $attr[1] }}]" type="text"
-                                            placeholder="Contoh: aR200GWxv78O3x4u2wYLKnVbtH03bwYdFzO7Fv2x0TI"
-                                            oninput="var m = this.value.match(/content=['&quot;]([^'&quot;]+)['&quot;]/i); if(m && m[1]) this.value = m[1];"
-                                            onpaste="var el = this; setTimeout(function(){ var m = el.value.match(/content=['&quot;]([^'&quot;]+)['&quot;]/i); if(m && m[1]) el.value = m[1]; }, 10);"
-                                            value="{{ old("options.{$attr[1]}", $options[$attr[1]] ?? '') }}">
-                                        <small class="text-muted d-block mt-1" style="font-size: 11px;">
-                                            Contoh: <code>aR200GWxv78O3x4u2wYLKnVbtH03bwYdFzO7Fv2x0TI</code> atau copy-paste full tag: <code>&lt;meta name="google-site-verification" content="aR200GWxv78O3x4u2wYLKnVbtH03bwYdFzO7Fv2x0TI" /&gt;</code> (sistem otomatis hanya mengambil isi kodenya saja).
-                                        </small>
-                                    @else
-                                        <input class="form-control form-control-sm" name="options[{{ $attr[1] }}]" type="{{ $attr[2] }}"
-                                            value="{{ old("options.{$attr[1]}", $options[$attr[1]] ?? '') }}">
-                                    @endif
-                                </div>
-                            @endforeach
-
-                        </div>
-                    </div>
-                @endif
-
-                <div class="form-group mt-2 mb-2 text-right">
-                    <button type="submit" id="btn-save-tenant" class="btn btn-primary">
-                        <i class="fa fa-save"></i> <span class="text-save">Simpan Tenant & Admin</span>
-                    </button>
-                </div>
-            </form>
+        <div class="tnt-aksi">
+            @if($tenant && $tenant->id !== 1)<a href="{{ route('tenant.login', $tenant->id) }}" target="_blank" class="tnt-tombol">Masuk ke panelnya</a>@endif
+            <a wire:navigate href="{{ route('tenant.index') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar tenant</a>
         </div>
     </div>
+
+    <div id="ajax-alert-container"></div>
+    @include('cms::backend.layout.error')
+
+    <form id="form-tenant" autocomplete="off" action="{{ $tenant ? route('tenant.update', $tenant->id) : route('tenant.store') }}" method="post">
+        @csrf
+        @if($tenant) @method('PUT') @endif
+        <div class="tnt-atur">
+            <nav class="tnt-nav" aria-label="Bagian pengaturan tenant">
+                @foreach($bagian as $kunci => $nama)
+                    <button type="button" data-ke="{{ $kunci }}" class="{{ $loop->first ? 'kini' : '' }}" @if($loop->first) aria-current="true" @endif>{{ $nama }}</button>
+                @endforeach
+            </nav>
+            <div class="tnt-kotak">
+                <section class="tnt-bagian kini" data-bagian="website">
+                    <h2>Website</h2>
+                    <div class="tnt-kolom">
+                        <label for="tnt-name">Nama website</label>
+                        <input id="tnt-name" class="tnt-isian" name="name" type="text" maxlength="100" value="{{ old('name', $tenant->name ?? '') }}" required>
+                    </div>
+                    <div class="tnt-dua">
+                        <div class="tnt-kolom">
+                            <label for="tnt-domain">Domain</label>
+                            <input id="tnt-domain" class="tnt-isian" name="domain" type="text" maxlength="100" placeholder="sekolah.domainanda.com" value="{{ old('domain', $tenant->domain ?? '') }}" autocapitalize="none" spellcheck="false" required>
+                        </div>
+                        <div class="tnt-kolom">
+                            <label for="input_parked_domain">Domain sendiri (opsional)</label>
+                            <input class="tnt-isian" name="parked_domain" id="input_parked_domain" type="text" maxlength="100" placeholder="namasekolah.sch.id" value="{{ old('parked_domain', $options['parked_domain'] ?? '') }}" autocapitalize="none" spellcheck="false">
+                            @if(!empty($options['parked_domain']))
+                                <p class="tnt-redup"><span class="tnt-cap tnt-cap--{{ $statusDomain === 'verified' ? 'active' : 'suspended' }}">{{ ['verified' => 'Terverifikasi', 'pending' => 'Menunggu verifikasi', 'released' => 'Dilepas'][$statusDomain] ?? ucfirst($statusDomain) }}</span> {{ $options['parked_domain_verified_at'] ?? '' }}</p>
+                            @endif
+                        </div>
+                    </div>
+                    @unless($utama)
+                        <div class="tnt-kolom">
+                            <label for="tnt-kategori">Kategori</label>
+                            <select id="tnt-kategori" name="options[category]" class="tnt-isian">
+                                <option value="">Belum dipilih</option>
+                                @foreach(\Leazycms\Web\Support\SiteCategory::options([$kategoriTenant]) as $cat => $contoh)
+                                    <option value="{{ $cat }}" @selected($kategoriTenant === $cat)>{{ $cat }}{{ $contoh ? ' (' . $contoh . ')' : '' }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                        <div class="tnt-kolom">
+                            <span class="tnt-label">Status</span>
+                            <div class="tnt-pilihan tnt-pilihan--dua">
+                                @foreach(['active' => 'Website bisa dibuka.', 'maintenance' => 'Pengunjung melihat halaman perbaikan.', 'suspended' => 'Pengunjung melihat halaman ditangguhkan.', 'inactive' => 'Website tidak dilayani.'] as $kunci => $arti)
+                                    <label class="tnt-pilih"><input name="status" type="radio" value="{{ $kunci }}" @checked($statusKini === $kunci)><span><b>{{ \Leazycms\Web\Http\Controllers\TenantController::STATUSES[$kunci] }}</b><span class="tnt-redup">{{ $arti }}</span></span></label>
+                                @endforeach
+                            </div>
+                        </div>
+                    @endunless
+                </section>
+
+                <section class="tnt-bagian" data-bagian="tampilan">
+                    <h2>Tampilan</h2>
+                    <div class="tnt-kolom">
+                        <label for="theme-select">Template</label>
+                        <div id="theme-select-wrapper">
+                            <select class="tnt-isian" name="theme" id="theme-select" @required(!$temaKhusus)>
+                                <option value="">Pilih template</option>
+                                <option value="default" @selected($activeTheme == 'default')>Default</option>
+                                @if($activeTheme && $activeTheme != 'default' && !$themes->contains('path', $activeTheme))
+                                    <option value="{{ $activeTheme }}" selected>{{ Str::headline($activeTheme) }} (sedang dipakai)</option>
+                                @endif
+                                @foreach($themes as $row)
+                                    <option value="{{ $row->path }}" @selected($activeTheme == $row->path)>{{ $row->name }} ({{ $row->path }})</option>
+                                @endforeach
+                                <option value="__manual__">Tulis nama folder sendiri…</option>
+                            </select>
+                        </div>
+                        <div id="theme-manual-wrapper" style="display:none">
+                            <input type="text" class="tnt-isian" id="theme-manual-input" placeholder="websekolah" value="{{ $activeTheme }}" aria-label="Nama folder template" disabled>
+                            <p class="tnt-redup">Nama folder di <code>resources/views/template/</code>.</p>
+                        </div>
+                        <button type="button" id="toggle-theme-input" class="tnt-tautan mt-2"><span id="toggle-theme-text">Tulis nama folder</span></button>
+                    </div>
+                    <div class="tnt-izin">
+                        <label class="tnt-pilih"><input name="custom_theme" id="custom-theme-check" type="checkbox" value="1" @checked($temaKhusus)><span><b>Buat salinan khusus</b><span class="tnt-redup">Template disalin untuk tenant ini, sehingga bisa diubah tanpa memengaruhi tenant lain.</span></span></label>
+                        @unless($utama)
+                            @foreach(['can_edit_template' => ['Boleh mengedit template', 'Tenant bisa membuka editor template.'], 'can_upload_template' => ['Boleh mengunggah template', 'Tenant bisa memasang template dari berkas miliknya.']] as $nama => [$judul, $arti])
+                                <label class="tnt-pilih"><input type="hidden" name="options[{{ $nama }}]" value="N"><input name="options[{{ $nama }}]" type="checkbox" value="Y" @checked($menyala($nama, 'N'))><span><b>{{ $judul }}</b><span class="tnt-redup">{{ $arti }}</span></span></label>
+                            @endforeach
+                        @endunless
+                    </div>
+                </section>
+
+                @unless($utama)
+                <section class="tnt-bagian" data-bagian="akun">
+                    <h2>Akun admin</h2>
+                    <div class="tnt-dua">
+                        <div class="tnt-kolom"><label for="tnt-admin-name">Nama</label><input id="tnt-admin-name" class="tnt-isian" name="admin_name" type="text" maxlength="100" value="{{ old('admin_name', $admin->name ?? '') }}" required></div>
+                        <div class="tnt-kolom"><label for="tnt-admin-email">Email</label><input id="tnt-admin-email" class="tnt-isian" name="admin_email" type="email" value="{{ old('admin_email', $admin->email ?? '') }}" required></div>
+                    </div>
+                    <div class="tnt-kolom">
+                        <label for="admin_username">Username</label>
+                        <div class="tnt-gabung">
+                            <input class="tnt-isian" name="admin_username" id="admin_username" type="text" minlength="5" oninput="this.value=this.value.replace(/\s+/g,'').toLowerCase()" value="{{ old('admin_username', $admin->username ?? '') }}" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+                            <button type="button" class="tnt-tombol" onclick="generateUsername()">Buatkan</button>
+                        </div>
+                    </div>
+                    <div class="tnt-kolom">
+                        <label for="admin_password" id="label-admin-password">{{ $admin ? 'Password baru (kosongkan jika tidak diganti)' : 'Password' }}</label>
+                        <div class="tnt-gabung">
+                            <input type="password" id="admin_password" name="admin_password" class="tnt-isian" autocomplete="new-password" @required(!$admin)>
+                            <button type="button" class="tnt-tombol" onclick="generatePassword()">Buatkan</button>
+                            <button type="button" class="tnt-tombol tnt-tombol--ikon" onclick="togglePassword()" aria-label="Tampilkan atau sembunyikan password"><i class="fa fa-eye" aria-hidden="true"></i></button>
+                        </div>
+                        <p class="tnt-redup">Minimal 8 karakter, berisi huruf besar, huruf kecil, angka, dan salah satu simbol <code>$ @ ! % * ? &amp;</code>. Simbol lain ditolak.</p>
+                    </div>
+                </section>
+                @endunless
+
+                <section class="tnt-bagian" data-bagian="izin">
+                    <h2>Kapasitas & izin</h2>
+                    <div class="tnt-kolom">
+                        <label for="tnt-disk">Batas penyimpanan (MB)</label>
+                        <input id="tnt-disk" class="tnt-isian" name="disk_space" type="number" min="0" value="{{ old('disk_space', $tenant->disk_space ?? '') }}" style="max-width:220px">
+                        <p class="tnt-redup">Kosongkan atau isi 0 untuk tanpa batas.</p>
+                    </div>
+                    <div class="tnt-izin">
+                        @foreach($izin as [$nama, $judul, $arti, $bawaan, $tampil])
+                            @continue(!$tampil)
+                            <label class="tnt-pilih"><input type="hidden" name="options[{{ $nama }}]" value="0"><input name="options[{{ $nama }}]" type="checkbox" value="1" @checked($menyala($nama, $bawaan))><span><b>{{ $judul }}</b><span class="tnt-redup">{{ $arti }}</span></span></label>
+                        @endforeach
+                    </div>
+                </section>
+
+                <section class="tnt-bagian" data-bagian="fitur">
+                    <h2>Modul & plugin</h2>
+                    <div class="tnt-kolom">
+                        <span class="tnt-label">Sembunyikan modul</span>
+                        <p class="tnt-redup mb-2">Yang dicentang tidak tampil di panel tenant.</p>
+                        <div class="tnt-pilihan">
+                            @foreach($daftarModul as $kunci => $nama)
+                                <label class="tnt-pilih"><input type="checkbox" name="modules[]" value="{{ $kunci }}" @checked(in_array($kunci, $modulMati))><span>{{ $nama }}</span></label>
+                            @endforeach
+                        </div>
+                    </div>
+                    @if(!empty($availablePlugins) && count($availablePlugins))
+                        <h3>Plugin yang boleh dipakai</h3>
+                        <div class="tnt-pilihan">
+                            @foreach($availablePlugins as $pluginName)
+                                <label class="tnt-pilih"><input type="checkbox" name="plugins[]" value="{{ $pluginName }}" @checked(in_array($pluginName, old('plugins', $tenant->plugins ?? []) ?: []))><span>{{ Str::headline($pluginName) }}</span></label>
+                            @endforeach
+                        </div>
+                    @endif
+                </section>
+
+                @unless($utama)
+                <section class="tnt-bagian" data-bagian="seo">
+                    <h2>SEO</h2>
+                    @foreach([
+                        ['Alamat website', 'site_url', 'text', ''],
+                        ['Judul website', 'site_title', 'text', ''],
+                        ['Deskripsi website', 'site_description', 'text', ''],
+                        ['Kata kunci', 'site_meta_keyword', 'text', 'Pisahkan dengan koma.'],
+                        ['Deskripsi di hasil pencarian', 'site_meta_description', 'text', ''],
+                        ['Kode Google Analytics', 'google_analytics_code', 'text', ''],
+                        ['Kode verifikasi Google', 'google_verification_code', 'text', 'Tempel kodenya saja atau seluruh tag meta dari Google.'],
+                        ['Jumlah postingan per halaman', 'post_perpage', 'number', ''],
+                    ] as [$judul, $nama, $jenis, $bantu])
+                        <div class="tnt-kolom">
+                            <label for="tnt-{{ $nama }}">{{ $judul }}</label>
+                            <input id="tnt-{{ $nama }}" class="tnt-isian" name="options[{{ $nama }}]" type="{{ $jenis }}" value="{{ old("options.$nama", $options[$nama] ?? '') }}" @if($nama === 'google_verification_code') oninput="var m=this.value.match(/content=['&quot;]([^'&quot;]+)['&quot;]/i);if(m)this.value=m[1]" @endif>
+                            @if($bantu)<p class="tnt-redup">{{ $bantu }}</p>@endif
+                        </div>
+                    @endforeach
+                </section>
+                @endunless
+
+                <div class="tnt-simpan">
+                    <span class="tnt-redup" id="tnt-belum" hidden>Ada perubahan yang belum disimpan</span>
+                    <button type="submit" id="btn-save-tenant" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-save" aria-hidden="true"></i> <span class="text-save">{{ $tenant ? 'Simpan' : 'Buat tenant' }}</span></button>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var form = document.getElementById('form-tenant');
+    if (!form || form.dataset.siap) return;
+    form.dataset.siap = '1';
+    var belum = document.getElementById('tnt-belum');
+
+    form.bukaBagian = function (nama) {
+        form.querySelectorAll('.tnt-nav button').forEach(function (b) {
+            var kini = b.dataset.ke === nama;
+            b.classList.toggle('kini', kini);
+            if (kini) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+        });
+        form.querySelectorAll('.tnt-bagian').forEach(function (b) { b.classList.toggle('kini', b.dataset.bagian === nama); });
+    };
+    // Tandai bagian yang bermasalah, lalu buka yang pertama
+    form.tunjukkanSalah = function (isian) {
+        isian.forEach(function (el, i) {
+            var bagian = el.closest('.tnt-bagian');
+            if (!bagian) return;
+            form.querySelector('.tnt-nav [data-ke="' + bagian.dataset.bagian + '"]').classList.add('salah');
+            if (i === 0) form.bukaBagian(bagian.dataset.bagian);
+        });
+    };
+    form.querySelectorAll('.tnt-nav button').forEach(function (b) { b.addEventListener('click', function () { form.bukaBagian(b.dataset.ke); }); });
+
+    var salah = [];
+    form.addEventListener('invalid', function (e) {
+        salah.push(e.target);
+        if (salah.length === 1) {
+            form.bukaBagian(e.target.closest('.tnt-bagian').dataset.bagian);
+            setTimeout(function () { form.tunjukkanSalah(salah); salah = []; }, 0);
+        }
+    }, true);
+    form.addEventListener('input', function (e) {
+        belum.hidden = false;
+        var bagian = e.target.closest('.tnt-bagian');
+        if (bagian) form.querySelector('.tnt-nav [data-ke="' + bagian.dataset.bagian + '"]').classList.remove('salah');
+    });
+});
+</script>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const themeSelect = document.getElementById('theme-select');
+        const themeSelectWrapper = document.getElementById('theme-select-wrapper');
+        const themeManualInput = document.getElementById('theme-manual-input');
+        const themeManualWrapper = document.getElementById('theme-manual-wrapper');
+        const toggleThemeBtn = document.getElementById('toggle-theme-input');
+        const toggleThemeText = document.getElementById('toggle-theme-text');
+        const toggleThemeIcon = document.getElementById('toggle-theme-icon');
+        const btnSwitchSelect = document.getElementById('btn-switch-theme-select');
+        const customThemeCheck = document.getElementById('custom-theme-check');
+
+        let isManualMode = false;
+
+        function updateThemeRequired() {
+            const isCustomTheme = customThemeCheck && customThemeCheck.checked;
+            if (isManualMode) {
+                themeSelect.removeAttribute('required');
+                if (isCustomTheme) {
+                    themeManualInput.removeAttribute('required');
+                } else {
+                    themeManualInput.setAttribute('required', 'required');
+                }
+            } else {
+                themeManualInput.removeAttribute('required');
+                if (isCustomTheme) {
+                    themeSelect.removeAttribute('required');
+                } else {
+                    themeSelect.setAttribute('required', 'required');
+                }
+            }
+        }
+
+        function setMode(manual) {
+            isManualMode = manual;
+            if (isManualMode) {
+                themeSelectWrapper.style.display = 'none';
+                themeManualWrapper.style.display = 'block';
+
+                themeSelect.disabled = true;
+                themeSelect.removeAttribute('name');
+
+                themeManualInput.disabled = false;
+                themeManualInput.setAttribute('name', 'theme');
+
+                if (!themeManualInput.value && themeSelect.value && themeSelect.value !== '__manual__') {
+                    themeManualInput.value = themeSelect.value;
+                }
+
+                if (toggleThemeText) toggleThemeText.textContent = 'Pilih dari daftar';
+                if (toggleThemeIcon) toggleThemeIcon.className = 'fa fa-list';
+                themeManualInput.focus();
+            } else {
+                themeManualWrapper.style.display = 'none';
+                themeSelectWrapper.style.display = 'block';
+
+                themeManualInput.disabled = true;
+                themeManualInput.removeAttribute('name');
+
+                themeSelect.disabled = false;
+                themeSelect.setAttribute('name', 'theme');
+
+                if (themeSelect.value === '__manual__') {
+                    themeSelect.value = '';
+                }
+
+                if (themeManualInput.value) {
+                    const matchedOption = Array.from(themeSelect.options).find(opt => opt.value === themeManualInput.value);
+                    if (matchedOption) {
+                        themeSelect.value = themeManualInput.value;
+                    }
+                }
+
+                if (toggleThemeText) toggleThemeText.textContent = 'Tulis nama folder';
+                if (toggleThemeIcon) toggleThemeIcon.className = 'fa fa-pencil';
+            }
+            updateThemeRequired();
+        }
+
+        if (toggleThemeBtn) {
+            toggleThemeBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                setMode(!isManualMode);
+            });
+        }
+
+        if (btnSwitchSelect) {
+            btnSwitchSelect.addEventListener('click', function () {
+                setMode(false);
+            });
+        }
+
+        if (themeSelect) {
+            themeSelect.addEventListener('change', function () {
+                if (this.value === '__manual__') {
+                    setMode(true);
+                }
+            });
+        }
+
+        if (customThemeCheck) {
+            customThemeCheck.addEventListener('change', updateThemeRequired);
+        }
+
+        updateThemeRequired();
+    });
+</script>
 
     <script>
         function generatePassword() {
@@ -473,11 +415,6 @@
     @push('scripts')
         <script>
             $(document).ready(function () {
-                $('#select2').select2({
-                    tags: true,
-                    placeholder: 'Pilih Modul'
-                });
-
                 // AJAX Save Tenant Form
                 $('#form-tenant').on('submit', function (e) {
                     e.preventDefault();
@@ -488,11 +425,12 @@
                     let btnSave = $('#btn-save-tenant');
                     let textSave = btnSave.find('.text-save');
                     let iconSave = btnSave.find('i');
-                    let originalText = textSave.text() || 'Simpan Tenant & Admin';
+                    let originalText = textSave.text();
 
                     // Reset alert dan validasi
                     $('#ajax-alert-container').empty();
                     $('.is-invalid').removeClass('is-invalid');
+                    $(form).find('.salah').removeClass('salah');
                     $('.invalid-feedback-ajax').remove();
 
                     // Loading state
@@ -539,19 +477,21 @@
                                 }
 
                                 // Update judul halaman
-                                $('#page-title-text').html('<i class="fa fa-globe" aria-hidden="true"></i> Edit Tenant');
-                                document.title = 'Edit Tenant › Admin Panel';
+                                $('#page-title-text').text($('#tnt-name').val());
+                                document.title = 'Kelola Tenant › Admin Panel';
+                                textSave.text('Simpan');
 
                                 // Password admin menjadi opsional untuk update selanjutnya
                                 $('#admin_password').removeAttr('required');
                                 let passLabel = $('#label-admin-password');
                                 if (passLabel.length) {
-                                    passLabel.text('Password Admin (Kosongkan jika tidak ganti)');
+                                    passLabel.text('Password baru (kosongkan jika tidak diganti)');
                                 }
                             }
 
                             // Kosongkan kolom input password setelah berhasil disimpan demi keamanan
-                            $('#admin_password').val('');
+                            $('#admin_password').val('').attr('type', 'password');
+                            $('#tnt-belum').prop('hidden', true);
                         },
                         error: function (xhr) {
                             btnSave.prop('disabled', false);
@@ -565,22 +505,25 @@
                                 let firstErrorMsg = res.message || 'Harap periksa kembali input formulir.';
 
                                 $.each(errors, function (field, messages) {
-                                    let cleanField = field.replace(/\./g, '\\.');
-                                    let inputEl = $('[name="' + field + '"], [name="' + cleanField + '"]');
+                                    let namaIsian = field.split('.').map((b, i) => i ? '[' + b + ']' : b).join('');
+                                    let inputEl = $(form).find('[name="' + field + '"], [name="' + namaIsian + '"]').not('[type=hidden]');
 
                                     if (inputEl.length) {
                                         inputEl.addClass('is-invalid');
-                                        inputEl.first().after('<div class="invalid-feedback invalid-feedback-ajax d-block">' + messages[0] + '</div>');
+                                        let pesan = $('<div class="invalid-feedback invalid-feedback-ajax d-block"></div>').text(messages[0]);
+                                        let gabung = inputEl.first().closest('.tnt-gabung');
+                                        (gabung.length ? gabung : inputEl.first()).after(pesan);
                                     }
 
                                     $.each(messages, function (idx, err) {
-                                        errorListHtml += '<li>' + err + '</li>';
+                                        errorListHtml += '<li>' + $('<i>').text(err).html() + '</li>';
                                         if (idx === 0 && firstErrorMsg === res.message) {
                                             firstErrorMsg = err;
                                         }
                                     });
                                 });
                                 errorListHtml += '</ul>';
+                                form.tunjukkanSalah($(form).find('.is-invalid').get());
 
                                 $('#ajax-alert-container').html(
                                     '<div class="alert alert-dismissible alert-danger mb-3">' +

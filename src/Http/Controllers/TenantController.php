@@ -17,11 +17,12 @@ use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Models\Theme;
 use Leazycms\Web\Models\User;
 use Leazycms\Web\Support\SiteCategory;
-use Yajra\DataTables\DataTables;
 
 class TenantController extends Controller implements HasMiddleware
 {
     private const NO_CATEGORY = 'Tanpa Kategori';
+
+    public const STATUSES = ['active' => 'Aktif', 'maintenance' => 'Perbaikan', 'suspended' => 'Ditangguhkan', 'inactive' => 'Nonaktif'];
 
 
 
@@ -67,7 +68,7 @@ class TenantController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index()
+    public function index(Request $request)
     {
         $stats = \Illuminate\Support\Facades\DB::table('tenants')
             ->leftJoin('options', function ($join) {
@@ -83,146 +84,74 @@ class TenantController extends Controller implements HasMiddleware
             ->sortBy(fn ($item) => [$item->category === self::NO_CATEGORY, -$item->total, $item->category])
             ->values();
 
-        return view('cms::backend.tenants.index', compact('stats'));
+        $text = fn (string $key) => is_string($request->query($key)) ? trim($request->query($key)) : '';
+        $status = isset(self::STATUSES[$text('status')]) ? $text('status') : '';
+        $kategori = $text('kategori');
+        $cari = $text('cari');
+        $urut = in_array($text('urut'), ['terlama', 'nama'], true) ? $text('urut') : '';
+
+        $tenants = Tenant::query()
+            ->with(['options' => fn ($query) => $query->whereIn('name', ['category', 'template', 'parked_domain', 'parked_domain_status'])])
+            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($kategori !== '', fn ($query) => $this->whereCategory($query, $kategori))
+            ->when($cari !== '', function ($query) use ($cari) {
+                $like = '%' . addcslashes($cari, '%_\\') . '%';
+                $query->where(fn ($q) => $q->where('name', 'like', $like)
+                    ->orWhere('domain', 'like', $like)
+                    ->orWhereHas('options', fn ($o) => $o->where('name', 'parked_domain')->where('value', 'like', $like)));
+            })
+            ->when($urut === 'nama', fn ($query) => $query->orderBy('name'))
+            ->when($urut === 'terlama', fn ($query) => $query->oldest()->orderBy('id'))
+            ->when($urut === '', fn ($query) => $query->latest()->orderByDesc('id'))
+            ->paginate(20)
+            ->withQueryString();
+
+        // Pemakaian penyimpanan semua host diambil sekali, bukan satu query per baris
+        $usage = \Leazycms\FLC\Models\File::query()
+            ->selectRaw('host, COUNT(*) as total_files, SUM(file_size) as total_size')
+            ->groupBy('host')->toBase()->get()->keyBy('host');
+        foreach ($tenants as $tenant) {
+            $hosts = array_unique(array_filter([$tenant->domain, $tenant->options->firstWhere('name', 'parked_domain')?->value]));
+            $tenant->pakai = (int) $usage->only($hosts)->sum('total_size');
+            $tenant->berkas = (int) $usage->only($hosts)->sum('total_files');
+        }
+
+        return view('cms::backend.tenants.index', compact('stats', 'tenants', 'status', 'kategori', 'cari', 'urut') + [
+            'daftarStatus' => self::STATUSES,
+            'jumlah' => DB::table('tenants')->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
+            'totalPakai' => (int) $usage->sum('total_size'),
+            'ukuran' => function (int $bytes): string {
+                $unit = $bytes > 0 ? min(4, (int) floor(log($bytes, 1024))) : 0;
+
+                return rtrim(rtrim(number_format($bytes / 1024 ** $unit, 1, ',', '.'), '0'), ',') . ' ' . ['B', 'KB', 'MB', 'GB', 'TB'][$unit];
+            },
+        ]);
     }
 
-    public function datatable(Request $request)
+    private function whereCategory($query, string $category): void
     {
-        $data = Tenant::query()->with(['themeSelected', 'admin', 'options'])->latest();
-        return DataTables::of($data)
-            ->addIndexColumn()
-            ->addColumn('theme', function ($row) {
-                if ($row->custom_theme) {
-                    $customName = Str::upper(str_replace('-' . $row->id, '', $row->theme ?: ($row->options->where('name', 'template')->first()?->value ?? '')));
-                    return '<span class="text-primary">' . ($customName ?: '-') . ' (Custom)</span>';
-                }
+        if ($category === self::NO_CATEGORY) {
+            $query->whereDoesntHave('options', fn ($q) => $q->where('name', 'category')->where('value', '!=', ''));
 
-                $theme = $row->themeSelected?->path ?: ($row->options->where('name', 'template')->first()?->value ?: $row->theme);
+            return;
+        }
+        $query->whereHas('options', fn ($q) => $q->where('name', 'category')
+            ->whereIn('value', array_merge([$category], SiteCategory::storedNamesMatching($category))));
+    }
 
-                return !empty($theme) ? Str::upper($theme) : '-';
-            })
-            ->addColumn('admin', function ($row) {
-                return $row->admin?->name ?? '-';
-            })
-            ->addColumn('name', function ($row) {
-                $name = $row->name ?: '-';
-                $html = '<div class="font-weight-bold text-dark">' . e($name) . '</div>';
-                if ($row->created_at) {
-                    $createdAt = \Carbon\Carbon::parse($row->created_at);
-                    $fullDetail = $createdAt->translatedFormat('l, d F Y H:i:s');
-                    $dateStr = $createdAt->translatedFormat('d M Y, H:i');
-                    $diff = $createdAt->diffForHumans();
-                    $html .= '<div class="text-muted" style="font-size: 11px;" title="Waktu Dibuat: ' . e($fullDetail) . '">';
-                    $html .= '<i class="fa fa-clock-o text-secondary mr-1"></i>' . $dateStr . ' <span class="text-secondary">(' . $diff . ')</span>';
-                    $html .= '</div>';
-                }
-                return $html;
-            })
-            ->filterColumn('name', function ($query, $keyword) {
-                $query->where('name', 'like', "%{$keyword}%");
-            })
-            ->addColumn('category', function ($row) {
-                $category = SiteCategory::current($row->options->where('name', 'category')->first()?->value);
-                return $category !== '' ? '<span class="badge badge-info">' . e($category) . '</span>' : '-';
-            })
-            ->filterColumn('category', function ($query, $keyword) {
-                if (Str::lower($keyword) === Str::lower(self::NO_CATEGORY)) {
-                    return $query->whereDoesntHave('options', fn ($q) => $q->where('name', 'category')->where('value', '!=', ''));
-                }
-                $query->whereHas('options', function ($q) use ($keyword) {
-                    $q->where('name', 'category')->where(fn ($value) => $value
-                        ->whereIn('value', SiteCategory::storedNamesMatching($keyword))
-                        ->orWhere('value', 'like', "%{$keyword}%"));
-                });
-            })
-            ->filterColumn('theme', function ($query, $keyword) {
-                $query->where(function ($q) use ($keyword) {
-                    $q->where('theme', 'like', "%{$keyword}%")
-                        ->orWhereHas('options', function ($opt) use ($keyword) {
-                            $opt->where('name', 'template')->where('value', 'like', "%{$keyword}%");
-                        });
-                });
-            })
-            ->addColumn('action', function ($row) {
-                $btn = '<div class="btn-group">';
-                $btn .= '<a wire:navigate target="_blank" href="http://' . $row->domain . '" class="btn btn-info btn-sm" title="Kunjungi Website"><i class="fa fa-globe"></i></a>';
-                $btn .= $row->id !== 1 ? '<a target="_blank" href="' . route('tenant.login', $row->id) . '" class="btn btn-primary btn-sm " title="Auto Login ke Admin"> <i class="fa fa-sign-in"></i> </a>' : '';
-                $btn .= '<a wire:navigate href="' . route('tenant.edit', $row->id) . '" class="btn btn-warning btn-sm" title="Edit Tenant"><i class="fa fa-edit"></i></a>';
-                $btn .= $row->id !== 1 ? '<button  onclick="deleteAlert(\'' . route('tenant.destroy', $row->id) . '\')" class="btn btn-danger btn-sm " title="Hapus Tenant"><i class="fa fa-trash"></i></button>' : '';
-                $btn .= '</div>';
-                return $btn;
-            })
-            ->addColumn('status', function ($row) {
-                $badges = [
-                    'active' => '<span class="badge badge-success">Aktif</span>',
-                    'inactive' => '<span class="badge badge-danger">Nonaktif</span>',
-                    'suspended' => '<span class="badge badge-warning">Suspended</span>',
-                    'maintenance' => '<span class="badge badge-danger">Maintenance</span>',
-                ];
+    /** Ubah status langsung dari daftar, tanpa membuka formulir. */
+    public function status(Request $request, Tenant $tenant)
+    {
+        abort_if($tenant->id == 1, 422, 'Status website utama tidak bisa diubah.');
+        $status = $request->validate(['status' => ['required', Rule::in(array_keys(self::STATUSES))]])['status'];
+        $tenant->update(['status' => $status]);
 
-                return $badges[$row->status] ?? '-';
-            })
-            ->addColumn('resource', function ($row) {
-                $tenantHosts = [$row->domain];
-                if (class_exists(\Leazycms\Web\Models\Option::class)) {
-                    $parkedDomain = \Illuminate\Support\Facades\Cache::rememberForever("tenant:{$row->id}:parked_domain", function () use ($row) {
-                        return \Leazycms\Web\Models\Option::withoutGlobalScope('tenant')
-                            ->where('tenant_id', $row->id)
-                            ->where('name', 'parked_domain')
-                            ->value('value');
-                    });
-                    if (!empty($parkedDomain)) {
-                        $tenantHosts[] = $parkedDomain;
-                    }
-                }
+        $parked = DB::table('options')->where('tenant_id', $tenant->id)->where('name', 'parked_domain')->value('value');
+        foreach (array_filter([$tenant->domain, $parked]) as $host) {
+            Cache::forget("tenant:{$host}");
+        }
 
-                $fileStats = \Leazycms\FLC\Models\File::whereIn('host', array_values(array_unique($tenantHosts)))
-                    ->selectRaw('COUNT(id) as total_files, SUM(file_size) as total_size')
-                    ->first();
-                $totalSize = $fileStats->total_size ?? 0;
-                $fileCount = $fileStats->total_files ?? 0;
-
-                $formattedSize = '0 B';
-                if ($totalSize > 0) {
-                    $units = ['B', 'KB', 'MB', 'GB', 'TB'];
-                    $power = floor(log($totalSize, 1024));
-                    $formattedSize = number_format($totalSize / pow(1024, $power), 2, '.', ',') . ' ' . $units[$power];
-                }
-
-                $html = '<div style="font-size:12px; min-width:120px;">';
-                $html .= '<span class="badge badge-info mb-1"><i class="fa fa-hdd-o"></i> ' . $formattedSize . '</span> ';
-                $html .= '<span class="badge badge-secondary mb-1"><i class="fa fa-file-o"></i> ' . number_format($fileCount) . ' file</span>';
-
-                $limitMB = $row->disk_space;
-                if ($limitMB > 0) {
-                    $limitBytes = $limitMB * 1024 * 1024;
-                    $percentage = round(($totalSize / $limitBytes) * 100, 1);
-                    // Cap percentage at 100 for the progress bar width, but show actual if over 100%
-                    $barWidth = min(100, $percentage);
-                    $color = $percentage > 90 ? 'danger' : ($percentage > 75 ? 'warning' : 'success');
-
-                    $html .= '<div class="progress mt-1" style="height: 6px; border-radius: 3px;">';
-                    $html .= '<div class="progress-bar bg-' . $color . '" role="progressbar" style="width: ' . $barWidth . '%;"></div>';
-                    $html .= '</div>';
-                    $html .= '<small class="text-muted d-block mt-1">' . $percentage . '% of ' . $limitMB . ' MB</small>';
-                }
-
-                $html .= '</div>';
-
-                return $html;
-            })
-            ->editColumn('domain', function ($row) {
-                $html = '<div><a href="http://' . $row->domain . '" target="_blank" class="font-weight-bold text-dark">' . $row->domain . '</a></div>';
-                $parked = $row->options->where('name', 'parked_domain')->first()?->value;
-                if ($parked) {
-                    $status = $row->options->where('name', 'parked_domain_status')->first()?->value ?? 'verified';
-                    $badgeClass = $status === 'verified' ? 'badge-success' : ($status === 'pending' ? 'badge-warning' : 'badge-secondary');
-                    $html .= '<div class="mt-1"><a href="http://' . $parked . '" target="_blank" class="text-primary small" style="text-decoration:none;"><i class="fa fa-globe"></i> ' . $parked . '</a> <span class="badge ' . $badgeClass . '" style="font-size:10px;">' . ucfirst($status) . '</span></div>';
-                }
-                return $html;
-            })
-            ->rawColumns(['action', 'status', 'theme', 'resource', 'category', 'domain', 'name'])
-            ->toJson();
+        return response()->json(['message' => $tenant->name . ' sekarang berstatus ' . self::STATUSES[$status] . '.']);
     }
 
     public function create()
@@ -829,7 +758,7 @@ class TenantController extends Controller implements HasMiddleware
     public function destroy(Tenant $tenant)
     {
         if ($tenant->id == 1) {
-            return response()->json(['success' => 'Tenant utama tidak dapat dihapus']);
+            return response()->json(['message' => 'Website utama tidak bisa dihapus.'], 422);
         }
         $domain = $tenant->domain;
         $tenantId = $tenant->id;
@@ -998,7 +927,7 @@ class TenantController extends Controller implements HasMiddleware
 
         $logoPreviewHtml = '';
         if ($masterBrandLogo) {
-            $logoUrl = $masterBrandLogo;
+            $logoUrl = str_contains($masterBrandLogo, '/') ? $masterBrandLogo : '/media/' . $masterBrandLogo;
             $logoPreviewHtml = '
             <div class="mb-2 p-2 bg-light rounded text-center" id="brandLogoPreviewWrapper" style="border: 1px dashed #ccc;">
                 <img src="' . e($logoUrl) . '" alt="Brand Logo" style="max-height: 48px; max-width: 150px; object-fit: contain;">
@@ -1025,7 +954,7 @@ class TenantController extends Controller implements HasMiddleware
             <div class="form-group mb-2">
                 <label class="font-weight-bold mb-1">Brand Logo / Icon Master</label>
                 ' . $logoPreviewHtml . '
-                <input value="' . $logoUrl . '" type="text" name="brand_logo" id="brandLogoFileInput" class="form-control-file form-control-sm" placeholder="URL atau path gambar..." onchange="let v=this.value.trim(); if(v && !v.match(/\.(webp|ico|gif|png)$/i)){ alert(\'Format didukung hanya .webp, .ico, .gif, atau .png!\'); this.value=\'\'; }">
+                <input value="' . e($masterBrandLogo) . '" type="text" name="brand_logo" id="brandLogoFileInput" class="form-control-file form-control-sm" placeholder="URL atau path gambar..." onchange="let v=this.value.trim(); if(v && !v.match(/\.(webp|ico|gif|png)$/i)){ alert(\'Format didukung hanya .webp, .ico, .gif, atau .png!\'); this.value=\'\'; }">
                 <small class="text-muted">Format didukung: PNG, GIF, WEBP, ICO (Rasio 1:1 atau proporsional logo).</small>
             </div>
         </form>
