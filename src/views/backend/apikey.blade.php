@@ -35,7 +35,7 @@
 
                 <!-- Tombol Generate -->
 
-                    <button type="submit" class="btn btn-primary" onclick="return confirm('Generate ulang KEY ?')">
+                    <button type="submit" class="btn btn-primary" onclick="return confirm('Buat ulang API key? Key lama tidak bisa dipakai lagi.')">
                         <i class="fa fa-refresh"></i> Regenerate Key
                     </button>
                 </form>
@@ -64,7 +64,7 @@
         document.getElementById('copyApiKey').addEventListener('click', function () {
             let input = document.getElementById('apiKey');
             navigator.clipboard.writeText(input.value).then(() => {
-                alert("API Key berhasil dicopy!");
+                kabari('API key disalin.', 'success');
             });
         });
     </script>

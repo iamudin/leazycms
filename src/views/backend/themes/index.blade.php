@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', function () {
     akar.dataset.siapTema = '1';
     $(akar).on('click', '[data-perbarui]', function () {
         var b = this, n = +b.dataset.pakai;
-        swal({ title: 'Perbarui ' + b.dataset.nama + '?', text: 'Berkasnya diganti dengan versi terbaru dari GitHub.' + (n ? ' ' + n + ' website yang memakainya langsung ikut berubah.' : '') + ' Perubahan yang dibuat langsung di server hilang dari template, tetapi versi lamanya disimpan di cadangan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, perbarui', cancelButtonText: 'Batal' }, function (ya) {
+        konfirmasi({ title: 'Perbarui ' + b.dataset.nama + '?', text: 'Berkasnya diganti dengan versi terbaru dari GitHub.' + (n ? ' ' + n + ' website yang memakainya langsung ikut berubah.' : '') + ' Perubahan yang dibuat langsung di server hilang dari template, tetapi versi lamanya disimpan di cadangan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, perbarui', cancelButtonText: 'Batal' }, function (ya) {
             if (!ya) return;
             var i = b.querySelector('i');
             b.disabled = true;

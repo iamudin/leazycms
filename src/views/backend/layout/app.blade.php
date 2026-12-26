@@ -555,41 +555,19 @@
     <script>
     function confirmLogout(event) {
         event.preventDefault();
-        swal(
-            {
-                title: "Anda yakin ingin keluar?",
-                text: "Anda akan mengakhiri sesi ini.",
-                type: "warning",
-                showCancelButton: true,
-                confirmButtonText: "Ya, Keluar!",
-                cancelButtonText: "Batal",
-                closeOnConfirm: false
-            },
-            function (isConfirm) {
-                if (isConfirm) {
-                    swal({
-                        title: "Terima kasih!",
-                        text: "Sampai jumpa kembali.",
-                        type: "success",
-                        showConfirmButton: false,
-                        timer: 1500
-                    });
-                    setTimeout(function() {
-                        var f=document.createElement('form');
-                        f.method='POST';
-                        f.action='{{ route('logout') }}';
-                        f.style.display='none';
-                        var t=document.createElement('input');
-                        t.type='hidden';
-                        t.name='_token';
-                        t.value='{{ csrf_token() }}';
-                        f.appendChild(t);
-                        document.body.appendChild(f);
-                        f.submit();
-                    }, 1000);
-                }
-            }
-        );
+        konfirmasi({ title: 'Keluar dari akun ini?', confirmButtonText: 'Ya, keluar' }, function (ya) {
+            if (!ya) return;
+            var f = document.createElement('form'), t = document.createElement('input');
+            f.method = 'POST';
+            f.action = '{{ route('logout') }}';
+            f.style.display = 'none';
+            t.type = 'hidden';
+            t.name = '_token';
+            t.value = '{{ csrf_token() }}';
+            f.appendChild(t);
+            document.body.appendChild(f);
+            f.submit();
+        });
     }
     </script>
     @if($cmsSpa)

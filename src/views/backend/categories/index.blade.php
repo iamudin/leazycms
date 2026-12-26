@@ -340,15 +340,13 @@
 
                         if (ids.length === 0) return;
 
-                        swal({
-                            title: 'Hapus ' + ids.length + ' Kategori?',
+                        konfirmasi({
+                            title: 'Hapus ' + ids.length + ' kategori?',
                             text: 'Kategori yang dipilih (dengan 0 data terkait) akan dihapus permanen.',
                             type: 'warning',
                             showCancelButton: true,
-                            confirmButtonText: 'Ya, Hapus Semua!',
-                            cancelButtonText: 'Batalkan',
-                            closeOnConfirm: false,
-                            closeOnCancel: true
+                            confirmButtonText: 'Ya, hapus',
+                            cancelButtonText: 'Batal'
                         }, function (isConfirm) {
                             if (isConfirm) {
                                 $.ajax({
@@ -359,14 +357,14 @@
                                         ids: ids
                                     },
                                     success: function (res) {
-                                        swal('Berhasil!', res.message, 'success');
+                                        kabari(res.message, 'success');
                                         setTimeout(function () {
                                             location.reload();
                                         }, 800);
                                     },
                                     error: function (xhr) {
                                         var msg = xhr.responseJSON ? xhr.responseJSON.message : 'Terjadi kesalahan.';
-                                        swal('Gagal!', msg, 'error');
+                                        kabari(msg, 'danger');
                                     }
                                 });
                             }

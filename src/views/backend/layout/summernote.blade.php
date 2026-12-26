@@ -1105,7 +1105,7 @@
                     if (typeof notif === 'function') {
                         notif('Harap tunggu, gambar masih dalam proses upload!', 'warning');
                     } else {
-                        alert('Harap tunggu, gambar masih dalam proses upload!');
+                        kabari('Harap tunggu, gambar masih dalam proses upload!', 'warning');
                     }
                     return false;
                 }
@@ -1167,7 +1167,7 @@
         $('#btnGenerateAI').on('click', async function () {
             let prompt = $('#aiPrompt').val().trim();
             if (!prompt) {
-                alert("Masukkan prompt terlebih dahulu!");
+                kabari("Masukkan prompt terlebih dahulu!", 'warning');
                 return;
             } else {
                 $('#btnGenerateAI').attr('disabled', true);
@@ -1945,7 +1945,7 @@
                             let $link = $(link).closest('a');
 
                             if (!$link.length) {
-                                alert('Bukan link');
+                                kabari('Bukan link', 'warning');
                                 return;
                             }
 
@@ -1955,7 +1955,7 @@
                             let allowed = @json(flc_ext());
 
                             if (!allowed.includes(fileExt)) {
-                                alert('Hanya untuk hapus link file');
+                                kabari('Hanya untuk hapus link file', 'warning');
                                 return;
                             }
 
@@ -1979,7 +1979,7 @@
                         click: function () {
 
                             if (!currentImage || !currentImage.length) {
-                                alert('Klik gambar dulu');
+                                kabari('Klik gambar dulu', 'warning');
                                 return;
                             }
 
@@ -2252,7 +2252,7 @@
             $('#embed-height').val('500px');
             $('#embed-style-attr').val('');
         } else {
-            alert("Please enter a URL.");
+            kabari("Please enter a URL.", 'warning');
         }
     });
 

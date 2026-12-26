@@ -117,7 +117,7 @@ document.addEventListener('DOMContentLoaded', function () {
         b.addEventListener('click', function () {
             var ubah = function () { return kirim(b.dataset.url, { status: b.dataset.status }).done(function (r) { notif(r.message, 'success'); muat(); }).fail(function (x) { notif(akar.pesan(x), 'danger'); }); };
             if (b.dataset.status === 'active') return ubah();
-            swal({ title: 'Blokir ' + b.dataset.nama + '?', text: 'Akun ini langsung keluar dan tidak bisa masuk sampai diaktifkan lagi. Kontennya tetap tampil.', type: 'warning', showCancelButton: true, confirmButtonText: 'Blokir', cancelButtonText: 'Batal' }, function (ya) { if (ya) ubah(); });
+            konfirmasi({ title: 'Blokir ' + b.dataset.nama + '?', text: 'Akun ini langsung keluar dan tidak bisa masuk sampai diaktifkan lagi. Kontennya tetap tampil.', type: 'warning', showCancelButton: true, confirmButtonText: 'Blokir', cancelButtonText: 'Batal' }, function (ya) { if (ya) ubah(); });
         });
     });
 

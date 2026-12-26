@@ -204,14 +204,13 @@ $(function () {
 
   // Batalkan Sinkronisasi
   $('#btn-sync-abort, #btn-dock-cancel').on('click', function () {
-    swal({
+    konfirmasi({
       title: "Batalkan Sinkronisasi?",
       text: "Proses sinkronisasi akan dihentikan. Data yang sudah tersimpan tetap dipertahankan.",
       type: "warning",
       showCancelButton: true,
       confirmButtonText: "Ya, Batalkan",
-      cancelButtonText: "Lanjutkan",
-      closeOnConfirm: true
+      cancelButtonText: "Lanjutkan"
     }, function (isConfirm) {
       if (isConfirm) {
         syncState.isCancelled = true;
@@ -478,12 +477,7 @@ $(function () {
       $('#sync-floating-dock').fadeOut();
     }
     $('#syncDummyModal').modal('hide');
-    swal({
-      title: "Sinkronisasi Terhenti",
-      text: errorMsg + "\n\nCatatan: Data yang sudah tersimpan (" + syncState.processedCount + " data) tidak hilang. Anda dapat menekan tombol Sinkronkan Data Dummy lagi untuk melanjutkan sisa data yang belum tersinkron.",
-      type: "warning",
-      confirmButtonText: "Mengerti"
-    });
+    kabari('Sinkronisasi terhenti: ' + errorMsg + ' ' + syncState.processedCount + ' data yang sudah tersimpan tidak hilang. Tekan Sinkronkan lagi untuk melanjutkan sisanya.', 'danger');
 
     if ($.fn.DataTable && $.fn.DataTable.isDataTable('.datatable')) {
       $('.datatable').DataTable().ajax.reload(null, false);

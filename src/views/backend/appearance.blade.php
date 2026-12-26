@@ -261,7 +261,7 @@
                 f.addEventListener('submit', function (e) {
                     if (f.dataset.yakin) return;
                     e.preventDefault();
-                    swal({ title: f.dataset.tanya, text: f.dataset.teks + (alat.ubah ? ' Pengaturan yang belum disimpan akan hilang.' : ''), type: 'warning', showCancelButton: true, confirmButtonText: f.dataset.ya, cancelButtonText: 'Batal' }, function (ya) {
+                    konfirmasi({ title: f.dataset.tanya, text: f.dataset.teks + (alat.ubah ? ' Pengaturan yang belum disimpan akan hilang.' : ''), type: 'warning', showCancelButton: true, confirmButtonText: f.dataset.ya, cancelButtonText: 'Batal' }, function (ya) {
                         if (!ya) return;
                         f.dataset.yakin = '1';
                         alat.ubah = false;

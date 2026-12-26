@@ -36,7 +36,7 @@
         form.querySelectorAll('[data-bahaya] input').forEach(function (i) {
             i.addEventListener('change', function () {
                 var tadi = alat.ubah;
-                swal({ title: (i.checked ? 'Nyalakan ' : 'Matikan ') + i.closest('label').querySelector('b').textContent.toLowerCase() + '?', text: i.closest('label').dataset.bahaya + ' Berlaku setelah Anda klik Simpan pengaturan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, lanjutkan', cancelButtonText: 'Batal' }, function (ya) { if (!ya) { i.checked = !i.checked; alat.tandai(tadi); } });
+                konfirmasi({ title: (i.checked ? 'Nyalakan ' : 'Matikan ') + i.closest('label').querySelector('b').textContent.toLowerCase() + '?', text: i.closest('label').dataset.bahaya + ' Berlaku setelah Anda klik Simpan pengaturan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, lanjutkan', cancelButtonText: 'Batal' }, function (ya) { if (!ya) { i.checked = !i.checked; alat.tandai(tadi); } });
             });
         });
 

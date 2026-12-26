@@ -189,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function () {
     daftar.querySelectorAll('[data-status]').forEach(function (tombol) {
         tombol.addEventListener('click', function () {
             var d = tombol.dataset;
-            swal({
+            konfirmasi({
                 title: 'Ubah status menjadi ' + d.namaStatus + '?',
                 text: d.nama + (d.status === 'active' ? ' akan bisa dibuka lagi.' : ' tidak akan bisa dibuka pengunjung.'),
                 type: 'warning', showCancelButton: true, confirmButtonText: 'Ubah status', cancelButtonText: 'Batal'

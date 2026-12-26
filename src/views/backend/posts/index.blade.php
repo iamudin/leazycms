@@ -861,20 +861,12 @@
           var dilewati = selectedPostIds.size - selectedIds.length;
 
           if (selectedIds.length === 0) {
-            if (typeof swal === 'function') {
-              swal("Perhatian", "Pilih data terlebih dahulu melalui checkbox!", "warning");
-            } else {
-              alert("Pilih data terlebih dahulu melalui checkbox!");
-            }
+            kabari('Centang datanya dulu.', 'warning');
             return;
           }
 
           if (!action) {
-            if (typeof swal === 'function') {
-              swal("Perhatian", "Silakan pilih tindakan yang ingin dilakukan!", "warning");
-            } else {
-              alert("Silakan pilih tindakan yang ingin dilakukan!");
-            }
+            kabari('Pilih tindakannya dulu.', 'warning');
             return;
           }
 
@@ -882,7 +874,7 @@
           var actionLabel = action === 'delete' ? (diSampah ? 'Hapus permanen' : 'Hapus') : ((diSampah ? 'Pulihkan dan ' : '') + (action === 'draft' ? 'jadikan draf' : 'terbitkan'));
           actionLabel = actionLabel.charAt(0).toUpperCase() + actionLabel.slice(1);
 
-          swal(
+          konfirmasi(
             {
               title: actionLabel + " " + selectedIds.length + " data terpilih?",
               text: (action === 'delete' ? (diSampah ? "Data tidak bisa dikembalikan lagi. " : "Data dipindahkan ke Sampah dan masih bisa dipulihkan. ") : "") + (dilewati ? dilewati + " data lain yang dipilih dilewati karena tidak perlu diubah atau belum berjudul." : "Termasuk yang dipilih di halaman lain."),
@@ -890,8 +882,6 @@
               showCancelButton: true,
               confirmButtonText: "Ya, lanjutkan",
               cancelButtonText: "Batal",
-              closeOnConfirm: true,
-              closeOnCancel: true,
             },
             function (isConfirm) {
               if (isConfirm) {

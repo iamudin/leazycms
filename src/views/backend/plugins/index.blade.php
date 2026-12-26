@@ -120,7 +120,7 @@
                 Livewire.navigate(location.href, { preserveScroll: true });
             };
             var tanya = function (judul, teks, ya, lanjut, batal) {
-                swal({ title: judul, text: teks, type: 'warning', showCancelButton: true, confirmButtonText: ya, cancelButtonText: 'Batal' }, function (ok) { ok ? lanjut() : (batal && batal()); });
+                konfirmasi({ title: judul, text: teks, type: 'warning', showCancelButton: true, confirmButtonText: ya, cancelButtonText: 'Batal' }, function (ok) { ok ? lanjut() : (batal && batal()); });
             };
 
             var buka = document.getElementById('plg-buka'), panel = document.getElementById('plg-unggah'), form = panel.querySelector('form'), pasang = document.getElementById('plg-pasang');

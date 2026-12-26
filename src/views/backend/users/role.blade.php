@@ -87,7 +87,7 @@ document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('usr-baru').addEventListener('tersimpan', function () { $('#usr-tambah').modal('hide'); });
     var buang = document.getElementById('usr-buang');
     if (buang) buang.addEventListener('click', function () {
-        swal({ title: {{ Js::from('Hapus role ' . Str::headline($pilih) . '?') }}, text: 'Role yang masih dipakai pengguna tidak bisa dihapus.', type: 'warning', showCancelButton: true, confirmButtonText: 'Hapus role', cancelButtonText: 'Batal' }, function (ya) {
+        konfirmasi({ title: {{ Js::from('Hapus role ' . Str::headline($pilih) . '?') }}, text: 'Role yang masih dipakai pengguna tidak bisa dihapus.', type: 'warning', showCancelButton: true, confirmButtonText: 'Hapus role', cancelButtonText: 'Batal' }, function (ya) {
             if (ya) $.ajax({ url: '{{ route('role.hapus') }}', method: 'POST', data: { _token: '{{ csrf_token() }}', _method: 'DELETE', level: {{ Js::from($pilih) }} }, headers: { Accept: 'application/json' } }).done(function (r) { notif(r.message, 'success'); akar.pergi(r.tujuan); }).fail(function (x) { notif(akar.pesan(x), 'danger'); });
         });
     });

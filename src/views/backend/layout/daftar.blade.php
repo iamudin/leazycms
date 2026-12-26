@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', function () {
         var ids = massal ? dipilih().filter(function () { return !b.dataset.untuk || (' ' + this.dataset.keadaan + ' ').indexOf(' ' + b.dataset.untuk + ' ') > -1; }).map(function () { return this.value; }).get() : [b.dataset.id];
         if (!ids.length) return;
         if (!b.dataset.tanya) return tindak(b.dataset.aksi, ids);
-        swal({ title: b.dataset.tanya.replace(':n', ids.length), text: b.dataset.teks || '', type: 'warning', showCancelButton: true, confirmButtonText: b.dataset.ya || 'Ya, hapus', cancelButtonText: 'Batal' }, function (ya) { if (ya) tindak(b.dataset.aksi, ids); });
+        konfirmasi({ title: b.dataset.tanya.replace(':n', ids.length), text: b.dataset.teks || '', type: 'warning', showCancelButton: true, confirmButtonText: b.dataset.ya || 'Ya, hapus', cancelButtonText: 'Batal' }, function (ya) { if (ya) tindak(b.dataset.aksi, ids); });
     });
     $akar.on('change', '.pos-saklar input[data-id]', function () { this.disabled = true; tindak(this.checked ? 'publish' : 'draft', [this.dataset.id]); });
 

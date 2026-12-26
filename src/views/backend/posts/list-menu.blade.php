@@ -717,7 +717,7 @@
       var $parentLi = $('.menu-id-' + parentId);
       var currentLevel = $parentLi.parents('ol.dd-list').length;
       if (currentLevel >= 5) {
-        alert('Maksimal sub menu hanya dapat ditambahkan sampai level 4!');
+        kabari('Sub menu paling dalam sampai tingkat 4.', 'warning');
         return;
       }
     }
@@ -765,7 +765,8 @@
   }
 
   function del_menu(id) {
-    if (confirm('Yakin ingin menghapus menu ini beserta sub menunya jika ada?')) {
+    konfirmasi({ title: 'Hapus menu ini?', text: 'Sub menu di dalamnya ikut terhapus.', confirmButtonText: 'Ya, hapus' }, function (ya) {
+      if (!ya) return;
       var $li = $('.menu-id-' + id);
       var $parentLi = $li.closest('ol.dd-list').closest('li.dd-item');
 
@@ -783,7 +784,7 @@
       $('#nestable3').nestable({
         group: 1
       }).change();
-    }
+    });
   }
 
   function setmenu() {
@@ -915,7 +916,7 @@
   function saveMenuModal(btn) {
     var name = $('.name').val().trim();
     if (!name) {
-      alert('Nama menu tidak boleh kosong!');
+      kabari('Isi nama menunya dulu.', 'warning');
       $('.name').focus();
       return;
     }
@@ -973,11 +974,9 @@
         let errors = xhr.responseJSON ? xhr.responseJSON.errors : null;
         if (errors) {
           let firstError = Object.values(errors)[0][0];
-          if (typeof notif === 'function') notif(firstError, 'error');
-          else alert(firstError);
+          kabari(firstError, 'danger');
         } else {
-          if (typeof notif === 'function') notif('Terjadi kesalahan saat menyimpan menu', 'error');
-          else alert('Terjadi kesalahan saat menyimpan menu');
+          kabari('Menu gagal disimpan. Coba lagi.', 'danger');
         }
       }
     });

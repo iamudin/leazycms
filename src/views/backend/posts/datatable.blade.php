@@ -307,13 +307,13 @@ window.addEventListener('DOMContentLoaded', function () {
     $('.datatable').on('click', '[data-pulihkan]', function (e) {
         e.preventDefault();
         var url = this.href;
-        swal({ title: 'Pulihkan data ini?', text: 'Data kembali ke daftar sebagai draf.', type: 'info', showCancelButton: true, confirmButtonText: 'Ya, pulihkan', cancelButtonText: 'Batal' }, function (ya) { if (ya) location.href = url; });
+        konfirmasi({ title: 'Pulihkan data ini?', text: 'Data kembali ke daftar sebagai draf.', type: 'info', showCancelButton: true, confirmButtonText: 'Ya, pulihkan', cancelButtonText: 'Batal' }, function (ya) { if (ya) location.href = url; });
     });
     $('.datatable').on('click keydown', '[data-hapus]', function (e) {
         if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
         var url = this.dataset.hapus, permanen = 'permanen' in this.dataset;
-        swal({
+        konfirmasi({
             title: permanen ? 'Hapus permanen?' : 'Pindahkan ke Sampah?',
             text: (this.dataset.nama || 'Data tanpa judul') + (permanen ? '. Data dan berkasnya tidak bisa dikembalikan.' : '. Data masih bisa dipulihkan dari tab Sampah.'),
             type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal'
@@ -400,7 +400,7 @@ window.addEventListener('DOMContentLoaded', function () {
             },
             error: function (xhr) {
                 let msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : "Gagal update data!";
-                alert(msg);
+                kabari(msg, 'danger');
                 updatingCustomToggle = true;
                 $el.bootstrapToggle('toggle');
                 updatingCustomToggle = false;
@@ -643,11 +643,7 @@ window.addEventListener('DOMContentLoaded', function () {
             error: function (xhr) {
                 $btn.prop('disabled', false).html('<i class="fa fa-check mr-1"></i> Update Tanggal');
                 var msg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : "Gagal menyimpan tanggal!";
-                if (typeof notif === 'function') {
-                    notif(msg, 'danger');
-                } else {
-                    alert(msg);
-                }
+                kabari(msg, 'danger');
             }
         });
     });

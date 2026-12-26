@@ -31,7 +31,7 @@
             var d = e.detail || {};
             if (d.history || !d.url || !belumDisimpan()) return;
             e.preventDefault();
-            swal({ title: 'Tinggalkan halaman ini?', text: 'Perubahan yang belum disimpan akan hilang.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, tinggalkan', cancelButtonText: 'Tetap di sini' }, function (ya) {
+            konfirmasi({ title: 'Tinggalkan halaman ini?', text: 'Perubahan yang belum disimpan akan hilang.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, tinggalkan', cancelButtonText: 'Tetap di sini' }, function (ya) {
                 if (ya) { tersimpan = ubah; hapusCadangan(); Livewire.navigate(String(d.url)); }
             });
         });
@@ -248,7 +248,7 @@
 
         $('#frm-hapus').on('click', function () {
             var url = this.dataset.url;
-            swal({ title: 'Pindahkan ke Sampah?', text: 'Data hilang dari website, tetapi masih bisa dipulihkan dari Sampah.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal' }, function (ya) {
+            konfirmasi({ title: 'Pindahkan ke Sampah?', text: 'Data hilang dari website, tetapi masih bisa dipulihkan dari Sampah.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal' }, function (ya) {
                 if (!ya) return;
                 $.post(url, { _token: '{{ csrf_token() }}', _method: 'delete' }).done(function () { tersimpan = ubah; location.href = document.getElementById('frm-kembali').href; })
                     .fail(function (x) { notif(x.status === 403 ? 'Anda tidak punya izin menghapus data ini.' : 'Data gagal dihapus.', 'danger'); });

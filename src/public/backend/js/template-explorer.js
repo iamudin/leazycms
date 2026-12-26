@@ -26,6 +26,7 @@
     var openKey = 'lz-files-open:' + root.dataset.template;
     var scrollKey = 'lz-files-scroll:' + root.dataset.template;
     var openBeforeSearch = null;
+    var leaving = false;
 
     function store(storage, key, value) {
         try {
@@ -349,9 +350,18 @@
 
     /* Navigasi tanpa muat ulang (SPA) tidak memicu beforeunload. */
     document.addEventListener('livewire:navigate', function (event) {
-        if (isDirty() && !event.defaultPrevented && !window.confirm('Perubahan di berkas ini belum disimpan. Tetap pindah halaman?')) {
-            event.preventDefault();
+        var detail = event.detail || {};
+
+        if (leaving || detail.history || !detail.url || !isDirty() || event.defaultPrevented || !document.contains(root)) {
+            return;
         }
+        event.preventDefault();
+        window.konfirmasi({ title: 'Tinggalkan halaman ini?', text: 'Perubahan di berkas ini belum disimpan dan akan hilang.', confirmButtonText: 'Ya, tinggalkan', cancelButtonText: 'Tetap di sini' }, function (ya) {
+            if (ya) {
+                leaving = true;
+                window.Livewire.navigate(String(detail.url));
+            }
+        });
     });
 
     /* ---- Berkas dan folder baru, hapus ---- */
@@ -480,10 +490,14 @@
             notify('Folder ' + name + ' masih berisi berkas. Hapus isinya dulu.', 'warning');
             return;
         }
-        if (!window.confirm('Hapus ' + (isFile ? 'berkas ' : 'folder ') + name + '? Yang sudah dihapus tidak bisa dikembalikan.')) {
-            return;
-        }
+        window.konfirmasi({ title: 'Hapus ' + (isFile ? 'berkas ' : 'folder ') + name + '?', text: 'Yang sudah dihapus tidak bisa dikembalikan.', confirmButtonText: 'Ya, hapus' }, function (ya) {
+            if (ya) {
+                destroy(path, name, isFile, active);
+            }
+        });
+    }
 
+    function destroy(path, name, isFile, active) {
         post(isFile ? { type: 'delete_file', filename: path } : { type: 'delete_dir', dirname: path }, function () {
             var isCurrent = isFile && (!active || active.parentNode.dataset.lzFile === path);
 

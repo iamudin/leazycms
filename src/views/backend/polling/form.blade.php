@@ -103,7 +103,7 @@
             $(wadah).on('click', '[data-buang]', function () {
                 var baris = this.closest('.pil'), n = +baris.dataset.suara;
                 if (!n) return baris.remove();
-                swal({ title: 'Hapus pilihan ini?', text: n + ' suara untuk pilihan ini ikut terhapus saat polling disimpan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal' }, function (ya) { if (ya) baris.remove(); });
+                konfirmasi({ title: 'Hapus pilihan ini?', text: n + ' suara untuk pilihan ini ikut terhapus saat polling disimpan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal' }, function (ya) { if (ya) baris.remove(); });
             });
             if (window.Sortable) Sortable.create(wadah, { handle: '.pil-geser', animation: 150 });
             var lama = document.getElementById('pol-lama'), satuan = document.getElementById('pol-satuan');

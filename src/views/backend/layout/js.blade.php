@@ -390,18 +390,15 @@
     });
 
     function media_destroy(source) {
-        if (confirm('Hapus ? ')) {
-            $.post("{{ route('media.destroy') }}", { _token: "{{ csrf_token() }}", media: source })
-                .done(function (data) {
-                    location.reload();
-                });
-        }
+        konfirmasi({ title: 'Hapus berkas ini?', confirmButtonText: 'Ya, hapus' }, function (ya) {
+            if (ya) $.post("{{ route('media.destroy') }}", { _token: "{{ csrf_token() }}", media: source }).done(function () { location.reload(); }).fail(function () { kabari('Berkas gagal dihapus. Coba lagi.', 'danger'); });
+        });
     }
     function readURL(input) {
         const allow = ['gif', 'png', 'jpeg', 'jpg', 'GIF', 'PNG', 'JPEG', 'JPG'];
         var ext = input.value.replace(/^.*\./, '');
         if (!allow.includes(ext)) {
-            alert('Pilih hanya gambar');
+            kabari('Pilih berkas gambar.', 'warning');
             input.value = '';
         } else {
             if (input.files && input.files[0]) {
@@ -438,52 +435,24 @@
     }
 
     function showalert(val) {
-        swal(val);
+        kabari(val);
     }</script>
 @if(get_post_type() || in_array(request()->segment(2), ['polling', 'tags', 'user', 'files', 'comments', 'tenant', 'theme', 'security']))
     <script>
         function deleteAlert(url) {
-            swal(
-                {
-                    title: "Hapus Data ?",
-                    text: "Semua berkas terkait data ini akan terhapus.",
-                    type: "warning",
-                    showCancelButton: true,
-                    confirmButtonText: "Iya, Hapus!",
-                    cancelButtonText: "Tidak, Batalkan!",
-                    closeOnConfirm: false,
-                    closeOnCancel: false,
-                },
-                function (isConfirm) {
-                    if (isConfirm) {
-                        if (url.includes('http')) {
-                            $.post(url, { _token: "{{ csrf_token() }}", _method: "delete" }).done(function (data) {
-                                console.log(data);
-                            });
-                        } else {
-                            $.post("{{ route('media.destroy') }}", { _token: "{{ csrf_token() }}", media: url }).done(function (data) {
-                                console.log(data);
-                            });
-                        }
-
-                        swal("Berhasil", "Penghapusan berhasil", "success");
-
-                        if ($(".datatable").length) {
-                            setTimeout(() => {
-                                $(".datatable").show();
-                                $(".datatable").DataTable().ajax.reload();
-                            }, 500);
-                        } else {
-                            setTimeout(() => {
-                                location.reload();
-                            }, 500);
-                        }
-
+            konfirmasi({ title: 'Hapus data ini?', text: 'Semua berkas terkait data ini ikut terhapus.', type: 'warning', confirmButtonText: 'Ya, hapus' }, function (ya) {
+                if (!ya) return;
+                var isi = url.includes('http') ? { _method: 'delete' } : { media: url };
+                isi._token = "{{ csrf_token() }}";
+                $.post(url.includes('http') ? url : "{{ route('media.destroy') }}", isi).done(function () {
+                    kabari('Data dihapus.', 'success');
+                    if ($('.datatable').length) {
+                        $('.datatable').show().DataTable().ajax.reload(null, false);
                     } else {
-                        swal("Dibatalkan", "Penghapusan dibatalkan", "error");
+                        setTimeout(function () { location.reload(); }, 700);
                     }
-                }
-            );
+                }).fail(function (x) { kabari((x.responseJSON && x.responseJSON.message) || 'Data gagal dihapus. Coba lagi.', 'danger'); });
+            });
         }</script>
 @endif
 <script>

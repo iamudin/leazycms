@@ -175,6 +175,8 @@ class DummyGenerator
                             $generatedFields[$fieldKey] = fake()->date();
                         } elseif ($fieldType == 'phone') {
                             $generatedFields[$fieldKey] = fake('id_ID')->phoneNumber();
+                        } elseif ($fieldType == 'whatsapp') {
+                            $generatedFields[$fieldKey] = '08' . fake()->numerify('##########');
                         } elseif ($fieldType == 'coordinate') {
                             $generatedFields[$fieldKey] = format_coordinate([fake()->latitude(-8, 5), fake()->longitude(96, 140)]);
                         } elseif ($fieldType == 'url') {
@@ -257,6 +259,8 @@ class DummyGenerator
                                 $generatedFields[$fieldKey] = fake()->date();
                             } elseif ($fieldType == 'phone') {
                                 $generatedFields[$fieldKey] = fake('id_ID')->phoneNumber();
+                            } elseif ($fieldType == 'whatsapp') {
+                                $generatedFields[$fieldKey] = '08' . fake()->numerify('##########');
                             } elseif ($fieldType == 'coordinate') {
                                 $generatedFields[$fieldKey] = format_coordinate([fake()->latitude(-8, 5), fake()->longitude(96, 140)]);
                             } elseif ($fieldType == 'url') {
@@ -634,6 +638,8 @@ class DummyGenerator
                             $generatedFields[$fieldKey] = fake()->date();
                         } elseif ($fieldType == 'phone') {
                             $generatedFields[$fieldKey] = fake('id_ID')->phoneNumber();
+                        } elseif ($fieldType == 'whatsapp') {
+                            $generatedFields[$fieldKey] = '08' . fake()->numerify('##########');
                         } elseif ($fieldType == 'coordinate') {
                             $generatedFields[$fieldKey] = format_coordinate([fake()->latitude(-8, 5), fake()->longitude(96, 140)]);
                         } elseif ($fieldType == 'url') {
@@ -713,6 +719,8 @@ class DummyGenerator
                                 $generatedFields[$fieldKey] = fake()->date();
                             } elseif ($fieldType == 'phone') {
                                 $generatedFields[$fieldKey] = fake('id_ID')->phoneNumber();
+                            } elseif ($fieldType == 'whatsapp') {
+                                $generatedFields[$fieldKey] = '08' . fake()->numerify('##########');
                             } elseif ($fieldType == 'coordinate') {
                                 $generatedFields[$fieldKey] = format_coordinate([fake()->latitude(-8, 5), fake()->longitude(96, 140)]);
                             } elseif ($fieldType == 'url') {

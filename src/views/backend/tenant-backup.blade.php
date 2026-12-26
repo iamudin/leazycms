@@ -114,7 +114,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     el('bks-mulai').addEventListener('click', function () {
         var tombol = this;
-        swal({ title: 'Buat backup sekarang?', text: 'Backup bisa dibuat sekali sehari. Website tetap berjalan selama proses.', type: 'info', showCancelButton: true, confirmButtonText: 'Buat backup', cancelButtonText: 'Batal' }, function (ya) {
+        konfirmasi({ title: 'Buat backup sekarang?', text: 'Backup bisa dibuat sekali sehari. Website tetap berjalan selama proses.', type: 'info', showCancelButton: true, confirmButtonText: 'Buat backup', cancelButtonText: 'Batal' }, function (ya) {
             if (ya) mulai('{{ route('backup-website.jalankan') }}', {}, function () { tombol.disabled = false; });
         });
     });

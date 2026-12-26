@@ -166,6 +166,10 @@ class Panel
             $content = $response->getContent();
             if (strpos($request->fullUrl(), 'edit') === false) {
                 $content = preg_replace_callback('/<img\s+([^>]*?)src=["\']([^"\']*?)["\']([^>]*?)>/', function ($matches) {
+                    // Tanda ">" di dalam atribut (mis. onerror) memotong tag di tengah kutip: biarkan apa adanya
+                    if (substr_count($matches[0], '"') % 2 !== 0 || strpos($matches[0], 'no-lazy') !== false) {
+                        return $matches[0];
+                    }
                     $attributes = $matches[1] . 'data-src="' . $matches[2] . '" ' . $matches[3];
                     if (strpos($attributes, 'class="') !== false) {
                         $attributes = preg_replace('/class=["\']([^"\']*?)["\']/', 'class="$1 lazyload" ', $attributes);

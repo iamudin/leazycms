@@ -59,12 +59,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var jenis = root.dataset.tokoJenis;
 
     function tanya(judul, teks, lanjut) {
-        if (typeof window.swal === 'function') {
-            window.swal({ title: judul, text: teks, type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, lanjutkan', cancelButtonText: 'Batal' },
-                function (ok) { if (ok) lanjut(); });
-        } else if (window.confirm(judul + '\n' + teks)) {
-            lanjut();
-        }
+        konfirmasi({ title: judul, text: teks, type: 'warning', confirmButtonText: 'Ya, lanjutkan' }, function (ya) { if (ya) lanjut(); });
     }
 
     function kabar(teks, tipe) {

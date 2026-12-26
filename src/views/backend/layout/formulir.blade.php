@@ -98,7 +98,7 @@
             var d = e.detail || {};
             if (d.history || !d.url || !alat.ubah || !hidup()) return;
             e.preventDefault();
-            swal({ title: 'Tinggalkan halaman ini?', text: 'Perubahan yang belum disimpan akan hilang.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, tinggalkan', cancelButtonText: 'Tetap di sini' }, function (ya) { if (ya) { alat.ubah = false; Livewire.navigate(String(d.url)); } });
+            konfirmasi({ title: 'Tinggalkan halaman ini?', text: 'Perubahan yang belum disimpan akan hilang.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, tinggalkan', cancelButtonText: 'Tetap di sini' }, function (ya) { if (ya) { alat.ubah = false; Livewire.navigate(String(d.url)); } });
         });
         return alat;
     };

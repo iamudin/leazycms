@@ -268,12 +268,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (el('bkp-drive-putus')) el('bkp-drive-putus').addEventListener('submit', function (e) {
         var form = this;
         e.preventDefault();
-        swal({ title: 'Putuskan Google Drive?', text: 'Backup berikutnya hanya tersimpan di server. Yang sudah ada di Drive tidak dihapus.', type: 'warning', showCancelButton: true, confirmButtonText: 'Putuskan', cancelButtonText: 'Batal' }, function (ya) { if (ya) HTMLFormElement.prototype.submit.call(form); });
+        konfirmasi({ title: 'Putuskan Google Drive?', text: 'Backup berikutnya hanya tersimpan di server. Yang sudah ada di Drive tidak dihapus.', type: 'warning', showCancelButton: true, confirmButtonText: 'Putuskan', cancelButtonText: 'Batal' }, function (ya) { if (ya) HTMLFormElement.prototype.submit.call(form); });
     });
     akar.querySelectorAll('[data-tanpa-media]').forEach(function (a) {
         a.addEventListener('click', function (e) {
             e.preventDefault();
-            swal({ title: 'File ini tanpa media', text: 'Isinya database dan template. Medianya tersimpan terpisah di server. Untuk salinan yang bisa dipindah, buat backup "Satu file lengkap".', type: 'info', showCancelButton: true, confirmButtonText: 'Tetap unduh', cancelButtonText: 'Batal' }, function (ya) { if (ya) location.href = a.href; });
+            konfirmasi({ title: 'File ini tanpa media', text: 'Isinya database dan template. Medianya tersimpan terpisah di server. Untuk salinan yang bisa dipindah, buat backup "Satu file lengkap".', type: 'info', showCancelButton: true, confirmButtonText: 'Tetap unduh', cancelButtonText: 'Batal' }, function (ya) { if (ya) location.href = a.href; });
         });
     });
 
@@ -395,7 +395,7 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     akar.querySelectorAll('[data-hapus]').forEach(function (b) {
         b.addEventListener('click', function () {
-            swal({ title: 'Hapus backup ini?', text: 'File di server dihapus dan tidak bisa dikembalikan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal' }, function (ya) {
+            konfirmasi({ title: 'Hapus backup ini?', text: 'File di server dihapus dan tidak bisa dikembalikan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal' }, function (ya) {
                 if (ya) kirim(b.dataset.hapus, {}, 'DELETE').done(function (r) { notif(r.message, 'success'); muat(); }).fail(function (x) { notif(pesan(x), 'danger'); });
             });
         });
@@ -413,7 +413,7 @@ document.addEventListener('DOMContentLoaded', function () {
             el('bkp-sandi').value = '';
         }).fail(function (x) {
             if (x.responseJSON && x.responseJSON.rusak) {
-                return swal({ title: 'Kunci lama tidak terbaca', text: 'APP_KEY server berubah. Backup lama tetap membutuhkan kunci lamanya. Buat kunci baru untuk backup berikutnya?', type: 'warning', showCancelButton: true, confirmButtonText: 'Buat kunci baru', cancelButtonText: 'Batal' }, function (ya) { if (ya) tampil('baru'); });
+                return konfirmasi({ title: 'Kunci lama tidak terbaca', text: 'APP_KEY server berubah. Backup lama tetap membutuhkan kunci lamanya. Buat kunci baru untuk backup berikutnya?', type: 'warning', showCancelButton: true, confirmButtonText: 'Buat kunci baru', cancelButtonText: 'Batal' }, function (ya) { if (ya) tampil('baru'); });
             }
             notif(pesan(x), 'danger');
         });

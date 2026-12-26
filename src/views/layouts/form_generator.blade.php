@@ -630,8 +630,8 @@
                                 @else
                                     @php
                                         $inputType = 'text';
-                                        if (in_array($type, ['email', 'phone', 'tel', 'number', 'date', 'time', 'datetime', 'url', 'color', 'password'])) {
-                                            if ($type === 'phone') $inputType = 'tel';
+                                        if (in_array($type, ['email', 'phone', 'whatsapp', 'tel', 'number', 'date', 'time', 'datetime', 'url', 'color', 'password'])) {
+                                            if (in_array($type, ['phone', 'whatsapp'])) $inputType = 'tel';
                                             elseif ($type === 'datetime') $inputType = 'datetime-local';
                                             else $inputType = $type;
                                         }

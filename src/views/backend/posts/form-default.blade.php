@@ -571,7 +571,7 @@
         function generateDirectToEditor() {
             let promptText = $('#prompt_result').val();
             if(!promptText) {
-                alert("Silakan klik 'Generate Prompt' terlebih dahulu.");
+                kabari("Silakan klik 'Generate Prompt' terlebih dahulu.", 'warning');
                 return;
             }
             

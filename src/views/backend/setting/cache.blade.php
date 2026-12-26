@@ -28,7 +28,7 @@
         var sibuk = false, aman = function (t) { return $('<i>').text(t).html(); };
         var kirim = function (isi) { return $.ajax({ url: kotak.dataset.url, method: 'POST', data: $.extend({ _token: '{{ csrf_token() }}' }, isi), headers: { Accept: 'application/json' } }); };
         var gagal = function (x) { notif(aman((x.responseJSON || {}).message || 'Server tidak menjawab. Coba lagi.'), 'danger'); };
-        var tanya = function (judul, teks, ya, lanjut, batal) { swal({ title: judul, text: teks, type: 'warning', showCancelButton: true, confirmButtonText: ya, cancelButtonText: 'Batal' }, function (ok) { ok ? lanjut() : (batal && batal()); }); };
+        var tanya = function (judul, teks, ya, lanjut, batal) { konfirmasi({ title: judul, text: teks, type: 'warning', showCancelButton: true, confirmButtonText: ya, cancelButtonText: 'Batal' }, function (ok) { ok ? lanjut() : (batal && batal()); }); };
         kotak.querySelectorAll('[data-cache]').forEach(function (i) {
             i.addEventListener('change', function () {
                 var nyala = i.checked, balik = function () { i.checked = !nyala; }, isi = {}, tanda = document.querySelector('.set-belum');

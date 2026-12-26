@@ -401,9 +401,9 @@
                         btn.html(originalText).prop('disabled', false);
                         if (response.status === 'success') {
                             $('#brandModal').modal('hide');
-                            swal('Berhasil!', response.message, 'success');
+                            kabari(response.message, 'success');
                         } else {
-                            swal('Gagal!', response.message || 'Gagal menyimpan konfigurasi.', 'error');
+                            kabari(response.message || 'Gagal menyimpan konfigurasi.', 'danger');
                         }
                     },
                     error: function (xhr) {
@@ -412,7 +412,7 @@
                         if (xhr.responseJSON && xhr.responseJSON.message) {
                             msg = xhr.responseJSON.message;
                         }
-                        swal('Error!', msg, 'error');
+                        kabari(msg, 'danger');
                     }
                 });
             }
@@ -437,7 +437,7 @@
             function authCpanelConfig() {
                 var pwd = $('#cpanelAdminPassword').val();
                 if (!pwd) {
-                    swal("Peringatan", "Password tidak boleh kosong!", "warning");
+                    kabari("Password tidak boleh kosong!", 'warning');
                     return;
                 }
                 $('#btnCpanelAuth').html('<i class="fa fa-spinner fa-spin"></i> Memeriksa...').prop('disabled', true);
@@ -451,7 +451,7 @@
                     success: function (response) {
                         if (response.status === 'error') {
                             $('#btnCpanelAuth').html('Otentikasi').prop('disabled', false);
-                            swal("Gagal", response.message, "error");
+                            kabari(response.message, 'danger');
                         } else {
                             $('#cpanelModalBody').html(response.html);
                             $('#cpanelModalFooter').show();
@@ -459,7 +459,7 @@
                     },
                     error: function (xhr) {
                         $('#btnCpanelAuth').html('Otentikasi').prop('disabled', false);
-                        swal("Error", "Gagal menghubungi server.", "error");
+                        kabari("Gagal menghubungi server.", 'danger');
                     }
                 });
             }
@@ -477,9 +477,9 @@
                         btn.html(originalText).prop('disabled', false);
                         if (response.status === 'success') {
                             $('#cpanelModal').modal('hide');
-                            swal('Berhasil!', response.message, 'success');
+                            kabari(response.message, 'success');
                         } else {
-                            swal('Gagal!', response.message, 'error');
+                            kabari(response.message, 'danger');
                         }
                     },
                     error: function (xhr) {
@@ -488,7 +488,7 @@
                         if (xhr.responseJSON && xhr.responseJSON.message) {
                             msg = xhr.responseJSON.message;
                         }
-                        swal('Error!', msg, 'error');
+                        kabari(msg, 'danger');
                     }
                 });
             }
@@ -618,9 +618,9 @@
                         btn.html(originalText).prop('disabled', false);
                         if (res.status === 'success') {
                             $('#adsModal').modal('hide');
-                            swal('Berhasil!', res.message, 'success');
+                            kabari(res.message, 'success');
                         } else {
-                            swal('Gagal!', res.message || 'Terjadi kesalahan.', 'error');
+                            kabari(res.message || 'Terjadi kesalahan.', 'danger');
                         }
                     },
                     error: function (xhr) {
@@ -629,7 +629,7 @@
                         if (xhr.responseJSON && xhr.responseJSON.message) {
                             msg = xhr.responseJSON.message;
                         }
-                        swal('Error!', msg, 'error');
+                        kabari(msg, 'danger');
                     }
                 });
             }
@@ -881,7 +881,7 @@
                 let content = $('#notice_content').val().trim();
 
                 if (!title) {
-                    swal('Perhatian', 'Judul pengumuman tidak boleh kosong!', 'warning');
+                    kabari('Judul pengumuman tidak boleh kosong!', 'warning');
                     return;
                 }
 
@@ -918,9 +918,9 @@
                         btn.html(originalText).prop('disabled', false);
                         if (res.status === 'success') {
                             $('#tenantNoticeConfigModal').modal('hide');
-                            swal('Berhasil!', res.message, 'success');
+                            kabari(res.message, 'success');
                         } else {
-                            swal('Gagal!', res.message || 'Terjadi kesalahan.', 'error');
+                            kabari(res.message || 'Terjadi kesalahan.', 'danger');
                         }
                     },
                     error: function (xhr) {
@@ -929,7 +929,7 @@
                         if (xhr.responseJSON && xhr.responseJSON.message) {
                             msg = xhr.responseJSON.message;
                         }
-                        swal('Error!', msg, 'error');
+                        kabari(msg, 'danger');
                     }
                 });
             }

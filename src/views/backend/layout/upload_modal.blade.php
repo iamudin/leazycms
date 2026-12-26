@@ -1411,8 +1411,10 @@
 
         $(document).on('click', '.btn-remove-media', function (e) {
             e.preventDefault();
-            if (confirm('Hapus berkas ini?')) {
-                let btn = $(this);
+            let tombol = $(this);
+            konfirmasi({ title: 'Hapus berkas ini?', confirmButtonText: 'Ya, hapus' }, function (ya) {
+                if (!ya) return;
+                let btn = tombol;
                 let field = btn.data('field');
                 let wrapper = btn.closest('.media-preview-wrapper');
                 
@@ -1464,13 +1466,15 @@
                         }
                     }
                 }
-            }
+            });
         });
 
         $(document).on('click', '.btn-delete-media', function (e) {
             e.stopPropagation();
-            if (confirm('Yakin ingin menghapus file ini secara permanen dari server?')) {
-                let btn = $(this);
+            let tombol = $(this);
+            konfirmasi({ title: 'Hapus berkas ini?', text: 'Berkas dihapus permanen dari server.', confirmButtonText: 'Ya, hapus' }, function (ya) {
+                if (!ya) return;
+                let btn = tombol;
                 let mediaName = btn.data('media');
                 let cardCol = btn.closest('.media-grid-col');
 
@@ -1496,7 +1500,7 @@
                             });
                         }
                     } else {
-                        alert('Gagal menghapus file.');
+                        kabari('Berkas gagal dihapus.', 'danger');
                         btn.html('<i class="fa fa-trash"></i>').prop('disabled', false);
                     }
                 }).fail(function (xhr) {
@@ -1504,10 +1508,10 @@
                     if (xhr.responseJSON && xhr.responseJSON.message) {
                         errorMsg = xhr.responseJSON.message;
                     }
-                    alert(errorMsg);
+                    kabari(errorMsg, 'danger');
                     btn.html('<i class="fa fa-trash"></i>').prop('disabled', false);
                 });
-            }
+            });
         });
     });
 </script>

@@ -1254,6 +1254,12 @@ class PostController extends Controller implements HasMiddleware
             ->values()
             ->all();
 
+        $whatsapp_fields = collect($rawCustomFields)
+            ->filter(fn($field) => data_get($field, '1.type') === 'whatsapp')
+            ->map(fn($field) => _us($field[0]))
+            ->values()
+            ->all();
+
         if ($customColumns && !is_array($customColumns)) {
             $customColumns = [_us($customColumns)];
         } elseif (is_array($customColumns)) {
@@ -1337,7 +1343,7 @@ class PostController extends Controller implements HasMiddleware
                 : '<img class="pos-gambar lazyload" src="/shimmer.gif" alt="" data-src="' . e($gambar) . '?size=small">';
         });
         foreach ($customColumns as $field) {
-            $dt->addColumn($field, function ($row) use ($field, $custom_field, $badge_fields, $toggle_fields, $toggle_meta, $summary_columns, $currency_fields, $date_selector_fields, $date_selector_meta, $coordinate_fields) {
+            $dt->addColumn($field, function ($row) use ($field, $custom_field, $badge_fields, $toggle_fields, $toggle_meta, $summary_columns, $currency_fields, $date_selector_fields, $date_selector_meta, $coordinate_fields, $whatsapp_fields) {
 
                 if (in_array($field, $date_selector_fields)) {
                     $rawVal = $row->data_field[$field] ?? [];
@@ -1436,6 +1442,15 @@ class PostController extends Controller implements HasMiddleware
                     $url = 'https://www.openstreetmap.org/?mlat=' . $c[0] . '&mlon=' . $c[1] . '#map=17/' . $c[0] . '/' . $c[1];
                     return '<a href="' . e($url) . '" target="_blank" rel="noopener" class="text-nowrap" title="Buka di OpenStreetMap"><i class="fa fa-map-marker text-danger"></i> '
                         . number_format($c[0], 5, '.', '') . ', ' . number_format($c[1], 5, '.', '') . '</a>';
+                }
+
+                // Bukan nomor WhatsApp yang dikenali: tampil sebagai teks biasa
+                if (in_array($field, $whatsapp_fields)) {
+                    $nomor = e(is_scalar($value) ? (string) $value : '-');
+                    $url = whatsapp_url($value);
+                    return $url
+                        ? '<a href="' . $url . '" target="_blank" rel="noopener noreferrer" class="text-nowrap" title="Chat WhatsApp ke ' . $nomor . '"><i class="fab fa-whatsapp text-success" aria-hidden="true"></i> ' . $nomor . '</a>'
+                        : '<span>' . $nomor . '</span>';
                 }
 
                 if (isset($summary_columns[$field]) || in_array($field, $currency_fields)) {

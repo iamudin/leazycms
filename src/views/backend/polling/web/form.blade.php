@@ -159,22 +159,21 @@
     <div class="polling-footer">
         <button class="btn btn-submit-polling btn-primary btn-md btn-submit-polling-{{$data->id}}" style="display:none">Kirim</button>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <p class="polling-pesan-{{ $data->id }}" role="status" style="display:none;margin:10px 0 0;text-align:center"></p>
 
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+
+    const pesan = function (teks, salah) {
+        $('.polling-pesan-{{ $data->id }}').text(teks).css('color', salah ? '#b42318' : '#15803d').show();
+    };
 
     $('.btn-submit-polling-{{ $data->id }}').click(function () {
 
         const answer = $('input[name="answer_{{ $data->id }}"]:checked').val();
 
         if (!answer) {
-            Swal.fire({
-                icon: 'warning',
-                title: 'Oops!',
-                text: 'Silakan pilih salah satu jawaban terlebih dahulu',
-                confirmButtonColor: '#0d6efd'
-            });
+            pesan('Pilih salah satu jawaban dulu.', true);
             return;
         }
 
@@ -192,28 +191,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
             success: function (response) {
 
-                Swal.fire({
-                    icon: 'success',
-                    title: 'Terima Kasih 🙏',
-                    text: 'Voting Anda berhasil dikirim',
-                    timer: 2000,
-                    showConfirmButton: false
-                });
-
                 if(response) {
                     $('.polling-form-{{ $data->id }}').replaceWith(response);
                 } else {
-                    $('.polling-form-{{ $data->id }}').hide();
+                    $('.polling-form-{{ $data->id }}').find('.polling-body, .polling-footer').hide();
+                    pesan('Terima kasih, jawaban Anda sudah terkirim.', false);
                 }
             },
 
             error: function (xhr) {
-                Swal.fire({
-                    icon: 'error',
-                    title: 'Gagal!',
-                    text: 'Terjadi kesalahan, silakan coba lagi',
-                    confirmButtonColor: '#dc3545'
-                });
+                pesan('Jawaban belum terkirim. Coba lagi.', true);
             }
         });
     });

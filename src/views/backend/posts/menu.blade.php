@@ -113,10 +113,10 @@
         var tombol = e.target.closest('[data-hapus-menu]');
         if (!tombol) return;
         var permanen = 'permanen' in tombol.dataset;
-        swal({
+        konfirmasi({
           title: (permanen ? 'Hapus permanen ' : 'Hapus menu ') + tombol.dataset.nama + '?',
           text: permanen ? 'Menu ini tidak bisa dikembalikan lagi.' : 'Menu langsung hilang dari website, tetapi masih bisa dipulihkan dari Sampah.',
-          type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal', closeOnConfirm: true
+          type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal'
         }, function (ya) {
           if (!ya) return;
           $.post(tombol.dataset.hapusMenu, { _token: token, _method: 'delete' }).done(function () { location.reload(); }).fail(function (x) {

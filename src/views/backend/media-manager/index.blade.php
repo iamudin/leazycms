@@ -1829,26 +1829,9 @@
                             $('#modalUsageWarning').modal('show');
                         } else {
                             // FILE TIDAK TERPAKAI: BISA DIHAPUS DENGAN AMAN
-                            if (typeof swal === 'function') {
-                                swal({
-                                    title: "Hapus File Ini?",
-                                    text: `File "${fileName}" tidak terpakai di tabel posts maupun options. File akan dihapus permanen dari sistem.`,
-                                    type: "warning",
-                                    showCancelButton: true,
-                                    confirmButtonColor: "#ef4444",
-                                    confirmButtonText: "Ya, Hapus!",
-                                    cancelButtonText: "Batal",
-                                    closeOnConfirm: false
-                                }, function (isConfirm) {
-                                    if (isConfirm) {
-                                        executeDeleteFile(id, fileName);
-                                    }
-                                });
-                            } else {
-                                if (confirm(`Yakin ingin menghapus file "${fileName}"?`)) {
-                                    executeDeleteFile(id, fileName);
-                                }
-                            }
+                            konfirmasi({ title: 'Hapus berkas ini?', text: fileName + '\nTidak dipakai di konten maupun pengaturan. Berkas yang dihapus tidak bisa dikembalikan.', type: 'warning', confirmButtonText: 'Ya, hapus' }, function (ya) {
+                                if (ya) executeDeleteFile(id, fileName);
+                            });
                         }
                     },
                     error: function () {
@@ -1866,11 +1849,7 @@
                         _token: "{{ csrf_token() }}"
                     },
                     success: function (res) {
-                        if (typeof swal === 'function') {
-                            swal("Terhapus!", res.message, "success");
-                        } else {
-                            notifyAlert('success', res.message);
-                        }
+                        kabari(res.message || 'Berkas dihapus.', 'success');
 
                         if (res.disk_info) {
                             updateDiskStatsUI(res.disk_info);
@@ -1889,11 +1868,7 @@
                         if (xhr.responseJSON && xhr.responseJSON.message) {
                             msg = xhr.responseJSON.message;
                         }
-                        if (typeof swal === 'function') {
-                            swal("Gagal!", msg, "error");
-                        } else {
-                            notifyAlert('danger', msg);
-                        }
+                        kabari(msg, 'danger');
                     }
                 });
             }

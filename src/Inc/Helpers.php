@@ -4725,6 +4725,19 @@ if (!function_exists('custom_field_text')) {
     }
 }
 
+if (!function_exists('whatsapp_url')) {
+    /**
+     * Alamat chat WhatsApp untuk sebuah nomor, atau null bila bukan nomor WhatsApp yang dikenali.
+     * Nomor harus diawali 08 atau 628; spasi, tanda hubung, titik, kurung, dan + di depan diabaikan.
+     */
+    function whatsapp_url($nomor): ?string
+    {
+        $nomor = is_scalar($nomor) ? preg_replace('/^\+|[\s().-]/', '', trim((string) $nomor)) : '';
+
+        return preg_match('/^(?:0|62)(8\d{7,12})$/D', $nomor, $m) ? 'https://wa.me/62' . $m[1] : null;
+    }
+}
+
 if (!function_exists('mime_type_string')) {
     /**
      * Samakan opsi 'mime_type' / 'accept' field modul menjadi teks dipisah koma.

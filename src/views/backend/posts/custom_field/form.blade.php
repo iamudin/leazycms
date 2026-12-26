@@ -34,6 +34,8 @@
                     @include('cms::backend.posts.custom_field.number')
                 @elseif ($type == 'phone')
                     @include('cms::backend.posts.custom_field.phone')
+                @elseif ($type == 'whatsapp')
+                    @include('cms::backend.posts.custom_field.whatsapp')
                 @elseif ($type == 'url')
                     @include('cms::backend.posts.custom_field.url')
                 @elseif ($type == 'email')

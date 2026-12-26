@@ -182,4 +182,4 @@
 
 <script src="{{ url('backend/js/plugins/bootstrap-notify.min.js') }}"></script>
 
-<script src="{{ url('backend/js/plugins/sweetalert.min.js') }}"></script>
+@include('cms::backend.layout.dialog')
