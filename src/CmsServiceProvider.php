@@ -311,7 +311,8 @@ class CmsServiceProvider extends ServiceProvider
         $this->registerRoutes();
         $this->commands([
             InstallCommand::class,
-            \Leazycms\Web\Commands\ImportBackupCommand::class,
+            \Leazycms\Web\Commands\RunBackupCommand::class,
+            \Leazycms\Web\Commands\RestoreBackupCommand::class,
             \Leazycms\Web\Commands\RegisterCloudCommand::class,
             RouteListBlock::class,
             ResetPassword::class,
@@ -322,6 +323,10 @@ class CmsServiceProvider extends ServiceProvider
             \Leazycms\Web\Commands\TailwindCommand::class,
             \Leazycms\Web\Commands\CreateModuleCommand::class
         ]);
+        // Kemajuan pemulihan tetap bisa dilihat saat website dalam mode perbaikan
+        \Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance::except([admin_path() . '/backup', admin_path() . '/backup/*']);
+        // Perintahnya sendiri yang memutuskan aktif atau tidak dan jamnya, jadi bisa diatur dari panel
+        $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, fn ($jadwal) => $jadwal->command('cms:backup:run --otomatis')->everyThirtyMinutes());
         $this->log_viewer();
         $this->handle500();
         $this->handle403();

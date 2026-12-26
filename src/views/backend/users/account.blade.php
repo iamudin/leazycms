@@ -1,133 +1,48 @@
-@extends('cms::backend.layout.app', ['title' => 'Akun'])
+@extends('cms::backend.layout.app', ['title' => 'Akun Saya'])
 @section('content')
-  <form class="" action="{{URL::full()}}" method="post" enctype="multipart/form-data">
-    @csrf
-    <div class="row">
-      <div class="col-lg-12">
-        <h3 style="font-weight:normal"> <i class="fa fa-user" aria-hidden="true"></i> Akun <button name="save"
-            value="true" class="btn btn-primary btn-sm pull-right"> <i class="fa fa-save" aria-hidden></i>
-            Perbaharui</button></h3>
-        <br>
-        @include('cms::backend.layout.error')
-        @if(session('success'))
-          <div class="alert alert-success">
-            Berhasil Perbarui Akun
-          </div>
-        @endif
-        <div class="row">
-          <div class="col-lg-4">
-
-
-            <div class="form-group">
-
-              <center><img class="img-thumbnail w-100" id="thumb" src="{{$user->photo_user}}" /></center><br>
-              <input accept="image/jpeg,image/png,image/webp" type="file" class="form-control-file photo compress-image"
-                name="photo">
-            </div>
-          </div>
-          <div class="col-lg-8">
-            <small for="">Nama</small>
-            <input required type="text" class="form-control form-control-sm name" name="name" placeholder="Masukkan Nama"
-              value="{{$user->name}}">
-            <small for="">Email</small>
-            <input required type="email" class="form-control form-control-sm email" name="email"
-              placeholder="Masukkan Email" value="{{$user->email}}">
-
-            <small for="">Username</small>
-            <div class="input-group">
-              <input onkeyup="this.value = this.value.replace(/\s+/g, '').toLowerCase();" required type="text"
-                class="form-control form-control-sm username" id="username" name="username"
-                placeholder="Masukkan Username" value="{{$user->username}}">
-              <div class="input-group-append">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="generateUsername()">Generate</button>
-              </div>
-            </div>
-            <div class="form-group">
-              <small>Password</small>
-
-              <div class="input-group">
-                <input type="text" id="password" name="password" class="form-control form-control-sm"
-                  placeholder="Masukkan password" autocomplete="false">
-
-                <div class="input-group-append">
-                  <button type="button" class="btn btn-secondary btn-sm" onclick="generatePassword()">
-                    Generate
-                  </button>
-                  <button type="button" class="btn btn-info btn-sm" onclick="togglePassword()">
-                    Show
-                  </button>
-                  <button type="button" class="btn btn-success btn-sm" onclick="copyPassword()">
-                    Copy
-                  </button>
-                </div>
-              </div>
-              <small class="text-danger mb-0">Minimal 8 karakter dan di butuhkan Min 1 Kapital, 1 huruf kecil, 1 angka dan
-                symbol
-                khusus</small>
-            </div>
-
-            <div class="form-group mb-2 mt-0 pt-0">
-              <small class="mb-0">Konfirmasi Password</small>
-              <input autocomplete="false" class="form-control form-control-sm confirm_password" id="confirm_password"
-                name="password_confirmation" type="password" placeholder="Masukkan ulang password">
-              <small class="text-danger">Ketik Ulang Password</small>
-            </div>
-            @if($user->isAdmin() && is_main_domain())
-              <div class="form-group">
-                <small>Izinkan Login Multi</small>
-                <input type="checkbox" name="allow_multi_login" @if(get_option('allow_multi_login') == "1") checked @endif>
-              </div>
-            @endif
-          </div>
+@include('cms::backend.users.bersama')
+<div class="tnt usr">
+    <div class="tnt-atas">
+        <div>
+            <h1>Akun saya</h1>
+            <span class="tnt-redup">{{ Str::headline($user->level) }}@if($user->last_login_at), masuk {{ $user->last_login_at->locale('id')->diffForHumans() }}{{ $user->last_login_ip ? ' dari ' . $user->last_login_ip : '' }}@endif</span>
         </div>
-      </div>
     </div>
-  </form>
-  @push('scripts')
-    <script>
-      function generateUsername() {
-        const length = 6;
-        const charset = "abcdefghijklmnopqrstuvwxyz";
-        let retVal = "";
-        for (let i = 0; i < length; ++i) {
-          retVal += charset.charAt(Math.floor(Math.random() * charset.length));
-        }
-        document.getElementById("username").value = retVal;
-      }
+    @include('cms::backend.layout.error')
+    <div class="usr-kolom">
+    <form class="tnt-kotak usr-bagian" action="{{ route('user.account') }}" method="post" enctype="multipart/form-data" data-kirim>
+        @csrf
+        <input type="hidden" name="bagian" value="profil">
+        <h2>Profil</h2>
+        @include('cms::backend.users.profil')
+        <div class="usr-kanan"><button type="submit" class="tnt-tombol tnt-tombol--utama">Simpan profil</button></div>
+    </form>
 
-      function generatePassword() {
-        const length = 12;
-        const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$@!%*?&";
-        let retVal = "";
+    <div>
+    <form class="tnt-kotak usr-bagian" action="{{ route('user.account') }}" method="post" data-kirim>
+        @csrf
+        <input type="hidden" name="bagian" value="sandi">
+        <h2>Password</h2>
+        <input type="text" name="username" value="{{ $user->username }}" autocomplete="username" hidden>
+        @unless($tanpaSandi)
+            <div class="tnt-kolom"><label for="usr-lama">Password sekarang</label><input class="tnt-isian" id="usr-lama" name="password_lama" type="password" autocomplete="current-password" required></div>
+        @endunless
+        @include('cms::backend.users.sandi', ['label' => 'Password baru', 'wajib' => true])
+        <div class="usr-kanan"><button type="submit" class="tnt-tombol tnt-tombol--utama">Ganti password</button></div>
+    </form>
 
-        retVal += "ABCDEFGHIJKLMNOPQRSTUVWXYZ".charAt(Math.floor(Math.random() * 26));
-        retVal += "abcdefghijklmnopqrstuvwxyz".charAt(Math.floor(Math.random() * 26));
-        retVal += "0123456789".charAt(Math.floor(Math.random() * 10));
-        retVal += "$@!%*?&".charAt(Math.floor(Math.random() * 7));
-
-        for (let i = 4; i < length; ++i) {
-          retVal += charset.charAt(Math.floor(Math.random() * charset.length));
-        }
-
-        retVal = retVal.split('').sort(function () { return 0.5 - Math.random() }).join('');
-
-        document.getElementById('password').value = retVal;
-        document.getElementById('confirm_password').value = retVal;
-      }
-
-      function togglePassword() {
-        let input = document.getElementById('password');
-        input.type = input.type === "password" ? "text" : "password";
-      }
-
-      function copyPassword() {
-        let input = document.getElementById('password');
-        input.select();
-        document.execCommand("copy");
-
-        alert("Password copied!");
-      }
-    </script>
+    @if($user->isAdmin() && is_main_domain())
+        <form class="tnt-kotak usr-bagian" action="{{ route('user.account') }}" method="post" data-kirim>
+            @csrf
+            <input type="hidden" name="bagian" value="perangkat">
+            <h2>Perangkat</h2>
+            <label class="tnt-pilih mb-3"><input type="checkbox" name="allow_multi_login" value="1" @checked(get_option('allow_multi_login') == '1')><span><b>Boleh masuk di beberapa perangkat</b><span class="tnt-redup">Berlaku untuk akun admin website ini. Bila mati, masuk di perangkat baru akan mengeluarkan perangkat lama.</span></span></label>
+            <div class="usr-kanan"><button type="submit" class="tnt-tombol tnt-tombol--utama">Simpan</button></div>
+        </form>
+    @endif
+    </div></div>
+</div>
+@push('scripts')
     @include('cms::backend.layout.js')
-  @endpush
+@endpush
 @endsection

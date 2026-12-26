@@ -1,455 +1,57 @@
 @extends('cms::backend.layout.app', ['title' => get_post_type('title_crud')])
 
+@include('cms::backend.posts.form-gaya')
 @section('content')
-<style>
-    /* Modern Editor Layout Styles */
-    .editor-top-bar {
-        background: #ffffff;
-        border: 1px solid #eef2f6;
-        border-radius: 12px;
-        padding: 10px 16px;
-        margin-bottom: 14px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-    }
-    .editor-card {
-        background: #ffffff;
-        border: 1px solid #eef2f6;
-        border-radius: 12px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
-        padding: 14px 16px;
-        margin-bottom: 14px;
-        transition: all 0.2s ease;
-    }
-    .editor-sidebar-card {
-        background: #ffffff;
-        border: 1px solid #eef2f6;
-        border-radius: 12px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
-        padding: 12px 14px;
-        margin-bottom: 12px;
-    }
-    .editor-sidebar-card-header {
-        font-size: 13px;
-        font-weight: 700;
-        color: #334155;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        margin-bottom: 10px;
-        padding-bottom: 8px;
-        border-bottom: 1px solid #f1f5f9;
-    }
-    .btn-back-soft {
-        background: #e0685fff;
-        color: #ffffffff;
-        border: 1px solid #e2e8f0;
-        border-radius: 8px;
-        padding: 7px 16px;
-        font-weight: 600;
-        font-size: 13px;
-        transition: all 0.2s;
-    }
-    .btn-back-soft:hover {
-        background: #e2e8f0;
-        color: #1e293b;
-        text-decoration: none;
-    }
-    .post-url-card {
-        background: #f0fdf4;
-        border: 1px solid #bbf7d0;
-        border-radius: 10px;
-        padding: 8px 14px;
-        color: #166534;
-        font-size: 13px;
-        margin-bottom: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 8px;
-    }
-    .post-url-card a {
-        color: #15803d;
-        font-weight: 600;
-        text-decoration: none;
-    }
-    .post-url-card a:hover {
-        text-decoration: underline;
-    }
-    .copy-url-badge {
-        background: #dcfce7;
-        color: #166534;
-        border: 1px solid #86efac;
-        padding: 4px 10px;
-        border-radius: 6px;
-        font-weight: 700;
-        font-size: 11.5px;
-        cursor: pointer;
-        transition: all 0.2s;
-    }
-    .copy-url-badge:hover {
-        background: #bbf7d0;
-    }
-    .title-box-container {
-        background: #ffffff;
-        border: 1.5px solid #e2e8f0;
-        border-radius: 12px;
-        padding: 12px 16px;
-        margin-bottom: 14px;
-        transition: all 0.2s ease;
-    }
-    .title-box-container:focus-within {
-        border-color: #3b82f6;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
-    }
-    .autosize-title {
-        border: none !important;
-        outline: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        font-size: 19px !important;
-        font-weight: 700 !important;
-        color: #0f172a !important;
-        line-height: 1.4 !important;
-        background: transparent !important;
-    }
-    .autosize-title::placeholder {
-        color: #94a3b8;
-        font-weight: 500;
-    }
-    .status-toggle-card {
-        background: #ffffff;
-        border: 1px solid #eef2f6;
-        border-radius: 12px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
-        padding: 5px;
-        margin-bottom: 12px;
-    }
-    .status-toggle-group {
-        display: flex;
-        background: #f1f5f9;
-        border-radius: 8px;
-        padding: 3px;
-        gap: 3px;
-        border: none;
-        width: 100%;
-    }
-    .status-toggle-btn {
-        flex: 1;
-        border: none !important;
-        border-radius: 6px !important;
-        padding: 8px 10px !important;
-        font-size: 12.5px !important;
-        font-weight: 700 !important;
-        color: #64748b !important;
-        background: transparent !important;
-        box-shadow: none !important;
-        text-align: center;
-        transition: all 0.2s ease;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        cursor: pointer;
-        user-select: none;
-        margin: 0 !important;
-        line-height: 1.2;
-    }
-    .status-toggle-btn:hover:not(.active) {
-        color: #1e293b !important;
-        background: rgba(255, 255, 255, 0.6) !important;
-    }
-    .status-toggle-btn.active.btn-publish {
-        background: #10b981 !important;
-        color: #ffffff !important;
-        box-shadow: 0 2px 6px rgba(16, 185, 129, 0.25) !important;
-    }
-    .status-toggle-btn.active.btn-draft {
-        background: #f7a63dff !important;
-        color: #334155 !important;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06) !important;
-        border: 1px solid #e2e8f0 !important;
-    }
-    .soft-label {
-        font-size: 12.5px;
-        font-weight: 600;
-        color: #334155;
-        margin-bottom: 6px;
-        display: block;
-    }
-    .soft-control {
-        border: 1.5px solid #e2e8f0 !important;
-        border-radius: 8px !important;
-        font-size: 13px !important;
-        padding: 8px 12px !important;
-        color: #1e293b !important;
-        background-color: #ffffff !important;
-        transition: all 0.2s ease;
-    }
-    .soft-control:focus {
-        border-color: #3b82f6 !important;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12) !important;
-        outline: none !important;
-    }
-    .thumbnail-box {
-        position: relative;
-        background: #f8fafc;
-        border-radius: 10px;
-        overflow: hidden;
-        border: 1.5px dashed #cbd5e1;
-    }
-    .note-editor.note-frame {
-        border: 1.5px solid #e2e8f0 !important;
-        border-radius: 12px !important;
-        overflow: hidden;
-    }
-    .note-editor .note-toolbar {
-        background: #f8fafc !important;
-        border-bottom: 1px solid #e2e8f0 !important;
-        padding: 8px 12px !important;
-    }
-    .select2-container--default .select2-selection--single {
-        border: 1.5px solid #e2e8f0 !important;
-        border-radius: 8px !important;
-        height: 36px !important;
-        padding: 4px 8px !important;
-        background-color: #ffffff !important;
-    }
-    .select2-container--default .select2-selection--single .select2-selection__rendered {
-        color: #1e293b !important;
-        font-size: 13px !important;
-        line-height: 26px !important;
-        padding-left: 4px !important;
-    }
-    .select2-container--default .select2-selection--single .select2-selection__arrow {
-        height: 34px !important;
-        right: 8px !important;
-    }
-    .select2-container--default .select2-selection--single .select2-selection__clear {
-        margin-right: 18px !important;
-        color: #ef4444 !important;
-        font-weight: bold !important;
-    }
-    .select2-dropdown {
-        border: 1.5px solid #e2e8f0 !important;
-        border-radius: 8px !important;
-        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
-        font-size: 13px !important;
-        overflow: hidden !important;
-    }
-    .select2-container--default .select2-results__option--highlighted[aria-selected] {
-        background-color: #3b82f6 !important;
-    }
-    .select2-container--default .select2-selection--multiple {
-        border: 1.5px solid #e2e8f0 !important;
-        border-radius: 8px !important;
-        min-height: 36px !important;
-        padding: 3px 6px !important;
-        background-color: #ffffff !important;
-    }
-    .select2-container--default.select2-container--focus .select2-selection--multiple {
-        border-color: #3b82f6 !important;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15) !important;
-    }
-    .select2-container--default .select2-selection--multiple .select2-selection__choice {
-        background-color: #eff6ff !important;
-        border: 1px solid #bfdbfe !important;
-        color: #1d4ed8 !important;
-        border-radius: 6px !important;
-        padding: 2px 8px !important;
-        font-size: 12px !important;
-        font-weight: 500 !important;
-        margin-top: 3px !important;
-        margin-bottom: 3px !important;
-        display: inline-flex !important;
-        align-items: center !important;
-    }
-    .select2-container--default .select2-selection--multiple .select2-selection__choice__remove {
-        color: #3b82f6 !important;
-        margin-right: 6px !important;
-        font-weight: bold !important;
-        border: none !important;
-    }
-    .select2-container--default .select2-selection--multiple .select2-selection__choice__remove:hover {
-        color: #ef4444 !important;
-        background: transparent !important;
-    }
-    .app-content {
-        background-color: #f8f8f8ff !important;
-    }
-</style>
 
-<form class="editorForm" action="{{ route(get_post_type() . '.update', $post->id) }}" method="POST" enctype="multipart/form-data">
-    <div class="row">
-        {{-- Top Header Section --}}
-        <div class="col-lg-12">
-            <div class="editor-top-bar d-flex align-items-center justify-content-between flex-wrap gap-2">
-                <div class="d-flex align-items-center gap-2">
-                    <div class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-lg p-2 mr-2" style="width: 36px; height: 36px; border-radius: 8px;">
-                        <i class="fa {{ $module->icon }} font-size-16"></i>
-                    </div>
-                    <div>
-                        <h4 class="m-0 font-weight-bold text-dark" style="font-size: 17px; letter-spacing: -0.2px;">
-                            {{ get_post_type('title_crud') }}
-                        </h4>
-                        <small class="text-muted">{{ $module->title }}</small>
-                    </div>
-                </div>
-                <div class="btn-group">
-                    @if(View::exists('template.' . template() . '.' . $post->type . '.' . $post->slug))
-                        <a href="{{ route('appearance.editor') . '?edit=' . enc64('/' . $post->type . '/' . $post->slug . '.blade.php') }}"
-                            class="btn btn-warning btn-sm mr-2" style="border-radius: 8px; font-weight: 600;">
-                            <i class="fa fa-edit mr-1"></i> Edit Halaman
-                            {!! help('Tombol ini akan muncul ketika ' . $module->title . ' ini memiliki custom page pada tampilan. Klik untuk mulai mengedit') !!}
-                        </a>
-                    @endif
-                    <a wire:navigate href="{{ route(get_post_type()) }}" class="btn btn-back-soft" data-toggle="tooltip" title="Kembali Ke Index Data">
-                        <i class="fa fa-arrow-left mr-1"></i> Kembali
-</a>
-                </div>
-            </div>
-
+<form class="editorForm tnt pos frm" action="{{ route(get_post_type() . '.update', $post->id) }}" method="POST" enctype="multipart/form-data">
+    @include('cms::backend.posts.form-kepala')
             @php
                 $showUrl = !empty($post && $module->web->detail && $post->title && $post->status == 'publish') && $module->public;
                 $postUrl = config('modules.multisite_enabled') && $post->tenant ? 'https://' . $post->tenant->domain . '/' . $post->url : url($post->url ??'/');
             @endphp
 
             @if($module->web->detail && $module->public)
-                <div id="post-url-bar" class="post-url-card" style="{{ $showUrl ? '' : 'display:none;' }}">
-                    <div class="d-flex align-items-center flex-wrap gap-1">
-                        <span class="badge badge-success px-2 py-1 mr-2" style="border-radius: 6px; font-size: 11px;">URL</span>
-                        <a title="Kunjungi URL" data-toggle="tooltip" href="{{ $postUrl }}" target="_blank" class="post-url-link">
-                            <i class="url">{{ $showUrl ? str($postUrl)->limit(150, ' ...') : '' }}</i>
-                        </a>
-                        <span class="custom-url"></span>
-                        <i class="fa fa-edit text-success ml-2 pointer" style="cursor: pointer;" data-post-url="{{ $postUrl }}" data-slug="{{ $post->slug }}" onclick="enableCustomSlugEdit(this.dataset.postUrl, this.dataset.slug)"></i>
-                    </div>
-                    <div>
-                        <span title="Klik Untuk Menyalin alamat URL {{ $module->title }}" data-toggle="tooltip" class="pointer copy copy-url-badge" data-copy="{{ $postUrl }}">
-                            <i class="fa fa-copy mr-1"></i> Salin URL
-                        </span>
-                    </div>
+                @php $slugAwal = Str::endsWith($postUrl, (string) $post->slug) ? Str::beforeLast($postUrl, (string) $post->slug) : $postUrl; @endphp
+                <div id="post-url-bar" class="post-url-card" data-segar style="{{ $showUrl ? '' : 'display:none' }}">
+                    <span class="tnt-redup">Alamat:</span>
+                    <a href="{{ $postUrl }}" target="_blank" rel="noopener">{{ $showUrl ? str($postUrl)->limit(150, ' ...') : '' }}</a>
+                    <button type="button" class="pos-tanda" id="frm-ubah-slug" data-awal="{{ $slugAwal }}" data-slug="{{ $post->slug }}"><i class="fa fa-pencil" aria-hidden="true"></i> Ubah</button>
+                    <button type="button" class="pos-tanda copy" data-copy="{{ $postUrl }}"><i class="fa fa-copy" aria-hidden="true"></i> Salin</button>
                 </div>
-
-                @push('scripts')
-                    <script>
-                        function enableCustomSlugEdit(postUrl, slug) {
-                            const urlElement = document.querySelector('.url');
-                            const customUrlElement = document.querySelector('.custom-url');
-                            const editButton = document.querySelector('.post-url-card .fa-edit');
-
-                            const baseUrl = postUrl.replace(slug, '');
-                            urlElement.innerHTML = baseUrl;
-
-                            customUrlElement.innerHTML = `
-                                <input type='text' name='custom_slug' autofocus
-                                    style='border: 1px solid #86efac; border-radius: 6px; color: #166534; padding: 2px 6px; width: 260px; background: #fff; font-size: 13px;'
-                                    value='${slug}'
-                                    maxlength='100'
-                                    oninput="validateAndUpdateSlug('${baseUrl}', this)">
-                                <i class="fa fa-check text-success ml-2 pointer" onclick="finalizeSlugEdit('${baseUrl}', this)" style="cursor:pointer;"></i>
-                            `;
-
-                            if (editButton) {
-                                editButton.style.display = 'none';
-                            }
-                        }
-
-                        function validateAndUpdateSlug(baseUrl, inputElement) {
-                            let newSlug = inputElement.value.replace(/[^a-z\-\^0-9]/g, '');
-                            if (newSlug && !/^[a-z0-9]/.test(newSlug[0])) {
-                                newSlug = newSlug.slice(1);
-                            }
-                            while (/--/.test(newSlug)) {
-                                newSlug = newSlug.replace(/--/g, '-');
-                            }
-                            if (newSlug.length > 100) {
-                                newSlug = newSlug.slice(0, 100);
-                            }
-                            inputElement.value = newSlug;
-
-                            const urlElement = document.querySelector('.url');
-                            urlElement.innerHTML = `${baseUrl}`;
-                        }
-
-                        function finalizeSlugEdit(baseUrl, checkButton) {
-                            const inputElement = document.querySelector('.custom-url input');
-                            const editButton = document.querySelector('.post-url-card .fa-edit');
-
-                            if (inputElement) {
-                                let slug = inputElement.value;
-                                if (slug.endsWith('-')) {
-                                    slug = slug.slice(0, -1);
-                                }
-
-                                inputElement.value = slug;
-                                inputElement.setAttribute('type', 'hidden');
-                            }
-
-                            if (checkButton) {
-                                checkButton.style.display = 'none';
-                            }
-
-                            if (editButton) {
-                                editButton.style.display = 'inline';
-                            }
-
-                            const urlElement = document.querySelector('.url');
-                            const slug = inputElement.value;
-                            urlElement.innerHTML = `${baseUrl}${slug}`;
-                        }
-                    </script>
-                @endpush
             @endif
 
             @include('cms::backend.layout.error')
 
-            <!-- Mobile Status Toggle (Visible only on small screens) -->
-            <div class="d-block d-lg-none mb-3">
-                <div class="status-toggle-card">
-                    <div class="status-toggle-group" data-toggle="buttons">
-                        <label onclick="handleStatusSubmit(this)" class="status-toggle-btn btn-publish {{ (!$post || $post->status == 'publish') ? 'active' : '' }}" data-toggle="tooltip" title="Publikasikan perubahan (Ctrl+S / ⌘S)">
-                            <input type="radio" name="status" value="publish" {{ (!$post || $post->status == 'publish') ? 'checked' : '' }} style="display:none;">
-                            <i class="fa fa-globe"></i> Publikasikan
-                        </label>
-                        <label onclick="handleStatusSubmit(this)" class="status-toggle-btn btn-draft {{ ($post && $post->status == 'draft') ? 'active' : '' }}" data-toggle="tooltip" title="Simpan sebagai Draft (Ctrl+S / ⌘S)">
-                            <input type="radio" name="status" value="draft" {{ ($post && $post->status == 'draft') ? 'checked' : '' }} style="display:none;">
-                            <i class="fa fa-archive"></i> Draft
-                        </label>
-                    </div>
-                </div>
-            </div>
-        </div>
-
+    <div class="frm-badan">
         {{-- Left Column: Content, Title, Custom Fields --}}
-        <div class="col-lg-9">
+        <div class="frm-utama">
             {{-- Title Input Card --}}
             <div class="title-box-container" id="title-box-container">
                 @if((isset($module->form?->editable_title) && $module->form?->editable_title == true || !isset($module->form?->editable_title)) && empty($module->form?->title_as_id))
-                    <textarea data-toggle="tooltip" minlength="5" maxlength="200" title="Masukkan {{ $module->datatable->data_title }}" required name="title"
+                    <textarea minlength="5" maxlength="200" aria-label="{{ $module->datatable->data_title }}" required name="title"
                         placeholder="Masukkan {{ $module->datatable->data_title }}..." rows="1"
                         class="form-control autosize-title"
                         style="resize: none; overflow: hidden; min-height: 38px;">{{ !empty(old('title')) ? old('title') : ($post->title ?? null) }}</textarea>
                     
-                    <div class="d-flex justify-content-between align-items-center mt-2 pt-2 border-top">
-                        <small class="text-muted title-info-text" style="font-size: 11.5px;">
-                            <i class="fa fa-info-circle text-primary"></i> Minimal 5 karakter (diluar spasi) & maksimal 200 karakter
+                    <div class="d-flex justify-content-between align-items-center mt-1">
+                        <small class="text-muted title-info-text" style="font-size: 13px;">
+                            Minimal 5 karakter, maksimal 200
                         </small>
-                        <small id="title-char-counter" class="text-muted font-weight-bold" style="font-size: 11.5px;">
+                        <small id="title-char-counter" class="text-muted font-weight-bold" style="font-size: 13px;">
                             <span id="title-char-count">0</span>/200
                         </small>
                     </div>
                 @else
                     <input type="hidden" name="title" id="post-title-input" value="{{ $post->title ?? null }}">
                     <small class="text-muted">{{ $module->datatable->data_title }}</small>
-                    <h3 class="font-weight-bold text-dark mt-1" id="post-title-heading">{{ $post->title ?? '(ID Otomatis digenerate sistem saat disimpan)' }}</h3>
+                    <h3 class="font-weight-bold text-dark mt-1" id="post-title-heading" data-segar>{{ $post->title ?? '(ID Otomatis digenerate sistem saat disimpan)' }}</h3>
                 @endif
             </div>
 
             {{-- Main Editor Card --}}
             @if (isset($module->form->editor) && $module->form->editor)
                     @if (isset($module->form->ai_generator) && $module->form->ai_generator)
-                        <button type="button" class="btn btn-sm btn-outline-primary mb-3" style="border-radius: 8px; font-weight: 600;" data-toggle="modal" data-target="#promptGeneratorModal" onclick="$('#prompt_topic').val($('[name=title]').val())">
+                        <button type="button" class="tnt-tombol mb-3" data-toggle="modal" data-target="#promptGeneratorModal" onclick="$('#prompt_topic').val($('[name=title]').val())">
                             <i class="fa fa-magic mr-1"></i> AI Prompt Generator
                         </button>
                     @endif
@@ -506,6 +108,7 @@
                     }
                 }
                 ?>
+                <div class="editor-card">
                     <label class="soft-label">{{ $pp[0] }}</label>
                     <select @if (isset($pp[3]) && $pp[3] == 'required') required @endif data-live-search="true"
                         class="selectpicker form-control soft-control" name="parent_id">
@@ -517,6 +120,7 @@
                             </option>
                         @endforeach
                     </select>
+                </div>
                 @push('styles')
                     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-select@1.13.14/dist/css/bootstrap-select.min.css">
                 @endpush
@@ -528,130 +132,36 @@
 
             {{-- Custom Fields Container --}}
             @if (isset($module->form?->custom_field) && $module->form->custom_field)
-                <div id="custom-fields-container">
+                <div id="custom-fields-container" class="editor-card">
                     @include('cms::backend.posts.custom_field.form')
                 </div>
             @endif
 
             {{-- Looping Data Container --}}
             @if (isset($module->form->looping_data) && $module->form->looping_data)
-                <div class="mt-3 mb-3" id="looping-data-container">
+                <div class="editor-card" id="looping-data-container">
                     @include('cms::backend.posts.looping_data.form')
                 </div>
             @endif
         </div>
 
         {{-- Right Column: Sticky Sidebar --}}
-        <div class="col-lg-3">
-            <div class="sticky-sidebar-content" style="position: -webkit-sticky; position: sticky; top: 65px; z-index: 10;">
-                
-                {{-- Desktop Status Toggle --}}
-                <div class="d-none d-lg-block mb-3">
-                    <div class="status-toggle-card">
-                        <div class="status-toggle-group" data-toggle="buttons">
-                            <label onclick="handleStatusSubmit(this)" class="status-toggle-btn btn-publish {{ (!$post || $post->status == 'publish') ? 'active' : '' }}" data-toggle="tooltip" title="Publikasikan perubahan (Ctrl + S / ⌘S)">
-                                <input type="radio" name="status" value="publish" {{ (!$post || $post->status == 'publish') ? 'checked' : '' }} style="display:none;">
-                                <i class="fa fa-globe"></i> Publikasikan
-                            </label>
-                            <label onclick="handleStatusSubmit(this)" class="status-toggle-btn btn-draft {{ ($post && $post->status == 'draft') ? 'active' : '' }}" data-toggle="tooltip" title="Simpan sebagai Draft (Ctrl + S / ⌘S)">
-                                <input type="radio" name="status" value="draft" {{ ($post && $post->status == 'draft') ? 'checked' : '' }} style="display:none;">
-                                <i class="fa fa-archive"></i> Draft
-                            </label>
-                        </div>
-                        <div class="text-center mt-1.5 pt-1" style="border-top: 1px dashed #e2e8f0;">
-                            <small class="text-muted" style="font-size: 11px; display: inline-flex; align-items: center; gap: 4px;">
-                                <i class="fa fa-keyboard-o text-secondary"></i> Simpan cepat: <kbd style="padding: 1px 5px; font-size: 10px; border-radius: 4px; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-family: inherit;">Ctrl+S</kbd> / <kbd style="padding: 1px 5px; font-size: 10px; border-radius: 4px; background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; font-family: inherit;">⌘S</kbd>
-                            </small>
-                        </div>
-                    </div>
-                </div>
-
+        <div class="frm-samping">
+            <div>
                 {{-- Thumbnail Card --}}
                 @if ($module->form->thumbnail)
                     <div class="editor-sidebar-card">
                         <div class="editor-sidebar-card-header">
-                            <i class="fa fa-image text-primary"></i> Foto {{ current_module()->title }}
+                            <i class="fa fa-image" style="color:#7c3aed"></i> Gambar {{ $module->title }}
                         </div>
                         
                         <div class="thumbnail-box">
-                            <img class="img-responsive w-100" style="width: 100%; height: auto; display: block; margin: 0; padding: 0;" id="thumb" src="{{$post->thumbnail ?? noimage() }}" />
+                            <img id="thumb" alt="Gambar {{ $module->title }}" src="{{$post->thumbnail ?? noimage() }}" />
+                        </div>
                             <div class="upload-overlay">
                                 <input accept="image/png,image/jpeg,image/webp,image/gif" type="file"
                                     class="compress-image form-control-file form-control-sm" name="media" value="" style="display: none;">
                             </div>
-                        </div>
-
-                        <style>
-                            .upload-overlay {
-                                position: absolute;
-                                top: 0;
-                                left: 0;
-                                right: 0;
-                                bottom: 0;
-                                padding: 0 !important;
-                                margin: 0 !important;
-                                pointer-events: none;
-                            }
-                            .upload-overlay .global-file-wrapper {
-                                position: absolute;
-                                top: 10px;
-                                right: 10px;
-                                margin: 0 !important;
-                                padding: 0 !important;
-                                display: flex;
-                                z-index: 10;
-                                pointer-events: auto;
-                            }
-                            .upload-overlay .btn-open-gmedia {
-                                width: 36px;
-                                height: 36px;
-                                border-radius: 50%;
-                                padding: 0;
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                                font-size: 0;
-                                background: rgba(255, 255, 255, 0.95);
-                                border: 1px solid #cbd5e1;
-                                box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-                                color: #1e293b;
-                                transition: all 0.2s;
-                                cursor: pointer;
-                            }
-                            .upload-overlay .btn-open-gmedia:hover {
-                                background: #ffffff;
-                                color: #2563eb;
-                            }
-                            .upload-overlay .btn-open-gmedia i {
-                                font-size: 14px;
-                                margin: 0;
-                            }
-                            .upload-overlay .btn-open-gmedia i.fa-folder-open::before {
-                                content: "\f040"; /* Pencil icon */
-                            }
-                            .upload-overlay .btn-clear-gmedia {
-                                width: 36px;
-                                height: 36px;
-                                border-radius: 50%;
-                                padding: 0;
-                                display: flex;
-                                align-items: center;
-                                justify-content: center;
-                                background: rgba(255, 255, 255, 0.95);
-                                border: 1px solid #cbd5e1;
-                                box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-                                margin-left: 6px !important;
-                                transition: all 0.2s;
-                                cursor: pointer;
-                            }
-                            .upload-overlay .btn-clear-gmedia:hover {
-                                background: #ffffff;
-                                color: #ef4444;
-                            }
-                            .upload-overlay .media-preview-area {
-                                display: none !important;
-                            }
-                        </style>
 
                         <script>
                             document.addEventListener("DOMContentLoaded", function() {
@@ -694,89 +204,19 @@
                         </script>
 
                         @if ($module->web->detail || $module->name == 'banner')
-                            <div class="mt-2 pt-2 border-top">
-                                <textarea maxlength="200" placeholder="Keterangan Gambar..." rows="2" class="form-control soft-control"
+                            <div class="mt-2">
+                                <textarea maxlength="200" aria-label="Keterangan gambar" placeholder="Keterangan gambar..." rows="2" class="form-control soft-control"
                                     name="media_description">{{ !empty(old('media_description')) ? old('media_description') : ($post->media_description ?? '') }}</textarea>
                             </div>
                         @endif
                     </div>
                 @endif
 
-                {{-- Redirect & SEO Card --}}
-                @if ($module->web->detail || $modname = $module->name == 'banner')
-                    <div class="editor-sidebar-card">
-                        <div class="form-group mb-0">
-                            <label class="soft-label">
-                                Pengalihan URL {!! help('Opsi Jika Ingin Mengalihkan Konten Ini ke suatu halaman web atau url') !!}
-                            </label>
-                            <input type="url" id="redirect_to" class="form-control soft-control" name="redirect_to"
-                                placeholder="https://"
-                                value="{{ !empty(old('redirect_to')) ? old('redirect_to') : ($post->redirect_to ?? '') }}"
-                                oninput="validateRedirectUrl(this)" pattern="https?://.+">
-                            <small class="text-danger mt-1" id="redirect_error" style="display:none;">Wajib diawali http:// atau https://</small>
-                        </div>
-                    </div>
-                    
-                    <script>
-                        function validateRedirectUrl(input) {
-                            let val = input.value.trim();
-                            if (val === '') {
-                                $('#redirect_error').hide();
-                                $(input).removeClass('is-invalid');
-                                return;
-                            }
-                            if (val.length > 0 && !val.toLowerCase().startsWith('h')) {
-                                input.value = 'http://' + val;
-                                val = input.value;
-                            }
-                            const regex = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
-                            if (regex.test(val)) {
-                                $('#redirect_error').hide();
-                                $(input).removeClass('is-invalid');
-                            } else {
-                                $('#redirect_error').show();
-                                $(input).addClass('is-invalid');
-                            }
-                        }
-                    </script>
-
-                    @if(!isset($modname))
-                        <div class="editor-sidebar-card">
-                            <div class="editor-sidebar-card-header">
-                                <i class="fa fa-search text-primary"></i> SEO Meta (Opsional)
-                            </div>
-                            <div class="form-group mb-2">
-                                <label class="soft-label">Deskripsi {!! help('Opsi deskripsi singkat tentang konten yang dapat ditelusuri oleh mesin pencarian') !!}</label>
-                                <textarea maxlength="200" placeholder="Tulis deskripsi ringkas..." rows="2" class="form-control soft-control"
-                                    name="description">{{ !empty(old('description')) ? old('description') : ($post->description ?? '') }}</textarea>
-                            </div>
-                            <div class="form-group mb-0">
-                                <label class="soft-label">Kata Kunci {!! help('Kata kunci tentang konten yang dapat ditelusuri oleh mesin pencarian') !!}</label>
-                                <input placeholder="Keyword1, Keyword2..." type="text" class="form-control soft-control"
-                                    name="keyword" value="{{ !empty(old('keyword')) ? old('keyword') : ($post->keyword ?? '') }}"
-                                    oninput="var clean = this.value.replace(/[^a-zA-Z0-9, ]/g, ''); if (this.value !== clean) { var pos = this.selectionStart - (this.value.length - clean.length); this.value = clean; if (pos >= 0) this.setSelectionRange(pos, pos); }">
-                            </div>
-                        </div>
-                    @endif
-
-                    @if ($module->form->tag)
-                        <div class="editor-sidebar-card">
-                            <label class="soft-label">Tags {!! help('Penanda untuk memudahkan pencarian topik') !!}</label>
-                            <select name="tags[]" id="select2" class="form-control form-control-select" multiple>
-                                @foreach($tags as $row)
-                                    <option {{ in_array($row->id, $post->tags->pluck('id')->toArray()) ? 'selected' : '' }}
-                                        value="{{ $row->id }}">{{ $row->name }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-                    @endif
-                @endif
-
                 {{-- Category Card --}}
                 @if ($module->form->category)
                     <div class="editor-sidebar-card">
                         <div class="editor-sidebar-card-header">
-                            <i class="fa fa-folder text-primary"></i> Kategori {{ $module->title }}
+                            <i class="fa fa-folder" style="color:#a16207"></i> Kategori
                         </div>
                         @php
                             $dbCategories = config('modules.multisite_enabled') ? (is_main_domain() ? $category->load('tenant') : $category->where('tenant_id', tenant()->id)) : $category;
@@ -812,18 +252,31 @@
                         </div>
 
                         <div class="d-flex align-items-center justify-content-between pt-1">
-                            <a href="javascript:void(0)" data-toggle="modal" data-target="#addCategoryModal" class="text-primary font-weight-bold" style="text-decoration: none; font-size: 11.5px;">
+                            <a href="javascript:void(0)" data-toggle="modal" data-target="#addCategoryModal" class="text-primary font-weight-bold" style="text-decoration: none; font-size: 13px;">
                                 <i class="fa fa-plus-circle mr-1"></i> Tambah Baru
                             </a>
-                            <a wire:navigate href="{{ route($post->type.'.category') }}" class="text-muted" style="text-decoration: none; font-size: 11.5px;">
+                            <a wire:navigate href="{{ route($post->type.'.category') }}" class="text-muted" style="text-decoration: none; font-size: 13px;">
                                 <i class="fa fa-cog mr-1"></i> Kelola Kategori
                             </a>
                         </div>
                     </div>
                 @endif
 
+                @if (($module->web->detail || $module->name == 'banner') && $module->form->tag)
+                        <div class="editor-sidebar-card">
+                            <div class="editor-sidebar-card-header"><i class="fa fa-hashtag" style="color:#0f766e"></i> Tag {!! help('Penanda untuk memudahkan pencarian topik') !!}</div>
+                            <select name="tags[]" id="select2" class="form-control form-control-select" multiple>
+                                @foreach($tags as $row)
+                                    <option {{ in_array($row->id, $post->tags->pluck('id')->toArray()) ? 'selected' : '' }}
+                                        value="{{ $row->id }}">{{ $row->name }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                @endif
+
                 {{-- Sort & Switches Card --}}
                 <div class="editor-sidebar-card">
+                    <div class="editor-sidebar-card-header"><i class="fa fa-sliders" style="color:#2563eb"></i> Pengaturan</div>
                     @if ($module->web->sortable)
                         <div class="form-group mb-3">
                             <label class="soft-label">Urutan {!! help('Urutan konten yang akan ditampilkan') !!}</label>
@@ -837,19 +290,19 @@
                     @endif
 
                     @if ($module->web->detail)
-                        <div class="custom-control custom-switch mb-2.5">
+                        <div class="custom-control custom-switch mb-2">
                             <input type="checkbox" class="custom-control-input" id="switch-password" name="password" value="Y" {{ $post && !empty($post->password) ? 'checked=checked' : '' }}>
-                            <label class="custom-control-label font-weight-600 text-dark small" for="switch-password">
+                            <label class="custom-control-label font-weight-600" for="switch-password">
                                 Batasi Akses (PIN) {!! help('Jika dicentang, Pengunjung wajib memasukkan kode PIN utk melihat. Klik icon merah disamping untuk menyalin kode rahasia') !!}
                             </label>
                             @if(!empty($post->password))
                                 <i class="fa fa-copy copy text-danger pointer ml-1" title="Klik untuk menyalin kode" data-copy="{{ dec64($post->password) }}" style="cursor:pointer;"></i>
                             @endif
                         </div>
-                        <div class="custom-control custom-switch mb-2.5">
+                        <div class="custom-control custom-switch mb-2">
                             <input type="checkbox" class="custom-control-input" id="switch-comment" name="allow_comment" value="Y"
                                 {{ $post && $post->allow_comment == 'Y' ? 'checked=checked' : '' }}>
-                            <label class="custom-control-label font-weight-600 text-dark small" for="switch-comment">
+                            <label class="custom-control-label font-weight-600" for="switch-comment">
                                 Izinkan Komentar {!! help('Jika dicentang, maka pengunjung bisa mengirim komentar pada postingan ini') !!}
                             </label>
                         </div>
@@ -857,11 +310,63 @@
 
                     <div class="custom-control custom-switch mb-1">
                         <input type="checkbox" class="custom-control-input" id="switch-pinned" name="pinned" value="Y" {{ $post && $post->pinned == 'Y' ? 'checked=checked' : '' }}>
-                        <label class="custom-control-label font-weight-600 text-dark small" for="switch-pinned">
+                        <label class="custom-control-label font-weight-600" for="switch-pinned">
                             Sematkan {!! help('Jika dicentang, maka postingan ini akan menjadi prioritas dihalaman jika dikondisikan pada template') !!}
                         </label>
                     </div>
                 </div>
+
+                {{-- Pengalihan dan mesin pencari: jarang diisi, jadi dilipat --}}
+                @if ($module->web->detail || $module->name == 'banner')
+                    <details class="editor-sidebar-card" @if($post->redirect_to || $post->description || $post->keyword) open @endif>
+                        <summary class="editor-sidebar-card-header"><i class="fa fa-search" style="color:#0369a1"></i> {{ $module->web->detail ? 'SEO dan pengalihan' : 'Tautan' }}</summary>
+                        @if($module->web->detail)
+                            <div class="form-group">
+                                <label class="soft-label">Deskripsi {!! help('Opsi deskripsi singkat tentang konten yang dapat ditelusuri oleh mesin pencarian') !!}</label>
+                                <textarea maxlength="200" placeholder="Tulis deskripsi ringkas..." rows="2" class="form-control soft-control"
+                                    name="description">{{ !empty(old('description')) ? old('description') : ($post->description ?? '') }}</textarea>
+                            </div>
+                            <div class="form-group">
+                                <label class="soft-label">Kata Kunci {!! help('Kata kunci tentang konten yang dapat ditelusuri oleh mesin pencarian') !!}</label>
+                                <input placeholder="Keyword1, Keyword2..." type="text" class="form-control soft-control"
+                                    name="keyword" value="{{ !empty(old('keyword')) ? old('keyword') : ($post->keyword ?? '') }}"
+                                    oninput="var clean = this.value.replace(/[^a-zA-Z0-9, ]/g, ''); if (this.value !== clean) { var pos = this.selectionStart - (this.value.length - clean.length); this.value = clean; if (pos >= 0) this.setSelectionRange(pos, pos); }">
+                            </div>
+                        @endif
+                        <div class="form-group mb-0">
+                            <label class="soft-label">
+                                Pengalihan URL {!! help('Opsi Jika Ingin Mengalihkan Konten Ini ke suatu halaman web atau url') !!}
+                            </label>
+                            <input type="url" id="redirect_to" class="form-control soft-control" name="redirect_to"
+                                placeholder="https://"
+                                value="{{ !empty(old('redirect_to')) ? old('redirect_to') : ($post->redirect_to ?? '') }}"
+                                oninput="validateRedirectUrl(this)" pattern="https?://.+">
+                            <small class="text-danger mt-1" id="redirect_error" style="display:none;">Wajib diawali http:// atau https://</small>
+                        </div>
+                    </details>
+                    <script>
+                        function validateRedirectUrl(input) {
+                            let val = input.value.trim();
+                            if (val === '') {
+                                $('#redirect_error').hide();
+                                $(input).removeClass('is-invalid');
+                                return;
+                            }
+                            if (val.length > 0 && !val.toLowerCase().startsWith('h')) {
+                                input.value = 'http://' + val;
+                                val = input.value;
+                            }
+                            const regex = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
+                            if (regex.test(val)) {
+                                $('#redirect_error').hide();
+                                $(input).removeClass('is-invalid');
+                            } else {
+                                $('#redirect_error').show();
+                                $(input).addClass('is-invalid');
+                            }
+                        }
+                    </script>
+                @endif
 
             </div>
         </div>
@@ -909,7 +414,7 @@
             if (helperEl) {
                 if (totalLen === 0) {
                     helperEl.className = 'text-muted title-info-text';
-                    helperEl.innerHTML = '<i class="fa fa-info-circle text-primary"></i> Minimal 5 karakter (diluar spasi) & maksimal 200 karakter';
+                    helperEl.innerHTML = 'Minimal 5 karakter, maksimal 200';
                 } else if (nonSpaceLen < 5) {
                     helperEl.className = 'text-danger title-info-text';
                     helperEl.innerHTML = '<i class="fa fa-exclamation-circle"></i> Minimal 5 karakter diluar spasi (saat ini: ' + nonSpaceLen + ' karakter)';
@@ -918,7 +423,7 @@
                     helperEl.innerHTML = '<i class="fa fa-exclamation-triangle"></i> Mencapai batas maksimal 200 karakter';
                 } else {
                     helperEl.className = 'text-muted title-info-text';
-                    helperEl.innerHTML = '<i class="fa fa-info-circle text-primary"></i> Minimal 5 karakter (diluar spasi) & maksimal 200 karakter';
+                    helperEl.innerHTML = 'Minimal 5 karakter, maksimal 200';
                 }
             }
         }
@@ -952,326 +457,9 @@
             }
         });
 
-        $('.editorForm').on('submit', function (e) {
-            e.preventDefault();
-            submitEditorForm();
-        });
     </script>
     @include('cms::backend.layout.js')
-    <script>
-        var isEditorSaving = false;
-
-        function resetStatusButtons() {
-            $('.status-toggle-btn').each(function () {
-                let $label = $(this);
-                let $input = $label.find('input');
-                let val = $input.val() || ($label.hasClass('btn-draft') ? 'draft' : 'publish');
-                $label.css('pointer-events', 'auto').fadeTo(200, 1);
-                let $icon = $label.find('i');
-                $icon.removeClass('fa-spinner fa-spin');
-                if (val === 'publish') {
-                    $icon.addClass('fa-globe');
-                    $label.contents().filter(function () {
-                        return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
-                    }).each(function () {
-                        this.nodeValue = ' Publikasikan';
-                    });
-                } else if (val === 'draft') {
-                    $icon.addClass('fa-archive');
-                    $label.contents().filter(function () {
-                        return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
-                    }).each(function () {
-                        this.nodeValue = ' Draft';
-                    });
-                }
-            });
-        }
-
-        function submitEditorForm(statusOverride) {
-            if (isEditorSaving) {
-                return false;
-            }
-
-            let form = document.querySelector('.editorForm');
-            if (!form) return false;
-
-            let $titleInput = $('[name="title"]');
-            if ($titleInput.length && $titleInput.attr('type') !== 'hidden') {
-                let titleVal = $titleInput.val() || '';
-                let nonSpaceLen = titleVal.replace(/\s+/g, '').length;
-                if (nonSpaceLen < 5) {
-                    notif('{{ $module->datatable->data_title }} minimal 5 karakter di luar spasi!', 'danger');
-                    $titleInput.focus();
-                    return false;
-                }
-            }
-
-            // Determine active status
-            let currentStatus = statusOverride;
-            if (!currentStatus) {
-                let $checked = $('input[name="status"]:checked');
-                if ($checked.length) {
-                    currentStatus = $checked.val();
-                } else {
-                    let $activeBtn = $('.status-toggle-btn.active');
-                    if ($activeBtn.length) {
-                        currentStatus = $activeBtn.find('input').val() || ($activeBtn.hasClass('btn-draft') ? 'draft' : 'publish');
-                    } else {
-                        currentStatus = 'publish';
-                    }
-                }
-            }
-
-            // Sync status radio inputs and active button classes
-            $('input[name="status"]').each(function () {
-                if ($(this).val() === currentStatus) {
-                    $(this).prop('checked', true);
-                    $(this).closest('.status-toggle-btn').addClass('active');
-                } else {
-                    $(this).prop('checked', false);
-                    $(this).closest('.status-toggle-btn').removeClass('active');
-                }
-            });
-
-            // Update button visual state to spinner
-            $('.status-toggle-btn').each(function () {
-                let $label = $(this);
-                let val = $label.find('input').val() || ($label.hasClass('btn-draft') ? 'draft' : 'publish');
-                if (val === currentStatus) {
-                    let $icon = $label.find('i');
-                    $icon.removeClass('fa-globe fa-archive').addClass('fa-spinner fa-spin');
-                    $label.contents().filter(function () {
-                        return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
-                    }).each(function () {
-                        this.nodeValue = val === 'publish' ? ' Diproses...' : ' Menyimpan...';
-                    });
-                } else {
-                    $label.css('pointer-events', 'none').fadeTo(200, 0.5);
-                }
-            });
-
-            // Sync Summernote & CodeMirror editors
-            if (typeof window.editor !== 'undefined' && window.editor && window.editor.save) {
-                try { window.editor.save(); } catch (err) {}
-            }
-            if (window.jQuery && typeof $.fn.summernote !== 'undefined') {
-                $('textarea').each(function () {
-                    if ($(this).data('summernote')) {
-                        try {
-                            $(this).val($(this).summernote('code'));
-                        } catch (err) {}
-                    }
-                });
-            }
-
-            isEditorSaving = true;
-            $('.text-save').html('Menyimpan...');
-            $('.btn-primary').attr('disabled', 'disabled');
-
-            let actionUrl = $(form).attr('action');
-            let formData = new FormData(form);
-            formData.set('status', currentStatus);
-            formData.append('_method', 'PUT');
-
-            $.ajaxSetup({
-                headers: {
-                    'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
-                    'Accept': 'application/json'
-                }
-            });
-
-            $.ajax({
-                url: actionUrl,
-                method: 'POST',
-                data: formData,
-                processData: false,
-                contentType: false,
-                success: function (response) {
-                    notif('Berhasil menyimpan perubahan!', 'success');
-                    $('.text-save').html('Simpan');
-                    $('.btn-primary').removeAttr('disabled');
-
-                    if (typeof response === 'string' && response.includes('<html')) {
-                        let newDoc = new DOMParser().parseFromString(response, 'text/html');
-
-                        // Update Title Container / Title Heading (ID unik / Title)
-                        let newTitleContainer = newDoc.getElementById('title-box-container');
-                        let currentTitleContainer = document.getElementById('title-box-container');
-                        if (newTitleContainer && currentTitleContainer) {
-                            currentTitleContainer.innerHTML = newTitleContainer.innerHTML;
-                        }
-
-                        let newTitleHeading = newDoc.getElementById('post-title-heading');
-                        let currentTitleHeading = document.getElementById('post-title-heading');
-                        if (newTitleHeading && currentTitleHeading) {
-                            if (currentTitleHeading.textContent !== newTitleHeading.textContent) {
-                                currentTitleHeading.textContent = newTitleHeading.textContent;
-                                $(currentTitleHeading).hide().fadeIn('fast');
-                            }
-                        }
-
-                        let newTitleInput = newDoc.querySelector('input[name="title"]');
-                        let currentTitleInput = document.querySelector('input[name="title"]');
-                        if (newTitleInput && currentTitleInput) {
-                            currentTitleInput.value = newTitleInput.value;
-                        }
-
-                        // Update Thumbnail Image
-                        let newThumb = newDoc.getElementById('thumb');
-                        if (newThumb && document.getElementById('thumb')) {
-                            document.getElementById('thumb').src = newThumb.src;
-                            $('#thumb').data('original-src', newThumb.src);
-
-                            // Reset picker thumbnail sepenuhnya (hapus hidden gmedia, sembunyikan preview & tombol X)
-                            // agar simpan berikutnya tidak mengirim media kosong yang menghapus thumbnail.
-                            let $thumbWrapper = $('.upload-overlay .global-file-wrapper');
-                            if ($thumbWrapper.length) {
-                                $thumbWrapper.find('.btn-clear-gmedia').trigger('click');
-                            } else {
-                                $('.upload-overlay input[type="file"][name="media"]').val('');
-                            }
-                        }
-
-                        // Update Custom Fields Container
-                        let newCustomFields = newDoc.getElementById('custom-fields-container');
-                        if (newCustomFields && document.getElementById('custom-fields-container')) {
-                            $('#custom-fields-container').html(newCustomFields.innerHTML);
-                            if (typeof window.initGlobalFilePickers === 'function') {
-                                window.initGlobalFilePickers();
-                            }
-                            if (typeof window.initDateSelectorForm === 'function') {
-                                window.initDateSelectorForm('#custom-fields-container');
-                            }
-                            if (typeof window.initCoordinateFields === 'function') {
-                                window.initCoordinateFields();
-                            }
-                        }
-
-                        // Update Looping Data Container
-                        let newLoopingData = newDoc.getElementById('looping-data-container');
-                        if (newLoopingData && document.getElementById('looping-data-container')) {
-                            $('#looping-data-container').html(newLoopingData.innerHTML);
-                            if (typeof window.initGlobalFilePickers === 'function') {
-                                window.initGlobalFilePickers();
-                            }
-                            if (typeof window.initLoopingDataSortable === 'function') {
-                                window.initLoopingDataSortable();
-                            }
-                            if (typeof window.initDateSelectorForm === 'function') {
-                                window.initDateSelectorForm('#looping-data-container');
-                            }
-                        }
-
-                        // Update URL bar dynamically
-                        let newUrlBar = newDoc.getElementById('post-url-bar');
-                        let currentUrlBar = document.getElementById('post-url-bar');
-                        if (currentUrlBar && newUrlBar) {
-                            if (newUrlBar.style.display === 'none' && currentUrlBar.style.display !== 'none') {
-                                $(currentUrlBar).slideUp('fast', function () {
-                                    currentUrlBar.innerHTML = newUrlBar.innerHTML;
-                                });
-                            } else if (newUrlBar.style.display !== 'none' && currentUrlBar.style.display === 'none') {
-                                currentUrlBar.innerHTML = newUrlBar.innerHTML;
-                                $(currentUrlBar).slideDown('fast');
-                            } else {
-                                currentUrlBar.innerHTML = newUrlBar.innerHTML;
-                            }
-                            let newLink = newUrlBar.querySelector('.post-url-link');
-                            if (newLink) {
-                                currentUrlBar.querySelector('.post-url-link').href = newLink.href;
-                            }
-                            let newEdit = newUrlBar.querySelector('.fa-edit');
-                            let curEdit = currentUrlBar.querySelector('.fa-edit');
-                            if (newEdit && curEdit) {
-                                curEdit.dataset.postUrl = newEdit.dataset.postUrl;
-                                curEdit.dataset.slug = newEdit.dataset.slug;
-                            }
-                            let newCopy = newUrlBar.querySelector('.copy');
-                            let curCopy = currentUrlBar.querySelector('.copy');
-                            if (newCopy && curCopy) {
-                                curCopy.dataset.copy = newCopy.dataset.copy;
-                            }
-                            if (newUrlBar.style.display === 'none') {
-                                $(currentUrlBar).slideUp(300);
-                            } else {
-                                $(currentUrlBar).slideDown(300);
-                            }
-                        }
-                    }
-
-                    resetStatusButtons();
-                },
-                error: function (xhr) {
-                    try {
-                        let res = JSON.parse(xhr.responseText);
-                        let allMsg = [];
-                        if (res.errors) {
-                            Object.values(res.errors).forEach(arrMsg => {
-                                allMsg = allMsg.concat(arrMsg);
-                            });
-                            let finalMsg = allMsg.join('<br>');
-                            notif(finalMsg, 'danger');
-                        } else if (res.message) {
-                            notif(res.message, 'danger');
-                        } else {
-                            notif('Gagal menyimpan perubahan!', 'danger');
-                        }
-                    } catch (e) {
-                        notif('Gagal menyimpan perubahan!', 'danger');
-                    }
-
-                    $('.text-save').html('Simpan');
-                    $('.btn-primary').removeAttr('disabled');
-                    resetStatusButtons();
-                },
-                complete: function () {
-                    isEditorSaving = false;
-                }
-            });
-        }
-
-        function handleStatusSubmit(btn) {
-            let $btn = $(btn);
-            let val = $btn.find('input').val() || ($btn.hasClass('btn-draft') ? 'draft' : 'publish');
-            submitEditorForm(val);
-        }
-
-        function saveViaShortcut() {
-            submitEditorForm();
-        }
-
-        function onEditorShortcutSave(e) {
-            var isS = (e.key && (e.key === 's' || e.key === 'S')) || e.code === 'KeyS' || e.keyCode === 83 || e.which === 83;
-            var isModifier = e.ctrlKey || e.metaKey;
-
-            if (isModifier && isS && !e.altKey) {
-                e.preventDefault();
-                e.stopPropagation();
-                if (typeof e.stopImmediatePropagation === 'function') {
-                    e.stopImmediatePropagation();
-                }
-                submitEditorForm();
-                return false;
-            }
-        }
-
-        // Multi-level listeners ensuring shortcut works across any element/focus
-        window.addEventListener('keydown', onEditorShortcutSave, true);
-        document.addEventListener('keydown', onEditorShortcutSave, true);
-        $(document).on('keydown', onEditorShortcutSave);
-        $(window).on('keydown', onEditorShortcutSave);
-        $(document).on('keydown', '.note-editable, input, textarea', onEditorShortcutSave);
-
-        // CodeMirror editor support
-        $(document).ready(function () {
-            if (typeof window.editor !== 'undefined' && window.editor && typeof window.editor.setOption === 'function') {
-                window.editor.setOption("extraKeys", {
-                    "Ctrl-S": function (cm) { submitEditorForm(); },
-                    "Cmd-S": function (cm) { submitEditorForm(); }
-                });
-            }
-        });
-    </script>
+    @include('cms::backend.posts.form-simpan')
 @endpush
 
 @if (isset($module->form->editor) && $module->form->editor && isset($module->form->ai_generator) && $module->form->ai_generator)
@@ -1448,7 +636,7 @@
                     
                     btn.attr('disabled', false).html('Simpan Kategori');
                 } else {
-                    alert('Gagal menambahkan kategori');
+                    notif('Gagal menambahkan kategori', 'danger');
                     btn.attr('disabled', false).html('Simpan Kategori');
                 }
             },
@@ -1457,7 +645,7 @@
                 if(err.responseJSON && err.responseJSON.message) {
                     msg = err.responseJSON.message;
                 }
-                alert(msg);
+                notif(msg, 'danger');
                 btn.attr('disabled', false).html('Simpan Kategori');
             }
         });

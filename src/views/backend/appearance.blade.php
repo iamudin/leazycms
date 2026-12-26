@@ -1,604 +1,278 @@
 @extends('cms::backend.layout.app', ['title' => 'Setting › Template'])
 @section('content')
+@include('cms::backend.users.bersama')
+@include('cms::backend.posts.style')
+@include('cms::backend.setting.gaya')
+@php
+    $utama = is_main_domain();
+    $bolehUbahKode = get_option('can_edit_template') == 'Y' || $utama;
+    // Pengaturan dari template dikelompokkan menurut judul pemisahnya
+    $kelompok = [];
+    $judulKini = 'Umum';
+    foreach ((array) (config('modules.config.option.template') ?? []) as $f) {
+        $jenisF = is_array($f[1] ?? null) ? ($f[1]['type'] ?? null) : (is_object($f[1] ?? null) ? ($f[1]->type ?? null) : ($f[1] ?? null));
+        if ($jenisF === 'break') {
+            $judulKini = (string) str($f[0])->headline();
+            $kelompok[$judulKini] = $kelompok[$judulKini] ?? ['ket' => is_string($f[2] ?? null) ? $f[2] : '', 'isi' => []];
+        } else {
+            $kelompok[$judulKini]['isi'][] = $f;
+        }
+    }
+    $opsiLain = array_filter((array) config('modules.config.option', []), fn ($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);
+    $rupa = ['#2563eb', '#15803d', '#c2410c', '#7c3aed', '#be185d', '#0f766e', '#a16207', '#0369a1'];
+    $warnaTile = fn ($t) => $rupa[crc32($t['folder']) % 8];
+    // Bila ada template bergambar, yang lain diberi bidang warna seukuran supaya barisnya rata
+    $adaGambar = collect($terpasang)->contains(fn ($t) => $t['gambar']);
+    $huruf = fn ($t) => mb_strtoupper(mb_substr($t['nama'], 0, 1));
+@endphp
+@push('styles')
+<style>
+    .tpl .set-kepala > i { background: #f2ecfe !important; color: #7c3aed !important; }
+    .tpl-huruf { flex: none; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; border-radius: 12px; color: #fff; font-size: 20px; font-weight: 700; }
+    .tpl-kini { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 16px 20px; margin-bottom: 16px; }
+    .tpl-kini > div:nth-child(2) { flex: 1 1 260px; min-width: 0; }
+    .tpl-kini h2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 3px; font-size: 17px; font-weight: 700; }
+    .tpl-ganti { padding: 20px; margin-bottom: 16px; }
+    .tpl-ganti[hidden] { display: none; }
+    .tpl-ganti-atas { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .tpl-ganti-atas h2 { margin: 0; font-size: 17px; font-weight: 700; }
+    .tpl-ganti-atas .cari { position: relative; flex: 0 1 320px; } .tpl-ganti-atas .cari i { position: absolute; left: 13px; top: 13px; color: #64748b; } .tpl-ganti-atas .cari input { padding-left: 36px; }
+    .tpl-kisi { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 12px; max-height: 460px; padding: 2px; overflow: auto; }
+    .tpl-kartu { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 14px; border: 1px solid var(--tnt-garis); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
+    .tpl-kartu[hidden] { display: none; }
+    .tpl-kartu:hover { border-color: #94a3b8; box-shadow: 0 6px 16px rgba(15, 23, 42, .08); }
+    .tpl-kartu.dipakai { border-color: var(--tnt-utama); background: color-mix(in srgb, var(--tnt-utama) 4%, #fff); }
+    .tpl-kartu > div { display: flex; gap: 12px; align-items: center; min-width: 0; }
+    .tpl-kartu .tpl-huruf { width: 40px; height: 40px; border-radius: 10px; font-size: 17px; }
+    .tpl-kartu b, .tpl-kartu small { display: block; overflow-wrap: anywhere; }
+    .tpl-kartu p { flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; }
+    .tpl-gambar { display: flex; align-items: center; justify-content: center; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--tnt-garis); border-radius: 9px; background: #eef2f6; color: #fff; font-size: 44px; font-weight: 700; }
+    .tpl-gambar img { width: 100%; height: 100%; object-fit: cover; object-position: top; transition: transform .25s; }
+    .tpl-kartu:hover .tpl-gambar img { transform: scale(1.04); }
+    .tpl-kini .tpl-gambar { flex: none; width: 112px; }
+    .tpl-kisi.bergambar { max-height: 620px; }
+    @media (prefers-reduced-motion: reduce) { .tpl-kartu:hover .tpl-gambar img { transform: none; } }
+    .tpl-unggah { margin: 18px 0 0; padding-top: 18px; border-top: 1px solid var(--tnt-garis); }
+    .tpl-badan { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: start; }
+    .tpl-lipat { border-bottom: 1px solid var(--tnt-garis); }
+    .tpl-lipat summary { display: flex; gap: 10px; align-items: center; padding: 15px 18px; font-size: 15px; font-weight: 700; cursor: pointer; list-style: none; transition: background-color .12s; }
+    .tpl-lipat summary::-webkit-details-marker { display: none; }
+    .tpl-lipat summary:hover { background: #f5f8ff; }
+    .tpl-lipat summary::after { content: "\f078"; margin-left: auto; color: #64748b; font: 900 12px "Font Awesome 6 Free", "Font Awesome 5 Free", FontAwesome; transition: transform .15s; }
+    .tpl-lipat[open] summary::after { transform: rotate(180deg); }
+    .tpl-lipat > div { padding: 4px 18px 6px; }
+    .tpl-atur { overflow: hidden; }
+    .tpl-gulung { max-height: calc(100vh - 210px); min-height: 280px; overflow: auto; }
+    .tpl .tpl-atur .tnt-simpan { flex-wrap: wrap; padding: 12px 18px; }
+    .tpl-logo { display: block; width: 100%; height: auto; margin-bottom: 16px; padding: 10px; border: 1px dashed #cbd5e1; border-radius: 10px; background: repeating-conic-gradient(#f1f5f9 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+    .tpl-alat { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--tnt-garis); }
+    .tpl-alat select { flex: 1 1 180px; width: auto; min-width: 0; max-width: 340px; }
+    .tpl-layar { display: inline-flex; padding: 3px; border-radius: 9px; background: #eef2f6; }
+    .tpl-layar button { width: 40px; height: 32px; border: 0; border-radius: 7px; background: none; color: #475569; font-size: 16px; cursor: pointer; }
+    .tpl-layar button:hover { color: #0f172a; } .tpl-layar button[aria-pressed=true] { background: #fff; color: var(--tnt-utama); box-shadow: 0 1px 3px rgba(15, 23, 42, .18); }
+    .tpl-panggung { position: relative; height: calc(100vh - 210px); min-height: 420px; overflow: hidden; border-radius: 0 0 12px 12px; background: #dfe5ec; }
+    .tpl-panggung iframe { position: absolute; top: 0; left: 50%; border: 0; background: #fff; transform-origin: 0 0; }
+    .tpl-panggung.muat::after { content: "Memuat pratinjau…"; position: absolute; top: 14px; left: 50%; padding: 6px 14px; border-radius: 99px; background: #0f172a; color: #fff; font-size: 13px; transform: translateX(-50%); }
+    @media (min-width: 1700px) { .tpl-badan { grid-template-columns: 420px minmax(0, 1fr); } }
+    @media (max-width: 991px) { .tpl-badan { grid-template-columns: minmax(0, 1fr); } .tpl-gulung { max-height: none; } .tpl-panggung { height: 70vh; } .tpl-kini .tnt-aksi, .tpl-kini .tnt-aksi .tnt-tombol { flex: 1 1 auto; } }
+</style>
+@endpush
+<div class="tnt pos usr set tpl">
+    <div class="tnt-atas">
+        <div class="pos-kepala set-kepala"><i class="fa fa-paint-brush" aria-hidden="true"></i><div><h1>Template</h1><div class="tnt-redup">Atur tampilan website dan lihat hasilnya langsung</div></div></div>
+        <div class="tnt-aksi">
+            @if($bolehUbahKode)<a wire:navigate href="{{ route('appearance.editor') }}" class="tnt-tombol"><i class="fa fa-code" style="color:#c2570c" aria-hidden="true"></i> Edit kode</a>@endif
+            <a wire:navigate href="{{ route('appearance.template_store') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-shopping-bag" aria-hidden="true"></i> Toko template</a>
+        </div>
+    </div>
+    @include('cms::backend.layout.error')
 
-    <div class="row">
-    <div class="col-lg-12 mb-3">
-      <h3 style="font-weight:normal;float: left;"> <i class="fa fa-brush"></i>  Setting › Template </h3>
-
-
-            <div class="btn-group  pull-right">
-              @if(get_option('can_edit_template')=='Y' || is_main_domain())
-          <a wire:navigate href="{{ route('appearance.editor') }}" class="btn btn-warning btn-sm btn-md "> <i class="fa fa-code"></i>
-            Edit Template</a>
+    <section class="tnt-kotak tpl-kini">
+        @if(!$aktif)
+        <span class="tpl-huruf" style="background:#64748b" aria-hidden="true"><i class="fa fa-paint-brush"></i></span>
+        <div><h2>Belum ada template</h2><div class="tnt-redup">Pilih template terpasang atau cari di Toko template supaya website bisa dibuka.</div></div>
+        @else
+        @if($aktif['gambar'])<span class="tpl-gambar"><img src="{{ $aktif['gambar'] }}" alt="Tampilan {{ $aktif['nama'] }}"></span>@else<span class="tpl-huruf" style="background:{{ $warnaTile($aktif) }}" aria-hidden="true">{{ $huruf($aktif) }}</span>@endif
+        <div>
+            <h2>{{ $aktif['nama'] }} <span class="tnt-cap tnt-cap--active">Sedang dipakai</span></h2>
+            <div class="tnt-redup">{{ implode(' · ', array_filter([$aktif['kategori'], $aktif['versi'] ? 'Versi ' . $aktif['versi'] : ''])) }}@if($aktif['pembuat'])@if($aktif['kategori'] || $aktif['versi']) · @endif oleh @if($aktif['url'])<a href="{{ $aktif['url'] }}" target="_blank" rel="noopener">{{ $aktif['pembuat'] }}</a>@else{{ $aktif['pembuat'] }}@endif @endif</div>
+        </div>
+        @endif
+        <div class="tnt-aksi">
+            @if($versiBaru)
+                <form method="post" action="{{ route('appearance') }}" class="m-0" data-tanya="Perbarui template ke {{ $versiBaru }}?" data-teks="Berkas template diganti dengan versi baru. Perubahan kode yang Anda buat sendiri akan tertimpa." data-ya="Ya, perbarui">@csrf<input type="hidden" name="act" value="updatetemplate"><button type="submit" class="tnt-tombol"><i class="fa fa-refresh" style="color:#15803d" aria-hidden="true"></i> Perbarui ke {{ $versiBaru }}</button></form>
             @endif
-                <a href="{{route('panel.dashboard')}}" class="btn btn-danger btn-sm"> <i class="fa fa-undo" aria-hidden></i> Kembali</a>
-            </div>
-
+            @foreach($opsiLain as $k => $v)
+                <a wire:navigate href="{{ route('option', str($k)->slug()) }}" class="tnt-tombol"><i class="fa fa-list-alt" style="color:#0f766e" aria-hidden="true"></i> {{ str($k)->headline() }}</a>
+            @endforeach
+            @if($terpasang || $bolehUnggah)<button type="button" class="tnt-tombol" id="tpl-buka" aria-expanded="{{ $aktif ? 'false' : 'true' }}" aria-controls="tpl-ganti"><i class="fa fa-exchange" style="color:#2563eb" aria-hidden="true"></i> {{ $aktif ? 'Ganti' : 'Pilih' }} template</button>@endif
         </div>
+    </section>
 
+    @if($terpasang || $bolehUnggah)
+    <section class="tnt-kotak tpl-ganti" id="tpl-ganti" @if($aktif) hidden @endif>
+        @if($terpasang)
+            <div class="tpl-ganti-atas"><h2>Template terpasang <span class="tnt-redup">({{ count($terpasang) }})</span></h2><div class="cari"><i class="fa fa-search" aria-hidden="true"></i><input type="search" class="tnt-isian" id="tpl-cari" placeholder="Cari nama atau kategori" aria-label="Cari template terpasang" autocomplete="off"></div></div>
+            <div class="tpl-kisi {{ $adaGambar ? 'bergambar' : '' }}">
+                @foreach($terpasang as $t)
+                    @php $dipakai = $aktif && $t['folder'] === $aktif['folder']; @endphp
+                    <form method="post" action="{{ route('appearance') }}" class="tpl-kartu {{ $dipakai ? 'dipakai' : '' }}" data-kata="{{ mb_strtolower($t['nama'] . ' ' . $t['kategori'] . ' ' . $t['folder']) }}" data-tanya="Pakai template {{ $t['nama'] }}?" data-teks="Tampilan website langsung berganti. Konten Anda tetap aman{{ $aktif ? ', dan Anda bisa kembali ke ' . $aktif['nama'] . ' kapan saja' : '' }}." data-ya="Ya, pakai">
+                        @csrf<input type="hidden" name="slug" value="{{ $t['folder'] }}">
+                        @if($t['gambar'])<span class="tpl-gambar"><img src="{{ $t['gambar'] }}" alt="Tampilan {{ $t['nama'] }}" loading="lazy" decoding="async"></span>@elseif($adaGambar)<span class="tpl-gambar" style="background:{{ $warnaTile($t) }}" aria-hidden="true">{{ $huruf($t) }}</span>@endif
+                        <div>@if(!$adaGambar)<span class="tpl-huruf" style="background:{{ $warnaTile($t) }}" aria-hidden="true">{{ $huruf($t) }}</span>@endif<div style="min-width:0"><b>{{ $t['nama'] }}</b><small class="tnt-redup">{{ implode(' · ', array_filter([$t['kategori'], $t['versi'] ? 'v' . ltrim($t['versi'], 'v') : ''])) ?: $t['folder'] }}</small></div></div>
+                        <p class="tnt-redup" title="{{ $t['keterangan'] }}">{{ $t['keterangan'] }}</p>
+                        @if($dipakai)<span class="tnt-cap tnt-cap--active" style="align-self:flex-start;min-height:38px"><i class="fa fa-check mr-1" aria-hidden="true"></i> Sedang dipakai</span>@else<button type="submit" class="tnt-tombol">Pakai template ini</button>@endif
+                    </form>
+                @endforeach
+            </div>
+            <p class="tnt-redup m-0 pt-3" id="tpl-nihil" hidden>Tidak ada template yang cocok.</p>
+        @endif
+        @if($bolehUnggah)
+            <form method="post" action="{{ route('appearance') }}" enctype="multipart/form-data" id="tpl-unggah" class="{{ $terpasang ? 'tpl-unggah' : 'm-0' }}" data-tanya="Pasang template dari berkas ini?" data-teks="Template langsung dipasang dan dipakai. Bila template yang sama sudah ada, berkasnya ditimpa." data-ya="Ya, pasang">
+                @csrf
+                <span class="tnt-label">Pasang dari berkas ZIP</span>
+                <div class="tnt-aksi"><input type="file" accept="application/zip,application/x-zip-compressed,.zip" name="template"><button type="submit" class="tnt-tombol tnt-tombol--utama" id="tpl-pasang" disabled><i class="fa fa-upload" aria-hidden="true"></i> Pasang</button></div>
+                <p class="tnt-redup mt-2 mb-0">Hanya pasang template dari sumber yang Anda percaya.</p>
+            </form>
+        @endif
+    </section>
+    @endif
 
+    <div class="tpl-badan">
+        <form action="{{ route('appearance') }}" class="tnt-kotak tpl-atur template-setting" method="post" enctype="multipart/form-data">
+            @csrf
+            <input type="hidden" name="template_setting" value="true">
+            <div class="tpl-gulung">
+                <details class="tpl-lipat" open><summary><i class="fa fa-home" style="color:#2563eb" aria-hidden="true"></i> Halaman utama</summary><div>
+                    <div class="tnt-kolom"><label for="set-home_page">Susunan halaman utama</label><select class="tnt-isian" id="set-home_page" name="home_page"><option value="default">Bawaan template</option>@foreach($home as $r)<option value="{{ $r }}" @selected($r == get_option('home_page'))>{{ str(str_replace(['home-', '.blade.php'], '', $r))->headline() }}</option>@endforeach</select>@if(!$home)<p class="tnt-redup">Template ini hanya punya satu susunan.</p>@endif</div>
+                </div></details>
+                @foreach($kelompok as $judul => $g)
+                    @continue(empty($g['isi']))
+                    <details class="tpl-lipat" @if($loop->first) open @endif><summary><i class="fa {{ ['Logo' => 'fa-image', 'Pengaturan Preloader' => 'fa-spinner'][$judul] ?? 'fa-sliders' }}" style="color:{{ $rupa[($loop->index + 1) % 8] }}" aria-hidden="true"></i> {{ $judul }}</summary><div>
+                        @if(!empty($g['ket']))<p class="tnt-redup">{{ $g['ket'] }}</p>@endif
+                        @if($judul === 'Logo')<img src="{{ url('logo.webp') }}?time={{ time() }}" alt="Logo sekarang" class="tpl-logo">@endif
+                        @foreach($g['isi'] as $field) @include('cms::backend.appearance.isian') @endforeach
+                    </div></details>
+                @endforeach
+            </div>
+            <div class="tnt-simpan"><span class="set-belum" hidden><i class="fa fa-circle" style="font-size:9px" aria-hidden="true"></i> Belum disimpan</span><button type="submit" class="tnt-tombol tnt-tombol--utama" title="Ctrl+S"><i class="fa fa-check" aria-hidden="true"></i> Simpan</button></div>
+        </form>
 
-
-
-
-    <div class="col-lg-3" style="max-height: 85vh;overflow:auto">
-        <style>
-            #appearanceTabs {
-                border-bottom: 2px solid #e9ecef;
-                margin-bottom: 20px !important;
-            }
-            #appearanceTabs .nav-link {
-                border: none;
-                border-bottom: 3px solid transparent;
-                border-radius: 0;
-                color: #6c757d;
-                font-weight: 600;
-                padding: 12px 15px;
-                transition: all 0.2s ease-in-out;
-            }
-            #appearanceTabs .nav-link:hover {
-                color: #495057;
-                border-bottom-color: #dee2e6;
-            }
-            #appearanceTabs .nav-link.active {
-                color: #0d6efd;
-                border-bottom-color: #0d6efd;
-                background-color: transparent;
-            }
-            #appearanceTabsContent {
-                background-color: #ffffff;
-                padding: 18px;
-                border-radius: 8px;
-                box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-                border: 1px solid #e2e8f0;
-            }
-        </style>
-
-        <ul class="nav nav-tabs nav-justified" id="appearanceTabs" role="tablist">
-            <li class="nav-item">
-                <a class="nav-link active" id="tentang-tab" data-toggle="tab" href="#tentang" role="tab" aria-controls="tentang" aria-selected="true">
-                    <i class="fa fa-info-circle mr-1"></i> Tentang
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link" id="konfigurasi-tab" data-toggle="tab" href="#konfigurasi" role="tab" aria-controls="konfigurasi" aria-selected="false">
-                    <i class="fa fa-cogs mr-1"></i> Pengaturan
-                </a>
-            </li>
-        </ul>
-
-        <div class="tab-content" id="appearanceTabsContent">
-            <!-- Tab Tentang -->
-            <div class="tab-pane fade show active" id="tentang" role="tabpanel" aria-labelledby="tentang-tab">
-                @if(is_main_domain())
-                <h6>Info Template</h6>
-
-                <ul class="list-group mb-3">
-                    {{template_info()}}
-                    <div class="">
-                    </div>
-                </ul>
-                @endif
-                    <label class="font-weight-bold mb-1">Ganti Template ? {!! help('Perhatian : Ganti Template akan menimpa template yang sedang digunakan') !!}</label>
-                
-                @if(is_main_domain() || get_option('can_upload_template', 'N') === 'Y')
-                <form action="{{ URL::full() }}" method="post" enctype="multipart/form-data" id="formUploadTemplate" class="mb-2">
-                    @csrf
-                    @if(is_main_domain())
-                    <div class="form-group mb-2">
-                        <label class="small font-weight-bold text-dark mb-1">Pilih Folder Template:</label>
-                        <select name="slug" id="selectTemplateManual" class="form-control form-control-sm">
-                            <option value="">-- Pilih Folder Template --</option>
-                            @php
-                                $templatePath = resource_path('views/template');
-                                $templateList = $templateFolders ?? (\Illuminate\Support\Facades\File::isDirectory($templatePath)
-                                    ? array_map('basename', \Illuminate\Support\Facades\File::directories($templatePath))
-                                    : []);
-                                sort($templateList);
-                                $activeTemplate = template();
-                            @endphp
-                            @foreach($templateList as $folder)
-                                <option value="{{ $folder }}" {{ $activeTemplate === $folder ? 'selected' : '' }}>
-                                    {{ $folder }} {{ $activeTemplate === $folder ? '(Aktif)' : '' }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-                    <div style="text-align:center;font-weight:bold;font-size:11px;padding:0.25rem 0;" class="text-muted">Atau Upload ZIP</div>
-                    @endif
-                    <input type="file" accept="application/zip,x-zip-compressed,.zip" class="template mb-2" name="template" id="inputTemplateFile">
-                    <button type="submit" id="btnUploadTemplate" class="btn btn-sm btn-danger w-100 mt-2" style="display: none;">
-                    <i class="fa fa-exclamation-triangle"></i> Ganti Sekarang !
-                    </button>
-                </form>
-                <div style="text-align:center;font-weight:bold;padding:0.5rem">Atau</div>
-                @endif
-
-                <script>
-                    document.addEventListener('DOMContentLoaded', function () {
-                    const form = document.getElementById('formUploadTemplate');
-                    const fileInput = document.getElementById('inputTemplateFile');
-                    const btnSubmit = document.getElementById('btnUploadTemplate');
-                    const selectTemplate = document.getElementById('selectTemplateManual');
-                    const activeTemplate = @json(template());
-                    
-                    if (!form || !btnSubmit) return;
-
-                    function checkTemplateSelected() {
-                        const hasHiddenInput = form.querySelector('input.gmedia-hidden[value]') !== null;
-                        const hasFileSelected = fileInput && fileInput.files && fileInput.files.length > 0;
-                        const hasSelectVal = selectTemplate && selectTemplate.value && selectTemplate.value !== activeTemplate;
-
-                        if (hasHiddenInput || hasFileSelected || hasSelectVal) {
-                            btnSubmit.style.display = 'block';
-                        } else {
-                            btnSubmit.style.display = 'none';
-                        }
-                    }
-
-                    if (fileInput) {
-                        fileInput.addEventListener('change', function () {
-                            if (selectTemplate) {
-                                selectTemplate.value = activeTemplate;
-                                if (window.jQuery && $(selectTemplate).data('select2')) {
-                                    $(selectTemplate).trigger('change.select2');
-                                }
-                            }
-                            checkTemplateSelected();
-                        });
-                    }
-
-                    if (selectTemplate) {
-                        selectTemplate.addEventListener('change', function () {
-                            if (this.value && this.value !== activeTemplate) {
-                                if (fileInput) {
-                                    fileInput.value = '';
-                                }
-                                const gmediaHidden = form.querySelector('input.gmedia-hidden');
-                                if (gmediaHidden) {
-                                    gmediaHidden.remove();
-                                }
-                            }
-                            checkTemplateSelected();
-                        });
-
-                        if (window.jQuery && $.fn.select2) {
-                            $(selectTemplate).select2({
-                                placeholder: '-- Pilih Folder Template --',
-                                width: '100%'
-                            }).on('change', function () {
-                                if (this.value && this.value !== activeTemplate) {
-                                    if (fileInput) {
-                                        fileInput.value = '';
-                                    }
-                                    const gmediaHidden = form.querySelector('input.gmedia-hidden');
-                                    if (gmediaHidden) {
-                                        gmediaHidden.remove();
-                                    }
-                                }
-                                checkTemplateSelected();
-                            });
-                        }
-                    }
-
-                    const observer = new MutationObserver(function () {
-                        checkTemplateSelected();
-                    });
-                    observer.observe(form, { childList: true, subtree: true });
-
-                    checkTemplateSelected();
-                    });
-                </script>
-                <a wire:navigate href="{{ route('appearance.template_store') }}" class="btn btn-info btn-sm w-100 mb-3">
-                    <i class="fa fa-cloud-download-alt"></i> Pilih dari Cloud
-                </a>
-
-                <h6>Modul Aktif {!! help('Untuk Melihat contoh preview halaman dari masing-masing module, silahkan klik') !!}</h6>
-                <div class="accordion mb-3" id="accordionExample" >
-                @php 
-                    $module = collect(get_module())->where('public', true)->sortBy('position');
-                    if (config('modules.multisite_enabled')) {
-                        $disallowedModules = app()->bound('tenant') ? app('tenant')->modules ?? [] : [];
-                        if (is_string($disallowedModules)) {
-                            $disallowedModules = json_decode($disallowedModules, true) ?? [];
-                        }
-                        if (is_array($disallowedModules) && count($disallowedModules) > 0) {
-                            $module = $module->whereNotIn('name', $disallowedModules);
-                        }
-                    }
-                    $data = query()->selectedColumn()->whereIn('type', $module->pluck('name')->toArray())->with('category')->limit(1)->get();
-                @endphp
-                    @foreach($module as $row)
-                    <div class="card">
-                    <div class="card-header" id="heading{{ $row->name }}" style="padding:0">
-                        <span class="btn btn-link btn-block text-left" type="button" data-toggle="collapse" data-target="#{{ $row->name }}" aria-expanded="true" aria-controls="{{ $row->name }}">
-                        <i class="fa {{ $row->icon }}"></i> {{ $row->title }}
-                        </span>
-                    </div>
-
-                    <div id="{{ $row->name }}" class="collapse {{ $loop->first ? 'show' : '' }}" aria-labelledby="heading{{ $row->name }}" data-parent="#accordionExample">
-                        <div class="card-body py-2 pl-3" >
-                            <ul style="margin:0;padding:0;list-style:none">
-                        @if($row->web->index)
-                        <li>
-                            <a href="javascript::void(0)" onclick="$('.preview').attr('src','{{ url($row->name) }}')"> <i class="fa fa-arrow-right"></i> View INDEX</a>
-                        </li>
-                        @endif
-                        @if($row->web->detail)
-                        <li>
-                        @php
-                        $detail= $data->where('type',$row->name)->first();
-                        @endphp
-                            <a href="javascript::void(0)" onclick="$('.preview').attr('src','{{ url($detail->url ?? '/') }}')"> <i class="fa fa-arrow-right"></i> View DETAIL</a>
-                        </li>
-                        @endif
-                        @if($row->form->category)
-                        @php 
-                        $category = Leazycms\Web\Models\Category::whereType($row->name)->whereHas('posts')->first();
-                        
-                        @endphp
-                        <li>
-                            <a href="javascript::void(0)"  onclick="$('.preview').attr('src','{{ url($category->url ?? '/') }}')"> <i class="fa fa-arrow-right"></i>  View CATEGORY</a>
-
-                        </li>
-                        @endif
-                    
-                        </ul>
-                        </div>
-                    </div>
-                    </div>
-                    @endforeach
+        <section class="tnt-kotak" aria-label="Pratinjau website">
+            <div class="tpl-alat">
+                <select class="tnt-isian" id="tpl-halaman" aria-label="Halaman yang dilihat">@foreach($halaman as $grup => $daftar)<optgroup label="{{ $grup }}">@foreach($daftar as $u => $n)<option value="{{ $u }}">{{ $n }}</option>@endforeach</optgroup>@endforeach</select>
+                <div class="tpl-layar" role="group" aria-label="Ukuran layar">
+                    @foreach([1280 => ['Komputer', 'fa-desktop'], 820 => ['Tablet', 'fa-tablet'], 390 => ['HP', 'fa-mobile']] as $lebar => [$n, $ikon])<button type="button" data-lebar="{{ $lebar }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" title="{{ $n }}" aria-label="{{ $n }}"><i class="fa {{ $ikon }}" aria-hidden="true"></i></button>@endforeach
                 </div>
+                <button type="button" class="tnt-tombol tnt-tombol--ikon" id="tpl-ulang" title="Muat ulang pratinjau" aria-label="Muat ulang pratinjau"><i class="fa fa-refresh" aria-hidden="true"></i></button>
+                <a href="{{ url('/') }}" id="tpl-tab" target="_blank" rel="noopener" class="tnt-tombol tnt-tombol--ikon" title="Buka di tab baru" aria-label="Buka di tab baru"><i class="fa fa-external-link" aria-hidden="true"></i></a>
             </div>
-
-            <!-- Tab Konfigurasi -->
-            <div class="tab-pane fade" id="konfigurasi" role="tabpanel" aria-labelledby="konfigurasi-tab">
-                @php $template_asset = config('modules.config.option.template') ?? null;
-                @endphp
-
-                <h6> <i class="fa fa-gear"></i> Template Setting</h6>
-                <form action="{{ URL::current() }}" class="template-setting mb-4" method="post" enctype="multipart/form-data">
-                    @csrf
-                    <input type="hidden" name="template_setting" value="true">
-                    <div class="row">
-                        <div class="col-lg-12">
-                            <small>Konten Halaman Utama {!! help('Hanya tersedia jika template menyediakan pilihan halaman utama') !!}</small>
-                            <select class="form-control form-control-sm" name="home_page">
-                                <option value="default">Default</option>
-                                @foreach ($home as $r)
-                                    <option value="{{ $r }}"
-                                        {{ $r == get_option('home_page') ? 'selected' : '' }}>{{ str(str_replace('.blade.php', '', $r))->upper() }}</option>
-                                @endforeach
-                            </select>
-                        </div>
-            
-                        @if($template_asset && is_array($template_asset))
-                        @foreach ($template_asset as $field)
-                            @php
-                                $fieldName = $field[0] ?? '';
-                                $fieldMeta = $field[1] ?? 'text';
-                                $fieldDefault = null;
-                                $fieldHelper = null;
-                                $fieldRequired = false;
-                                
-                                if (is_array($fieldMeta) && isset($fieldMeta['type'])) {
-                                    $fieldType = $fieldMeta['type'];
-                                    $fieldDefault = $fieldMeta['default'] ?? null;
-                                    $fieldHelper = $fieldMeta['helper'] ?? null;
-                                    $fieldRequired = $fieldMeta['required'] ?? false;
-                                    $fieldExtra = $fieldMeta['mime_type'] ?? null;
-                                } elseif (is_object($fieldMeta) && isset($fieldMeta->type)) {
-                                    $fieldType = $fieldMeta->type;
-                                    $fieldDefault = $fieldMeta->default ?? null;
-                                    $fieldHelper = $fieldMeta->helper ?? null;
-                                    $fieldRequired = $fieldMeta->required ?? false;
-                                    $fieldExtra = $fieldMeta->mime_type ?? null;
-                                } else {
-                                    $fieldType = $fieldMeta;
-                                    $fieldDefault = (isset($field[2]) && (is_string($field[2]) || is_numeric($field[2]) || is_bool($field[2])) && $fieldType !== 'file' && $fieldType !== 'break' && !is_array($fieldType)) ? $field[2] : null;
-                                    $fieldRequired = isset($field[3]);
-                                    $fieldExtra = $field[2] ?? null;
-                                }
-
-                                $fieldSlug = _us($fieldName);
-                                $savedVal = get_option($fieldSlug);
-                                $displayVal = ($savedVal !== null && $savedVal !== '') ? $savedVal : ($fieldDefault ?? '');
-
-                                $colClass = 'col-lg-12';
-                                if (in_array($fieldName, ['Logo Title', 'Logo Description'])) {
-                                    $colClass = 'col-9 col-lg-9 pr-1';
-                                } elseif (in_array($fieldName, ['Logo Title Color', 'Logo Description Color'])) {
-                                    $colClass = 'col-3 col-lg-3 pl-1';
-                                }
-                            @endphp
-                        <div class="{{ $colClass }}">
-
-                            @if(is_array($fieldType))
-                            <small class="font-weight-bold text-dark">{{ str($fieldName)->headline() }}</small><br>
-                            <select name="{{ $fieldSlug }}" class="form-control form-control-sm"  @if (isset($fieldExtra)) required @endif onchange="previewPreload()">
-                                <option value="">Tanpa Preload</option>
-                                @foreach($fieldType as $row)
-                                <option value="{{ $row }}" {{ $displayVal == $row ? 'selected' : '' }}>{{ str($row)->headline() }}</option>
-                                @endforeach
-                            </select>
-                            @if($fieldSlug === 'preload_effect')
-                               
-                                <script>
-                                    function previewPreload() {
-                                        var effect = document.querySelector('select[name="preload_effect"]').value;
-                                        var color = document.querySelector('input[name="preload_color"]') ? document.querySelector('input[name="preload_color"]').value : '#2563eb';
-                                        var iframe = document.querySelector('.preview');
-                                        if (iframe) {
-                                            var baseUrl = iframe.src.split('?')[0];
-                                            iframe.src = baseUrl + '?preview_preload=' + encodeURIComponent(effect) + '&preview_color=' + encodeURIComponent(color);
-                                        }
-                                    }
-                                </script>
-                            @endif
-                            @elseif ($fieldType === 'file')
-                            
-                                <small class="font-weight-bold text-dark">{{ str($fieldName)->headline() }}</small><br>
-                                <div class="template-file-field" data-field="{{ $fieldSlug }}">
-                                    @if (media_exists($savedVal))
-                                        <div class="media-preview-wrapper">
-                                        <a href="{{ $savedVal }}" target="_blank"
-                                            class="btn btn-sm btn-outline-primary mb-2">{{ basename($savedVal) }}</a> <i
-                                            title="Hapus File" class="fa fa-trash text-danger pointer btn-remove-media"
-                                            data-field="{{ $fieldSlug }}"></i><br>
-                                        </div>
-                                    @endif
-                                        <div class="media-input-wrapper" style="{{ (media_exists($savedVal)) ? 'display:none;' : '' }}">
-                                        <input @if (isset($field[3])) required @endif type="file" accept="{{ $fieldExtra ?? 'image/*' }}"
-                                            class="compress-image form-control-sm form-control-file mb-2" name="{{ $fieldSlug }}">
-                                        </div>
-                                </div>
-                            @elseif($fieldType === 'break')
-                                <div class="sub-section-header mt-4 mb-3 pt-3 border-top w-100">
-                                    <div class="d-flex align-items-center">
-                                        <div class="badge badge-primary px-3 py-1.5 mr-2 font-weight-bold text-uppercase" style="font-size: 12px; letter-spacing: 0.5px; border-radius: 6px;">
-                                            <i class="fa fa-layer-group mr-1.5"></i> {{ str($fieldName)->headline() }}
-                                        </div>
-                                        <div class="flex-grow-1" style="height: 2px; background: linear-gradient(to right, rgba(0,123,255,0.4), rgba(0,123,255,0.05));"></div>
-                                    </div>
-                                    @if(!empty($fieldExtra))
-                                        <small class="text-muted d-block mt-1 pl-1">{{ $fieldExtra }}</small>
-                                    @endif
-                                </div>
-                              @if($fieldName=='Logo')
-                              <small>Preview</small>
-                              <img src="{{ url('logo.webp') }}?time={{ time() }}" alt="Logo Preview" class="template-logo-preview" style="height: auto;display: flex;margin: auto;width:100%">
-                              @endif
-                            @elseif($fieldType === 'color')
-                                @php
-                                    $colorLabel = in_array($fieldName, ['Logo Title Color', 'Logo Description Color']) ? 'Warna' : str($fieldName)->headline();
-                                @endphp
-                                <small class="font-weight-bold text-dark">{{ $colorLabel }}</small><br>
-                                <input type="color" name="{{ $fieldSlug }}" class="form-control form-control-sm" style="width: 100%; max-width: 80px; height: 31px; padding: 2px;" value="{{ $displayVal ?: '#000000' }}">
-                            @elseif($fieldType === 'textarea')
-                                <small class="font-weight-bold text-dark">{{ str($fieldName)->headline() }}</small><br>
-                                <textarea @if ($fieldRequired) required @endif class="form-control form-control-sm" name="{{ $fieldSlug }}" rows="3" placeholder="Masukkan {{ $fieldName }}">{{ $displayVal }}</textarea>
-                            @elseif($fieldType === 'toggle')
-                                @php
-                                    $onLabel = is_array($fieldMeta ?? null) ? ($fieldMeta['on'] ?? $fieldMeta['data_on'] ?? $fieldMeta['on_label'] ?? 'True') : ($fieldMeta->on ?? $fieldMeta->data_on ?? $fieldMeta->on_label ?? 'True');
-                                    $offLabel = is_array($fieldMeta ?? null) ? ($fieldMeta['off'] ?? $fieldMeta['data_off'] ?? $fieldMeta['off_label'] ?? 'False') : ($fieldMeta->off ?? $fieldMeta->data_off ?? $fieldMeta->off_label ?? 'False');
-                                    $onLower = strtolower(trim((string)$onLabel));
-                                    $valLower = strtolower(trim((string)$displayVal));
-                                    $isChecked = in_array($valLower, ['true', '1', 'on', 'yes', $onLower], true) || $displayVal === true;
-                                    $onStyle = is_array($fieldMeta ?? null) ? ($fieldMeta['onstyle'] ?? 'outline-success') : ($fieldMeta->onstyle ?? 'outline-success');
-                                    $offStyle = is_array($fieldMeta ?? null) ? ($fieldMeta['offstyle'] ?? 'outline-danger') : ($fieldMeta->offstyle ?? 'outline-danger');
-                                    $maxLen = max(mb_strlen((string)$onLabel), mb_strlen((string)$offLabel));
-                                    $toggleWidth = is_array($fieldMeta ?? null) && !empty($fieldMeta['width']) ? $fieldMeta['width'] : max(80, ($maxLen * 10) + 42);
-                                @endphp
-                                <small for="{{ $fieldSlug }}">{{ $fieldName }}</small>
-                                <div class="mt-1 mb-2">
-                                    <input type="hidden" name="{{ $fieldSlug }}" value="false">
-                                    <input type="checkbox"
-                                        id="toggle_{{ $fieldSlug }}"
-                                        name="{{ $fieldSlug }}"
-                                        value="true"
-                                        data-toggle="toggle"
-                                        data-on="{{ $onLabel }}"
-                                        data-off="{{ $offLabel }}"
-                                        data-onstyle="{{ $onStyle }}"
-                                        data-offstyle="{{ $offStyle }}"
-                                        data-size="sm"
-                                        data-width="{{ $toggleWidth }}"
-                                        {{ $isChecked ? 'checked' : '' }}
-                                        {{ $fieldRequired ? 'required' : '' }}>
-                                </div>
-                                @if(!empty($fieldHelper))
-                                    <small class="form-text text-muted mb-2">{{ $fieldHelper }}</small>
-                                @endif
-                            @else
-                                <small class="font-weight-bold text-dark">{{ str($fieldName)->headline() }}</small><br>
-                                <input @if ($fieldRequired) required @endif type="{{ $fieldType }}"
-                                    class="form-control form-control-sm mb-2" name="{{ $fieldSlug }}"
-                                    placeholder="Masukkan {{ $fieldName }}" value="{{ $displayVal }}">
-                            @endif
-                        </div>
-                        @endforeach
-                        @endif
-                    </div>
-                    <button type="submit" class="submit_form btn w-100 mt-2 btn-sm btn-outline-primary"> <i class="fa fa-save" ></i> Simpan Pengaturan</button>
-                </form>
-            </div>
-        </div>
+            <div class="tpl-panggung muat" id="tpl-panggung"><iframe src="{{ url('/') }}?reload={{ time() }}" title="Pratinjau website" class="preview"></iframe></div>
+        </section>
     </div>
-
-    <div class="col-lg-9">
-
-    <iframe  src="{{ url('/') }}?reload={{ time() }}" frameborder="0" class="w-100 preview" style="height: 85vh;border-radius:5px;border:4px solid rgb(48, 48, 48)"></iframe>
-
-
-    </div>
-
-    </div>
-
-
-    <!-- Hidden form for installing cloud template -->
-    <form id="install-cloud-form" action="{{ route('appearance.install_cloud') }}" method="POST" style="display: none;">
-        @csrf
-        <input type="hidden" name="url" id="install-cloud-url">
-    </form>
-
-  @push('styles')
-    <link href="https://cdn.jsdelivr.net/gh/gitbrent/bootstrap4-toggle@3.6.1/css/bootstrap4-toggle.min.css" rel="stylesheet">
-    <style>
-        .toggle.btn {
-            min-height: 30px;
-        }
-        .toggle.btn-sm {
-            min-height: 28px;
-        }
-        .toggle.btn .toggle-on,
-        .toggle.btn .toggle-off {
-            font-size: 11.5px !important;
-            font-weight: 600 !important;
-            line-height: 1.4 !important;
-            display: flex !important;
-            align-items: center !important;
-            justify-content: center !important;
-            white-space: nowrap !important;
-        }
-        .toggle.btn .toggle-on {
-            padding: 4px 18px 4px 12px !important;
-        }
-        .toggle.btn .toggle-off {
-            padding: 4px 12px 4px 18px !important;
-        }
-    </style>
-  @endpush
-
-  @push('scripts')
-    <script src="https://cdn.jsdelivr.net/gh/gitbrent/bootstrap4-toggle@3.6.1/js/bootstrap4-toggle.min.js"></script>
+</div>
+@push('scripts')
+    @include('cms::backend.layout.js')
+    @include('cms::backend.layout.formulir')
     <script>
         $(function () {
-            function initAppearanceToggles($ctx) {
-                if (typeof $.fn.bootstrapToggle === 'function') {
-                    $ctx.find('input[data-toggle="toggle"]').each(function () {
-                        if (!$(this).parent().hasClass('toggle')) {
-                            $(this).bootstrapToggle();
-                        }
-                        var w = $(this).data('width');
-                        if (w) {
-                            $(this).parent('.toggle').css('width', w + 'px');
-                        }
-                    });
-                }
-            }
-
-            initAppearanceToggles($(document));
-
-            // Pastikan ukuran dihitung ulang saat beralih ke tab Pengaturan
-            $('a[data-toggle="tab"]').on('shown.bs.tab', function (e) {
-                var target = $(e.target).attr('href');
-                if (target === '#konfigurasi') {
-                    initAppearanceToggles($(target));
+            var akar = document.querySelector('.tpl'), form = akar && akar.querySelector('.template-setting');
+            var alat = LzFormulir(form, {
+                pesan: 'Tampilan disimpan.',
+                tersimpan: function () {
+                    alat.segarkan();
+                    muat(true);
+                    var logo = akar.querySelector('.tpl-logo');
+                    if (logo) logo.src = @json(url('logo.webp')) + '?time=' + Date.now();
                 }
             });
+            if (!alat) return;
+            var bingkai = akar.querySelector('iframe.preview'), panggung = document.getElementById('tpl-panggung'), halaman = document.getElementById('tpl-halaman'), lebar = 1280;
 
-            /* Simpan pengaturan template via AJAX */
-            function appearanceNotif(message, type) {
-                if (typeof notif === 'function') {
-                    notif(message, type);
-                } else {
-                    alert(message);
-                }
+            /* Layar selebar aslinya, lalu dikecilkan supaya muat di panggung */
+            var ukur = function () {
+                var w = panggung.clientWidth, h = panggung.clientHeight, skala = Math.min(1, w / lebar);
+                bingkai.style.width = lebar + 'px';
+                bingkai.style.height = h / skala + 'px';
+                bingkai.style.transform = 'scale(' + skala + ')';
+                bingkai.style.left = Math.max(0, (w - lebar * skala) / 2) + 'px';
+            };
+            new ResizeObserver(ukur).observe(panggung);
+            var buka = function (url) { panggung.classList.add('muat'); bingkai.contentWindow.location.replace(url); };
+            bingkai.addEventListener('load', function () { panggung.classList.remove('muat'); });
+            setTimeout(function () { panggung.classList.remove('muat'); }, 8000);
+            /* Tetap di halaman yang sedang dibuka, juga bila pindah lewat tautan di dalam pratinjau */
+            function muat(tetap) {
+                var u;
+                try { u = new URL(tetap ? bingkai.contentWindow.location.href : halaman.value); } catch (e) { u = new URL(halaman.value); }
+                if (!/^http/.test(u.protocol)) u = new URL(halaman.value);
+                u.searchParams.delete('preview_preload');
+                u.searchParams.delete('preview_color');
+                u.searchParams.set('reload', Date.now());
+                buka(u.toString());
             }
+            halaman.addEventListener('change', function () { document.getElementById('tpl-tab').href = halaman.value; muat(false); });
+            document.getElementById('tpl-ulang').addEventListener('click', function () { muat(true); });
+            akar.querySelectorAll('[data-lebar]').forEach(function (b) {
+                b.addEventListener('click', function () {
+                    lebar = +b.dataset.lebar;
+                    akar.querySelectorAll('[data-lebar]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+                    ukur();
+                });
+            });
+            if (window.innerWidth < 768) akar.querySelector('[data-lebar="390"]').click();
 
-            function reloadAppearancePreview() {
-                var iframe = document.querySelector('.preview');
-                if (!iframe) return;
-                var stamp = Date.now();
-                try {
-                    var url = new URL(iframe.contentWindow.location.href);
-                    url.searchParams.delete('preview_preload');
-                    url.searchParams.delete('preview_color');
-                    url.searchParams.set('reload', stamp);
-                    iframe.contentWindow.location.replace(url.toString());
-                } catch (err) {
-                    iframe.src = iframe.src.split('?')[0] + '?reload=' + stamp;
-                }
-                var logo = document.querySelector('.template-logo-preview');
-                if (logo) {
-                    var logoSrc = @json(url('logo.webp')) + '?time=' + stamp;
-                    logo.setAttribute('data-src', logoSrc);
-                    logo.setAttribute('src', logoSrc);
-                }
+            /* Efek pemuatan langsung dicontohkan sebelum disimpan */
+            var efek = form.elements.preload_effect, warna = form.elements.preload_color;
+            var contoh = function () {
+                var u = new URL(halaman.value);
+                u.searchParams.set('preview_preload', efek.value);
+                u.searchParams.set('preview_color', warna ? warna.value : '#2563eb');
+                buka(u.toString());
+            };
+            if (efek) { efek.addEventListener('change', contoh); if (warna) warna.addEventListener('change', contoh); }
+            form.querySelectorAll('.set-warna').forEach(function (i) { i.addEventListener('input', function () { i.nextElementSibling.textContent = i.value; }); });
+
+            var tombol = document.getElementById('tpl-buka'), panel = document.getElementById('tpl-ganti');
+            if (!tombol) return;
+            tombol.addEventListener('click', function () {
+                panel.hidden = !panel.hidden;
+                tombol.setAttribute('aria-expanded', !panel.hidden);
+                var c = document.getElementById('tpl-cari');
+                if (!panel.hidden && c) c.focus();
+            });
+            var cari = document.getElementById('tpl-cari');
+            if (cari) cari.addEventListener('input', function () {
+                var k = cari.value.trim().toLowerCase(), ada = 0;
+                panel.querySelectorAll('.tpl-kartu').forEach(function (x) { x.hidden = x.dataset.kata.indexOf(k) < 0; ada += x.hidden ? 0 : 1; });
+                document.getElementById('tpl-nihil').hidden = ada > 0;
+            });
+            var unggah = document.getElementById('tpl-unggah');
+            if (unggah) {
+                var siap = function () {
+                    var b = unggah.querySelector('input[type=file]'), h = unggah.querySelector('input.gmedia-hidden');
+                    document.getElementById('tpl-pasang').disabled = !((b && b.files.length) || (h && h.value));
+                };
+                unggah.addEventListener('change', siap);
+                new MutationObserver(siap).observe(unggah, { childList: true, subtree: true, attributes: true, attributeFilter: ['value'] });
             }
-
-            function renderTemplateFileField($box, value) {
-                var name = $box.data('field');
-                var $oldInput = $box.find('input[type="file"]').first();
-                var $input = $('<input type="file" class="compress-image form-control-sm form-control-file mb-2">')
-                    .attr('name', name)
-                    .attr('accept', $oldInput.attr('accept') || 'image/*')
-                    .prop('required', $oldInput.prop('required'));
-                var $inputWrapper = $('<div class="media-input-wrapper"></div>').append($input);
-
-                $box.empty();
-                if (value) {
-                    var $link = $('<a target="_blank" class="btn btn-sm btn-outline-primary mb-2"></a>')
-                        .attr('href', value)
-                        .text(value.split('/').pop());
-                    var $remove = $('<i title="Hapus File" class="fa fa-trash text-danger pointer btn-remove-media"></i>')
-                        .attr('data-field', name);
-                    $box.append($('<div class="media-preview-wrapper"></div>').append($link, ' ', $remove, '<br>'));
-                    $inputWrapper.css('display', 'none');
-                }
-                $box.append($inputWrapper);
-                if (typeof window.initGlobalFilePickers === 'function') {
-                    window.initGlobalFilePickers();
-                }
-            }
-
-            $('form.template-setting').on('submit', function (e) {
-                e.preventDefault();
-                var form = this;
-                var $form = $(form);
-                var $btn = $form.find('button[type="submit"]');
-                if ($btn.prop('disabled')) return;
-
-                var btnHtml = $btn.html();
-                $btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...');
-
-                $.ajax({
-                    url: $form.attr('action'),
-                    method: 'POST',
-                    data: new FormData(form),
-                    processData: false,
-                    contentType: false,
-                    dataType: 'json',
-                    headers: { 'Accept': 'application/json' }
-                }).done(function (res) {
-                    $.each((res && res.files) || {}, function (field, value) {
-                        var $box = $form.find('.template-file-field').filter(function () {
-                            return $(this).data('field') === field;
-                        });
-                        if ($box.length) {
-                            renderTemplateFileField($box, value);
-                        }
+            /* Ganti, pasang, dan perbarui template selalu ditanyakan dulu */
+            akar.querySelectorAll('form[data-tanya]').forEach(function (f) {
+                f.addEventListener('submit', function (e) {
+                    if (f.dataset.yakin) return;
+                    e.preventDefault();
+                    swal({ title: f.dataset.tanya, text: f.dataset.teks + (alat.ubah ? ' Pengaturan yang belum disimpan akan hilang.' : ''), type: 'warning', showCancelButton: true, confirmButtonText: f.dataset.ya, cancelButtonText: 'Batal' }, function (ya) {
+                        if (!ya) return;
+                        f.dataset.yakin = '1';
+                        alat.ubah = false;
+                        var b = f.querySelector('[type=submit]');
+                        f.submit();
+                        b.disabled = true;
+                        b.innerHTML = '<i class="fa fa-spinner fa-spin" aria-hidden="true"></i> Memproses…';
                     });
-                    appearanceNotif((res && res.message) || 'Berhasil diupdate', 'success');
-                    reloadAppearancePreview();
-                }).fail(function (xhr) {
-                    var message = 'Gagal menyimpan pengaturan.';
-                    var json = xhr.responseJSON || {};
-                    if (xhr.status === 419) {
-                        message = 'Sesi telah berakhir, silakan muat ulang halaman.';
-                    } else if (json.errors) {
-                        var firstKey = Object.keys(json.errors)[0];
-                        message = firstKey ? json.errors[firstKey][0] : (json.message || message);
-                    } else if (json.message) {
-                        message = json.message;
-                    }
-                    appearanceNotif(message, 'danger');
-                }).always(function () {
-                    $btn.prop('disabled', false).html(btnHtml);
                 });
             });
         });
     </script>
-    @include('cms::backend.layout.js')
-  @endpush
+@endpush
 @endsection

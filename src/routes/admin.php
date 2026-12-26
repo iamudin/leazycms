@@ -1,6 +1,9 @@
 <?php
 use Illuminate\Support\Facades\Route;
+use Leazycms\Web\Http\Controllers\BackupController;
+use Leazycms\Web\Http\Controllers\TenantBackupController;
 use Leazycms\Web\Http\Controllers\CategoryController;
+use Leazycms\Web\Http\Controllers\CommentController;
 use Leazycms\Web\Http\Controllers\MediaManagerController;
 use Leazycms\Web\Http\Controllers\NotificationController;
 use Leazycms\Web\Http\Controllers\PanelController;
@@ -27,11 +30,16 @@ Route::controller(NotificationController::class)->prefix('notifications')->name(
     Route::post('read-all', 'markAll')->name('read_all');
     Route::post('{notification}/read', 'mark')->name('read');
 });
-Route::match(['get', 'post', 'delete'], 'comments/{comment?}', [PanelController::class, 'comments'])->name('comments');
+Route::get('comments', [CommentController::class, 'index'])->name('comments');
+Route::post('comments', [CommentController::class, 'tindak'])->name('comments.tindak');
+Route::post('comments/{comment}/balas', [CommentController::class, 'balas'])->name('comments.balas');
 Route::get('comments-get/{post?}', [PanelController::class, 'get_comments'])->name('comments.get');
 Route::get('global-media-list', [PanelController::class, 'globalMediaList'])->name('global.media.list');
-Route::match(['get', 'post'], 'security/blocked-ip', [PanelController::class, 'blockedIps'])->name('blocked-ip');
-Route::delete('security/blocked-ip/{blockedIp}', [PanelController::class, 'blockedIps'])->name('blocked-ip.destroy');
+Route::controller(\Leazycms\Web\Http\Controllers\BlockedIpController::class)->prefix('security/blocked-ip')->group(function () {
+    Route::get('/', 'index')->name('blocked-ip');
+    Route::post('/', 'store')->name('blocked-ip.store');
+    Route::post('tindak', 'tindak')->name('blocked-ip.tindak');
+});
 Route::match(['get', 'post'], 'print/posts', [PostController::class, 'printPosts'])->name('print.posts');
 Route::match(['get', 'post'], 'print/post/{id}', [PostController::class, 'printDetail'])->name('post.print_detail');
 Route::get('posts/filter-options', [PostController::class, 'filterOptions'])->name('posts.filter_options');
@@ -83,6 +91,31 @@ foreach (get_module() as $value) {
         });
     }
 }
+Route::controller(BackupController::class)->prefix('setting/gdrive')->name('setting.gdrive')->group(function () {
+    // Alamat callback sudah didaftarkan pengguna di Google Cloud Console, jadi jangan diganti
+    Route::get('auth', 'hubungkanDrive')->name('.auth');
+    Route::get('callback', 'terimaDrive')->name('.callback');
+    Route::post('disconnect', 'putuskanDrive')->name('.disconnect');
+});
+Route::controller(TenantBackupController::class)->prefix('backup-website')->name('backup-website')->group(function () {
+    Route::get('/', 'index');
+    Route::post('jalankan', 'jalankan')->middleware('throttle:10,1')->name('.jalankan');
+    Route::get('keadaan', 'keadaan')->name('.keadaan');
+    Route::post('pulihkan', 'pulihkan')->middleware('throttle:10,1')->name('.pulihkan');
+});
+Route::controller(BackupController::class)->prefix('backup')->name('backup')->group(function () {
+    Route::get('/', 'index');
+    Route::post('jalankan', 'jalankan')->name('.jalankan');
+    Route::get('keadaan', 'keadaan')->name('.keadaan');
+    Route::post('pengaturan', 'pengaturan')->name('.pengaturan');
+    Route::post('drive', 'simpanDrive')->name('.drive');
+    Route::post('kunci', 'kunci')->middleware('throttle:10,1')->name('.kunci');
+    Route::get('berkas/{nama}', 'unduh')->name('.unduh');
+    Route::delete('berkas/{nama}', 'hapus')->name('.hapus');
+    Route::post('unggah', 'unggah')->name('.unggah');
+    Route::post('periksa', 'periksa')->middleware('throttle:20,1')->name('.periksa');
+    Route::post('pulihkan', 'pulihkan')->middleware('throttle:10,1')->name('.pulihkan');
+});
 Route::controller(PanelController::class)->group(function () {
     Route::get('dashboard', 'index')->name('panel.dashboard');
     Route::get('logs', 'logs')->name('panel.logs');
@@ -90,6 +123,7 @@ Route::controller(PanelController::class)->group(function () {
     Route::match(['get', 'post'], 'dashboard/visitor-stats', 'visitor')->name('visitor.data');
     Route::get('admin_path/{path}', 'admin_path')->name('admin_path_changer');
     Route::match(['get', 'post'], 'appearance', 'appearance')->name('appearance');
+    Route::get('appearance/preview/{folder}', 'templatePreviewImage')->name('appearance.preview_image');
     Route::get('appearance/template-store', 'templateStore')->name('appearance.template_store');
     Route::get('appearance/template-store/{id}', 'templateDetail')->name('appearance.template_detail');
     Route::post('appearance/install-cloud', 'installCloudTemplate')->name('appearance.install_cloud');
@@ -98,14 +132,7 @@ Route::controller(PanelController::class)->group(function () {
     Route::match(['get', 'post'], 'appearance/editor', 'editorTemplate')->name('appearance.editor');
     Route::match(['get', 'put'], 'setting', 'setting')->name('setting');
     Route::post('setting/verify-domain', 'verifyDomain')->name('setting.verify_domain');
-    Route::get('setting/gdrive/auth', 'gdriveAuth')->name('setting.gdrive.auth');
-    Route::get('setting/gdrive/callback', 'gdriveCallback')->name('setting.gdrive.callback');
-    Route::post('setting/gdrive/disconnect', 'gdriveDisconnect')->name('setting.gdrive.disconnect');
     Route::match(['get', 'post'], 'option/{slug}', 'option')->name('option');
-    Route::get('backup/download', 'backup_download')->name('backup.download');
-    Route::get('backup/download/local', 'download_local_backup')->name('backup.download.local');
-    Route::get('backup/download/gdrive', 'download_gdrive_backup')->name('backup.download.gdrive');
-    Route::match(['get', 'post'], 'backup', 'backup_restore')->name('backup');
     Route::match(['get', 'post'], 'menu-target', 'menu_target')->name('menu-target');
     Route::match(['get', 'put'], 'profile', 'profile')->name('profile');
     Route::match(['get', 'post'], 'plugins', 'plugins')->name('admin.plugins');
@@ -118,13 +145,16 @@ Route::controller(PanelController::class)->group(function () {
 Route::controller(UserController::class)->group(function () {
     Route::get('role', 'roleIndex')->name('role');
     Route::post('role', 'roleUpdate')->name('role.update');
+    Route::post('role/tambah', 'roleTambah')->name('role.tambah');
+    Route::delete('role', 'roleHapus')->name('role.hapus');
     Route::get('user', 'index')->name('user');
-    Route::post('user', 'datatable')->name('user.datatable');
     Route::get('user/create', 'create')->name('user.create');
     Route::post('user/create', 'store')->name('user.store');
     Route::get('user/{users}/edit', 'edit')->name('user.edit');
     Route::put('users/{user}/edit', 'update')->name('user.update');
     Route::delete('user/{user}/edit', 'destroy')->name('user.destroy');
+    Route::post('user/{user}/status', 'status')->name('user.status');
+    Route::get('user/{user}/konten', 'konten')->name('user.konten');
     Route::match(['get', 'post'], 'account', 'account')->name('user.account');
 });
 
@@ -160,7 +190,7 @@ Route::controller(TagController::class)->group(function () {
     Route::get('tags', 'index')->name('tag');
     Route::get('tags/create', 'create')->name('tag.create');
     Route::post('tags/create', 'store')->name('tag.store');
-    Route::post('tags', 'datatable')->name('tag.datatable');
+    Route::post('tags', 'tindak')->name('tag.tindak');
     Route::get('tags/{tag}/edit', 'edit')->name('tag.edit');
     Route::put('tags/{tag}/update', 'update')->name('tag.update');
     Route::delete('tags/{tag}/edit', 'destroy')->name('tag.destroy');
@@ -183,13 +213,8 @@ Route::controller(PollingController::class)->group(function () {
     Route::post('polling/generate-default', 'generateDefault')->name('polling.generate_default');
     Route::get('polling/create', 'create')->name('polling.create');
     Route::post('polling/create', 'store')->name('polling.store');
-    Route::post('polling', 'datatable')->name('polling.datatable');
+    Route::post('polling', 'tindak')->name('polling.tindak');
     Route::get('polling/{polling}/edit', 'edit')->name('polling.edit');
-    Route::get('polling/{polling}/option', 'indexOption')->name('polling.option.index');
-    Route::post('polling/{polling}/option', 'storeOption')->name('polling.option.store');
-    Route::get('polling/{polling}/option/{option:id}/edit', 'editOption')->name('polling.option.edit');
-    Route::put('polling/{polling}/option/{option}/edit', 'updateOption')->name('polling.option.update');
-    Route::delete('polling/option/{option}/delete', 'destroyOption')->name('polling.option.destroy');
     Route::put('polling/{polling}/update', 'update')->name('polling.update');
     Route::delete('polling/{polling}/edit', 'destroy')->name('polling.destroy');
 });

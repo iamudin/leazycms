@@ -147,7 +147,7 @@
                 <li><a wire:navigate class="dropdown-item" href="{{ route('setting') }}"><i class="fa fa-gear fa-lg"></i> Setting</a>
                 </li>
 @endif
-                <li><a wire:navigate class="dropdown-item" href="{{ route('user.account') }}"><i class="fa fa-user fa-lg"></i> Profile</a>
+                <li><a wire:navigate class="dropdown-item" href="{{ route('user.account') }}"><i class="fa fa-user fa-lg"></i> Akun saya</a>
                 </li>
 
 

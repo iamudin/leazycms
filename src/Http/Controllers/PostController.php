@@ -15,6 +15,7 @@ use Leazycms\FLC\Models\File;
 use Leazycms\Web\Models\Category;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Tag;
+use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Leazycms\Web\Services\DummyGenerator;
@@ -34,7 +35,60 @@ class PostController extends Controller implements HasMiddleware
     {
         $request->user()->hasRole(get_post_type(), __FUNCTION__);
         $module = current_module();
+        if ($module->name === 'menu') {
+            return $this->daftarMenu($request, $module);
+        }
+
         return view('cms::backend.posts.index', compact('module'));
+    }
+
+    /** Menu bukan konten biasa: ditampilkan sebagai kartu berisi susunan tautannya, bukan tabel. */
+    private function daftarMenu(Request $request, $module)
+    {
+        $user = $request->user();
+        $semua = Post::query()->whereType('menu')
+            ->when(!$user->isAdmin() && $user->hasRole('menu', 'admin', true), fn($q) => $q->whereBelongsTo($user));
+
+        // Di website utama data tenant tidak dibatasi otomatis, jadi dipilih per website
+        $websites = collect();
+        $website = null;
+        if (config('modules.multisite_enabled') && is_main_domain() && app()->has('tenant')) {
+            $utama = (int) tenant()->id;
+            $websites = Tenant::whereIn('id', (clone $semua)->withTrashed()->select('tenant_id'))->orWhere('id', $utama)
+                ->orderByRaw('id = ? desc', [$utama])->orderBy('domain')->get(['id', 'name', 'domain']);
+            $website = (int) $request->input('website', $utama);
+            $website = $websites->contains('id', $website) ? $website : $utama;
+            $semua->where(fn($q) => $q->where('tenant_id', $website)->when($website === $utama, fn($q) => $q->orWhereNull('tenant_id')));
+        }
+
+        $menus = $semua->withTrashed()->with(['category:id,name', 'user:id,name'])->orderBy('title')->get()->map(function ($m) {
+            $isi = collect(is_string($m->data_loop) ? json_decode($m->data_loop, true) : $m->data_loop)
+                ->map(fn($i) => (array) $i)->filter(fn($i) => isset($i['menu_id']))->values();
+
+            return (object) [
+                'id' => $m->id,
+                'judul' => trim((string) $m->title),
+                // Sama dengan recache_menu(): nama kategori, atau slug bila tanpa kategori
+                'posisi' => strtolower((string) ($m->category?->name ?: $m->slug)),
+                'terbit' => $m->status === 'publish',
+                'dibuang' => $m->trashed(),
+                'diubah' => $m->updated_at,
+                'penulis' => $m->user?->name,
+                'jumlah' => $isi->count(),
+                'tautan' => $isi->groupBy(fn($i) => (string) ($i['menu_parent'] ?? '0')),
+            ];
+        });
+        [$sampah, $menus] = $menus->partition('dibuang');
+
+        return view('cms::backend.posts.menu', [
+            'module' => $module,
+            'menus' => $menus->sortByDesc('terbit')->values(),
+            'sampah' => $sampah->values(),
+            'websites' => $websites,
+            'website' => $website,
+            'kembar' => $menus->where('terbit', true)->countBy('posisi')->filter(fn($n) => $n > 1)->keys(),
+            'boleh' => collect(['create', 'update', 'delete'])->mapWithKeys(fn($a) => [$a => $user->isAdmin() || !$user->hasRole('menu', $a, true)]),
+        ]);
     }
 
     public function printPosts(Request $request)
@@ -482,7 +536,9 @@ class PostController extends Controller implements HasMiddleware
         if ($slugParam = $request->string('slug')->toString()) {
             $slug = str($slugParam)->slug()->toString();
             if ($slug !== '') {
-                $existing = query()->onType($type)->where('slug', $slug)->first();
+                // Website utama melihat konten semua tenant, jadi dibatasi ke miliknya sendiri
+                $existing = query()->onType($type)->where('slug', $slug)
+                    ->when(config('modules.multisite_enabled') && app()->has('tenant'), fn($q) => $q->where('posts.tenant_id', tenant()->id))->first();
                 if ($existing) {
                     return to_route($type . '.edit', $existing->id);
                 }
@@ -977,6 +1033,72 @@ class PostController extends Controller implements HasMiddleware
         }
     }
 
+    /** Saringan daftar konten. Dipakai tabel dan tindakan massal, supaya yang diproses sama dengan yang terlihat. */
+    private function saringDaftar($kueri, Request $req, ?string $status = null)
+    {
+        $modul = current_module();
+        foreach (['parent_id', 'category_id', 'user_id'] as $kolom) {
+            if ($req->filled($kolom)) {
+                $kueri->where($kolom, $req->input($kolom));
+            }
+        }
+        if ($req->filled('tag_id')) {
+            $kueri->whereHas('tags', fn($q) => $q->where('tags.id', $req->tag_id));
+        }
+        $this->saringWebsite($kueri, $req);
+
+        $cari = $req->input('search');
+        if (is_string($cari) && trim($cari) !== '') {
+            $cari = trim($cari);
+            $kueri->where(function ($q) use ($cari, $modul) {
+                foreach (['title', 'data_field', 'description', 'keyword', 'media_description'] as $kolom) {
+                    $q->orWhere($kolom, 'like', "%{$cari}%");
+                }
+                if ($modul->form->post_parent) {
+                    $q->orWhereHas('parent', fn($q) => $q->where(fn($q) => $q->where('title', 'like', "%{$cari}%")
+                        ->orWhereHas('parent', fn($q) => $q->where(fn($q) => $q->where('title', 'like', "%{$cari}%")
+                            ->orWhereHas('parent', fn($q) => $q->where('title', 'like', "%{$cari}%"))))));
+                }
+                if ($modul->form->category) {
+                    $q->orWhereHas('category', fn($q) => $q->where('name', 'like', "{$cari}%"));
+                }
+                if (config('modules.multisite_enabled') && is_main_domain()) {
+                    $q->orWhereHas('tenant', fn($q) => $q->where('domain', 'like', "{$cari}%"));
+                }
+            });
+        }
+
+        match ($status ?? $req->input('status')) {
+            'publish' => $kueri->whereNull('deleted_at')->where('status', 'publish'),
+            'draft' => $kueri->whereNull('deleted_at')->where('status', 'draft'),
+            'disematkan' => $kueri->whereNull('deleted_at')->whereIn('pinned', ['Y', '1']),
+            'sampah' => $kueri->onlyTrashed(),
+            default => $kueri->whereNull('deleted_at'),
+        };
+
+        foreach (['from_date' => '>=', 'to_date' => '<='] as $isian => $banding) {
+            if ($req->filled($isian) && strtotime((string) $req->input($isian))) {
+                $kueri->whereDate('created_at', $banding, date('Y-m-d', strtotime($req->input($isian))));
+            }
+        }
+
+        return $kueri;
+    }
+
+    private function saringWebsite($kueri, Request $req)
+    {
+        $tenant = config('modules.multisite_enabled') ? ($req->tenant_id ?? $req->tenant) : null;
+        if (!is_scalar($tenant) || (string) $tenant === '') {
+            return $kueri;
+        }
+
+        return match (true) {
+            $tenant === 'main' => $kueri->whereNull('tenant_id'),
+            is_numeric($tenant) => $kueri->where('tenant_id', $tenant),
+            default => $kueri->whereHas('tenant', fn($q) => $q->where('domain', $tenant)),
+        };
+    }
+
     public function datatable(Request $req)
     {
         $maindomain = is_main_domain();
@@ -1143,106 +1265,7 @@ class PostController extends Controller implements HasMiddleware
 
         $dt = DataTables::of($data)
             ->addIndexColumn()
-            ->filter(function ($instance) use ($req) {
-                if ($parent_id = $req->parent_id) {
-                    $instance->where('parent_id', $parent_id);
-                }
-                if ($category_id = $req->category_id) {
-                    $instance->where('category_id', $category_id);
-                }
-                if ($tag_id = $req->tag_id) { // Menambahkan pencarian berdasarkan tag_id
-                    $instance->whereHas('tags', function ($query) use ($tag_id) {
-                        $query->where('tags.id', $tag_id); // Pastikan untuk menggunakan nama tabel yang benar
-                    });
-                }
-                if ($tenant = $req->tenant_id ?? $req->tenant) {
-                    if ($tenant === 'main') {
-                        $instance->whereNull('tenant_id');
-                    } elseif (is_numeric($tenant)) {
-                        $instance->where('tenant_id', $tenant);
-                    } else {
-                        $instance->whereHas('tenant', function ($q) use ($tenant) {
-                            $q->where('domain', $tenant);
-                        });
-                    }
-                }
-                if ($search = $req->search) {
-                    $instance->where('type', get_post_type()) // Batasi hanya pada type 'berita'
-                        ->where(function ($query) use ($search) {
-                            $q = $query->orWhere('title', 'like', '%' . $search . '%')
-                                ->orWhere('data_field', 'like', '%' . $search . '%')
-                                ->orWhere('description', 'like', '%' . $search . '%')
-                                ->orWhere('keyword', 'like', '%' . $search . '%')
-                                ->orWhere('media_description', 'like', '%' . $search . '%');
-                            if (current_module()->form->post_parent) {
-                                $q->orWhereHas('parent', function ($q) use ($search) {
-                                    $q->select('id')->where('title', 'like', '%' . $search . '%')->orWhereHas('parent', function ($q) use ($search) {
-                                        $q->select('id')->where('title', 'like', '%' . $search . '%');
-                                    })->orWhereHas('parent', function ($q) use ($search) {
-                                        $q->select('id')->where('title', 'like', '%' . $search . '%')->orWhereHas('parent', function ($q) use ($search) {
-                                            $q->select('id')->where('title', 'like', '%' . $search . '%');
-                                        });
-                                        ;
-                                    });
-                                });
-                            }
-                            if (current_module()->form->category) {
-                                $q->orWhereHas('category', function ($q) use ($search) {
-                                    $q->where('name', 'like', $search . '%');
-                                });
-                            }
-                            if (config('modules.multisite_enabled') && is_main_domain()) {
-                                $q->orWhereHas('tenant', function ($q) use ($search) {
-                                    $q->where('domain', 'like', $search . '%');
-                                });
-                            }
-                        });
-                }
-                if ($status = $req->status) {
-                    $conditions = [
-                        'publish' => function ($query) {
-                            $query->where('status', 'publish');
-                        },
-                        'draft' => function ($query) {
-                            $query->where('status', 'draft');
-                        },
-                        'sampah' => function ($query) {
-                            $query->onlyTrashed();
-                        },
-                        'disematkan' => function ($query) {
-                            $query->wherePinned('Y');
-                        },
-                    ];
-                    if (array_key_exists($status, $conditions)) {
-                        $conditions[$status]($instance);
-                    }
-                }
-                if ($user_id = $req->user_id) {
-                    $instance->whereUserId($user_id);
-                }
-                if ($req->from_date || $req->to_date) {
-                    if ($req->from_date) {
-                        // Jika hanya from_date yang ada
-                        if (!$req->to_date) {
-                            $instance->whereDate('created_at', '>=', $req->from_date);
-                        } else {
-                            // Jika ada from_date dan to_date
-                            $from_timestamp = strtotime($req->from_date);
-                            $to_timestamp = strtotime($req->to_date);
-
-                            if ($from_timestamp < $to_timestamp) {
-                                $instance->whereBetween('created_at', [$req->from_date, $req->to_date]);
-                            } else {
-                                // Jika from_date sama dengan to_date
-                                $instance->whereDate('created_at', $req->from_date);
-                            }
-                        }
-                    } elseif ($req->to_date) {
-                        // Jika hanya to_date yang ada
-                        $instance->whereDate('created_at', '<=', $req->to_date);
-                    }
-                }
-            })
+            ->filter(fn($instance) => $this->saringDaftar($instance, $req))
             ->order(function ($query) use ($req, $current_module) {
                 if ($current_module->web->sortable ?? false) {
                     $query->orderBy('sort', 'asc')->orderBy('id', 'desc');
@@ -1260,41 +1283,58 @@ class PostController extends Controller implements HasMiddleware
             });
 
 
-        $dt->addColumn('title', function ($row) use ($current_module, $maindomain) {
+        $pengguna = $req->user();
+        $boleh = fn($aksi) => $pengguna->isAdmin() || !$pengguna->hasRole($current_module->name, $aksi, true);
+        $bolehUbah = $boleh('update') && Route::has($current_module->name . '.edit');
+        $bolehHapus = $boleh('delete') && Route::has($current_module->name . '.destroyer');
+        $aman = fn($teks) => e(strip_tags((string) utf8_clean($teks)), false);
+        $waktu = fn($tanggal, $oleh) => $tanggal
+            ? '<span class="pos-waktu" title="' . $tanggal->locale('id')->translatedFormat('l, j F Y, H:i') . '">' . ($tanggal->gt(now()->subWeek()) ? $tanggal->locale('id')->diffForHumans() : $tanggal->locale('id')->translatedFormat('j M Y')) . '</span>' . ($oleh ? '<span class="tnt-redup d-block">' . $aman($oleh) . '</span>' : '')
+            : '<span class="tnt-redup">–</span>';
 
-            $category = $current_module->form->category ? (!empty($row->category) ? "<i class='fa fa-tag'></i> " . utf8_clean($row->category?->name) : "") : '';
-            $tags = '';
-            foreach ($row->tags ? $row->tags->pluck('name') : [] as $item) {
-                $tags .= ' <b>#' . utf8_clean($item) . '</b>';
+        $dt->addColumn('title', function ($row) use ($current_module, $maindomain, $aman, $bolehUbah) {
+            $judul = trim($aman($row->title)) ?: '<i class="tnt-redup">Tanpa judul</i>';
+            $html = '<div class="pos-judul">';
+            if (!empty($row->password)) {
+                $html .= '<button type="button" class="pos-tanda" data-salin="' . e((string) dec64($row->password)) . '" title="Dibatasi dengan kode akses. Klik untuk menyalin kodenya"><i class="fa fa-lock"></i></button> ';
+            }
+            if (in_array((string) $row->pinned, ['Y', '1'], true)) {
+                $html .= '<i class="fa fa-thumb-tack pos-sematan" title="Disematkan"></i> ';
+            }
+            $html .= $bolehUbah && !$row->trashed() ? '<a wire:navigate href="' . route($row->type . '.edit', $row->id) . '">' . $judul . '</a></div>' : $judul . '</div>';
+
+            $ket = [];
+            if ($current_module->form->category && $row->category) {
+                $ket[] = '<span><i class="fa fa-folder-o"></i> ' . $aman($row->category->name) . '</span>';
+            }
+            if ($row->tags && $row->tags->isNotEmpty()) {
+                $ket[] = '<span>' . $row->tags->take(3)->map(fn($t) => '#' . $aman($t->name))->implode(' ') . ($row->tags->count() > 3 ? ' +' . ($row->tags->count() - 3) : '') . '</span>';
+            }
+            if ($row->allow_comment == 'Y') {
+                $ket[] = '<button type="button" class="pos-tanda" onclick="show_comment(' . (int) $row->id . ')" title="Lihat komentar"><i class="fa fa-comment-o"></i> ' . (int) $row->comments_count . '</button>';
+            }
+            if ($current_module->web->detail && $row->shortcut && $row->status == 'publish') {
+                $ket[] = '<button type="button" class="pos-tanda" data-salin="' . e(url($row->shortcut)) . '" title="Dibuka lewat tautan pendek. Klik untuk menyalin tautannya"><i class="fa fa-qrcode"></i> ' . (int) $row->shortcut_counter . '</button>';
+            }
+            if ($maindomain && $row->tenant) {
+                $ket[] = '<span><i class="fa fa-globe"></i> ' . $aman($row->tenant->domain) . '</span>';
+            }
+            if ($row->redirect_to) {
+                $ket[] = '<span title="' . e($row->redirect_to) . '"><i class="fa fa-mail-forward"></i> Dialihkan ke ' . e(Str::limit($row->redirect_to, 50)) . '</span>';
             }
 
-            $label = $row->allow_comment == 'Y' ? "<i title='Lihat Komentar' onclick=\"show_comment('" . $row->id . "')\" class='fa fa-comments-o pointer text-primary'></i> " . $row->comments_count : '';
-            $redirect = $row->redirect_to ? '<br><small class="text-dark"><i class="fa fa-mail-forward"></i> Dialihkan ke: <a href="' . utf8_clean($row->redirect_to) . '" target="_blank">' . Str::limit(utf8_clean($row->redirect_to), 100) . '</a></small>' : null;
-            $tit = !empty($row->title) ? utf8_clean($row->title) : '<i class="text-muted">__Tidak ada data__</i>';
-
-
-            $pin = $row->pinned == 'Y' ? '<span class="badge badge-danger"> <i class="fa fa-star"></i> Disematkan</span>&nbsp;' : '';
-            $locked = (!empty($row->password) ? '<i class="fa fa-lock pointer text-danger" onclick="copy(\'' . dec64($row->password) . '\')" title="Akses ' . $current_module->title . ' ini  dibatasi. Klik untuk menyalin kode akses"></i>' : '');
-            $shortcut = $current_module->web->detail && $row->shortcut && $row->status == 'publish' ? ' <a href="javascript:void(0)" class="pointer" onclick="copy(\'' . url($row->shortcut) . '\')" title="Pengunjung / pembaca dari Shortcut Link. Klik untuk copy shortcut link"><i class="fa fa-qrcode"></i> ' . $row->shortcut_counter . '</a>' : '';
-
-            $tenant = $row->tenant && $maindomain ? '<i class="fa fa-globe"></i> ' . utf8_clean($row->tenant?->domain) : null;
-            $b = '<b class="text-primary">' . $tit . '</b>' . $redirect . '<br>';
-            $b .= '<small class="text-muted">' . $locked . ' ' . $pin . ' ' . $category . ' ' . $label . ' ' . $tags . ' ' . $shortcut . ' ' . $tenant . '</small>';
-            return $b;
+            return $html . ($ket ? '<div class="pos-ket">' . implode('', $ket) . '</div>' : '');
         });
 
+        $dt->addColumn('created_at', fn($row) => $waktu($row->created_at, $row->user?->name));
+        $dt->addColumn('updated_at', fn($row) => $waktu($row->updated_at, $row->field?->last_editor ?? null));
+        $dt->addColumn('visited', fn($row) => '<span class="pos-angka">' . number_format((int) $row->visited, 0, ',', '.') . '</span>');
+        $dt->addColumn('thumbnail', function ($row) use ($current_module) {
+            $gambar = (string) $row->thumbnail;
 
-        $dt->addColumn('created_at', function ($row) {
-            return '<small class="text-muted badge text-left"> <i class="fa fa-clock"></i> ' . date('d M Y H:i', strtotime($row->created_at)) . '<br><br> <i class="fa fa-user-o"></i> ' . utf8_clean($row->user?->name) . '</small>';
-        });
-        $dt->addColumn('visited', function ($row) {
-            return '<center><small class="badge badge-pill badge-dark py-1" style="border:1px solid lime;"> <i class="fa fa-line-chart"></i> <b>' . $row->visited . '</b></small></center>';
-        });
-        $dt->addColumn('updated_at', function ($row) {
-            return '<small class="text-muted badge text-left"> <i class="fa fa-clock"></i> ' . date('d M Y H:i', strtotime($row->updated_at)) . '<br><br> <i class="fa fa-user-o"></i> ' . utf8_clean($row->field?->last_editor ?? '-') . '</small>';
-        });
-        $dt->addColumn('thumbnail', function ($row) {
-            return '<img class="rounded lazyload" src="/shimmer.gif" style="width:100%" data-src="' . $row->thumbnail . '?size=small"/>';
+            return $gambar === '' || str_contains($gambar, 'noimage')
+                ? '<span class="pos-gambar"><i class="fa ' . e($current_module->icon) . '"></i></span>'
+                : '<img class="pos-gambar lazyload" src="/shimmer.gif" alt="" data-src="' . e($gambar) . '?size=small">';
         });
         foreach ($customColumns as $field) {
             $dt->addColumn($field, function ($row) use ($field, $custom_field, $badge_fields, $toggle_fields, $toggle_meta, $summary_columns, $currency_fields, $date_selector_fields, $date_selector_meta, $coordinate_fields) {
@@ -1550,50 +1590,45 @@ class PostController extends Controller implements HasMiddleware
                 . $titles .
                 '</a>';
         });
-        $dt->addColumn('action', function ($row) use ($current_module) {
-
-            $btn = '<div class="btn-group float-right">';
-            $btn .= $current_module->web->detail == true && $row->status == "publish" ? '<a title="Lihat di website" href="' . $row->link . '" target="_blank"  class="btn btn-primary btn-sm"> <i class="fa fa-globe"></i></a>' : '';
-            if (empty($row->deleted_at)) {
-                $btn .= Route::has($row->type . '.edit') ? '<a wire:navigate title="Edit data" href="' . route(get_post_type() . '.edit', $row->id) . '"  class="btn btn-warning btn-sm"> <i class="fa fa-edit"></i> </a>' : '';
-                $hasPrintLayout = !empty(is_array($current_module->datatable ?? null) ? ($current_module->datatable['print_layout'] ?? null) : ($current_module->datatable->print_layout ?? null));
-                if ($hasPrintLayout && $this->canPrintDetail(Auth::user(), $current_module->name)) {
-                    $printRoute = Route::has(get_post_type() . '.print_detail') ? route(get_post_type() . '.print_detail', $row->id) : route('post.print_detail', $row->id);
-                    $btn .= '<a title="Cetak data" href="' . $printRoute . '" target="_blank" class="btn btn-secondary btn-sm"> <i class="fa fa-print"></i> </a>';
+        $hasPrintLayout = !empty(is_array($current_module->datatable ?? null) ? ($current_module->datatable['print_layout'] ?? null) : ($current_module->datatable->print_layout ?? null));
+        $bolehCetak = $hasPrintLayout && $this->canPrintDetail($pengguna, $current_module->name);
+        $dt->addColumn('action', function ($row) use ($current_module, $bolehUbah, $bolehHapus, $bolehCetak, $pengguna) {
+            $tombol = fn($judul, $ikon, $atribut, $kelas = '') => '<a class="pos-aksi ' . $kelas . '" title="' . $judul . '" aria-label="' . $judul . '" ' . $atribut . '><i class="fa ' . $ikon . '"></i></a>';
+            $html = '';
+            if ($row->trashed()) {
+                if ($pengguna->isAdmin() && Route::has($row->type . '.restore')) {
+                    $html .= $tombol('Pulihkan', 'fa-undo', 'href="' . route($row->type . '.restore', $row->id) . '" data-pulihkan');
                 }
             } else {
-                $btn .= '<a title="Pulihkan data" href="' . route(get_post_type() . '.restore', $row->id) . '"  class="btn btn-info btn-sm"> <i class="fa fa-trash-restore" onclick="return confirm(\'Pulihkan data ini ?\')" title="Pulihkan Data"></i></a>';
+                if ($current_module->web->detail && $row->status == 'publish') {
+                    $html .= $tombol('Lihat di website', 'fa-external-link', 'href="' . e($row->link) . '" target="_blank" rel="noopener"');
+                }
+                if ($bolehCetak) {
+                    $html .= $tombol('Cetak', 'fa-print', 'href="' . (Route::has($row->type . '.print_detail') ? route($row->type . '.print_detail', $row->id) : route('post.print_detail', $row->id)) . '" target="_blank"');
+                }
+                if ($bolehUbah) {
+                    $html .= $tombol('Edit', 'fa-pencil', 'wire:navigate href="' . route($row->type . '.edit', $row->id) . '"');
+                }
             }
-            $titledelete = $row->trashed() ? 'Hapus Permanent' : 'Hapus Data';
-            $btn .= Route::has($row->type . '.destroyer') && empty($row->childs_count) ? '<span title="' . $titledelete . '" onclick="deleteAlert(\'' . route($row->type . '.destroyer', $row->id) . '\')" class="btn btn-danger btn-sm pointer"> <i class="fa fa-trash-alt"></i></span>' : '';
-            $btn .= '</div>';
-            return $btn;
+            if ($bolehHapus) {
+                $html .= $tombol($row->trashed() ? 'Hapus permanen' : 'Hapus', 'fa-trash-o', 'role="button" tabindex="0" data-hapus="' . route($row->type . '.destroyer', $row->id) . '" data-nama="' . e(Str::limit(strip_tags((string) $row->title), 80)) . '"' . ($row->trashed() ? ' data-permanen' : ''), 'bahaya');
+            }
+
+            return '<div class="pos-deret">' . $html . '</div>';
         });
-        $dt->addColumn('checkbox', function ($row) {
-            return Route::has($row->type . '.destroyer') && empty($row->childs_count) ? ($row->type == 'menu' && !empty($row->data_loop) ? '' : '
-                 <div class="animated-checkbox">
-                        <label>
-                            <input type="checkbox" name="id[]" value="' . $row->id . '" class="dt-checkbox">
-                            <span class="label-text"></span>
-                        </label>
-                </div>
+        $dt->addColumn('checkbox', fn($row) => $bolehHapus || $bolehUbah
+            ? '<input type="checkbox" name="id[]" value="' . $row->id . '" class="dt-checkbox" data-keadaan="' . ($row->trashed() ? 'sampah' : ($row->status == 'publish' ? 'publish' : 'draft')) . '"' . (strlen((string) $row->title) < 5 ? ' data-tanpa-judul' : '') . ' aria-label="Pilih ' . e(Str::limit(strip_tags((string) $row->title), 60)) . '">' : '');
+        $dt->addColumn('status', function ($row) use ($bolehUbah) {
+            if ($row->trashed()) {
+                return '<span class="tnt-cap tnt-cap--inactive">Sampah</span>';
+            }
+            $terbit = $row->status == 'publish';
+            if (!$bolehUbah) {
+                return '<span class="tnt-cap ' . ($terbit ? 'tnt-cap--active' : 'tnt-cap--suspended') . '">' . ($terbit ? 'Terbit' : 'Draf') . '</span>';
+            }
+            $mati = strlen((string) $row->title) < 5;
 
-               ') : '';
-
-        });
-        $dt->addColumn('status', function ($row) {
-            return '<input ' . (strlen($row->title) < 5 ? 'disabled ' : 'data-id="' . $row->id . '"') . '
-                type="checkbox"
-                class="toggle-status btn btn-primary"
-
-                data-on="Publish"
-                data-off="Draft"
-                data-toggle="toggle"
-                data-onstyle="outline-success"
-                data-offstyle="outline-danger"
-                data-size="sm"
-                ' . ($row->status == 'publish' ? 'checked' : '') . '
-            >';
+            return '<label class="pos-saklar"' . ($mati ? ' title="Isi judulnya dulu sebelum diterbitkan"' : '') . '><input type="checkbox" class="toggle-status" data-id="' . $row->id . '" aria-label="Terbitkan" ' . ($terbit ? 'checked ' : '') . ($mati ? 'disabled' : '') . '><span></span><b>' . ($terbit ? 'Terbit' : 'Draf') . '</b></label>';
         });
 
         foreach (collect($childTypes ?? []) as $type) {
@@ -1602,9 +1637,7 @@ class PostController extends Controller implements HasMiddleware
 
             $dt->addColumn($columnName, function ($row) use ($type) {
 
-                return '<b>' .
-                    $row->childs->where('type', str($type)->lower())->count()
-                    . '</b>';
+                return '<span class="pos-angka">' . $row->childs->where('type', str($type)->lower())->count() . '</span>';
 
             });
 
@@ -1654,40 +1687,16 @@ class PostController extends Controller implements HasMiddleware
             ->when(!$canSeeAll, fn($q) => $q->whereBelongsTo($user))
             ->withTrashed();
 
-        if ($tenant = $req->tenant_id ?? $req->tenant) {
-            if ($tenant === 'main') {
-                $countsQuery->whereNull('tenant_id');
-            } elseif (is_numeric($tenant)) {
-                $countsQuery->where('tenant_id', $tenant);
-            } else {
-                $countsQuery->whereHas('tenant', fn($q) => $q->where('domain', $tenant));
-            }
-        }
+        $this->saringWebsite($countsQuery, $req);
 
-        $counts = $countsQuery->selectRaw("
+        $counts = $countsQuery->whereIn('status', ['publish', 'draft'])->toBase()->selectRaw("
+                SUM(deleted_at IS NULL) as semua,
                 SUM(deleted_at IS NULL AND status = 'publish') as publish,
                 SUM(deleted_at IS NULL AND status = 'draft') as draft,
-                SUM(deleted_at IS NOT NULL) as trash
+                SUM(deleted_at IS NULL AND pinned IN ('Y', '1')) as disematkan,
+                SUM(deleted_at IS NOT NULL) as sampah
             ")->first();
-
-        $categoryCountQuery = \Leazycms\Web\Models\Category::onType($postType);
-        if ($tenant) {
-            if ($tenant === 'main') {
-                $categoryCountQuery->where(fn($q) => $q->whereNull('tenant_id')->orWhereHas('posts', fn($p) => $p->onType($postType)->whereNull('tenant_id')));
-            } elseif (is_numeric($tenant)) {
-                $categoryCountQuery->where(fn($q) => $q->where('tenant_id', $tenant)->orWhereHas('posts', fn($p) => $p->onType($postType)->where('tenant_id', $tenant)));
-            } else {
-                $categoryCountQuery->where(fn($q) => $q->whereHas('tenant', fn($t) => $t->where('domain', $tenant))->orWhereHas('posts', fn($p) => $p->onType($postType)->whereHas('tenant', fn($t) => $t->where('domain', $tenant))));
-            }
-        }
-        $categoryCount = $categoryCountQuery->count();
-
-        $dt->with('counts', [
-            'publish' => $counts->publish ?? 0,
-            'draft' => $counts->draft ?? 0,
-            'trash' => $counts->trash ?? 0,
-            'category' => $categoryCount
-        ]);
+        $dt->with('counts', array_map('intval', (array) $counts));
 
         if (!empty($summary_columns)) {
             $dt->withQuery('summary', function ($filteredQuery = null) use ($summary_columns, $data) {
@@ -1955,6 +1964,10 @@ class PostController extends Controller implements HasMiddleware
             return response()->json(['message' => 'Akses terbatas.'], 403);
         }
 
+        if (in_array($action, ['publish', 'draft'], true) && !$request->user()->isAdmin() && $request->user()->hasRole($postType, 'update', true)) {
+            return response()->json(['message' => 'Akses terbatas.'], 403);
+        }
+
         if ($step === 'finish') {
             $this->recache($postType);
             return response()->json(['success' => true, 'message' => 'Success'], 200);
@@ -1995,57 +2008,16 @@ class PostController extends Controller implements HasMiddleware
     {
         $query = query()->withTrashed()->onType($postType);
 
-        if (config('modules.multisite_enabled') && is_main_domain()) {
-            $tenant = $request->input('tenant_id');
-            if ($tenant === 'main') {
-                $query->whereNull('tenant_id');
-            } elseif ($tenant && is_numeric($tenant)) {
-                $query->where('tenant_id', $tenant);
-            }
-        }
-
         if (!$request->user()->isAdmin()) {
             $query->whereBelongsTo($request->user());
         }
 
-        $effectiveStatus = $forcedStatus ?? ($scope === 'filtered' ? $request->input('status') : null);
-        if ($effectiveStatus) {
-            if ($effectiveStatus === 'sampah') {
-                $query->onlyTrashed();
-            } elseif ($effectiveStatus === 'disematkan') {
-                $query->whereNull('deleted_at')->where('pinned', 1);
-            } else {
-                $query->whereNull('deleted_at')->where('status', $effectiveStatus);
-            }
-        }
-
         if ($scope === 'filtered') {
-            if ($request->filled('category_id')) {
-                $query->where('category_id', $request->category_id);
-            }
-            if ($request->filled('parent_id')) {
-                $query->where('parent_id', $request->parent_id);
-            }
-            if ($request->filled('tag_id')) {
-                $tagId = $request->tag_id;
-                $query->whereHas('tags', fn($q) => $q->where('tags.id', $tagId));
-            }
-            if ($request->filled('user_id')) {
-                $query->where('user_id', $request->user_id);
-            }
-            if ($request->filled('from_date')) {
-                $query->whereDate('created_at', '>=', $request->from_date);
-            }
-            if ($request->filled('to_date')) {
-                $query->whereDate('created_at', '<=', $request->to_date);
-            }
-            if ($request->filled('search')) {
-                $search = $request->search;
-                $query->where(function ($q) use ($search) {
-                    $q->where('title', 'like', "%{$search}%")
-                        ->orWhere('content', 'like', "%{$search}%");
-                });
-            }
+            return $this->saringDaftar($query->withTenant()->whereIn('status', ['publish', 'draft']), $request, $forcedStatus);
+        }
+        $this->saringWebsite($query, $request);
+        if ($forcedStatus === 'sampah') {
+            $query->onlyTrashed();
         }
 
         return $query;

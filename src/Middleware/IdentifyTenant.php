@@ -211,6 +211,17 @@ HTML;
                 ->header('X-Content-Type-Options', 'nosniff');
         }
 
+        if ($tenant->sedang_dipulihkan && !is_main_domain()) {
+            // Prosesnya sudah mati? Bereskan sekarang, supaya website tidak tertahan sampai jedanya habis
+            rescue(function () use ($host) {
+                $store = app(\Leazycms\Web\Support\Backup\BackupStore::class);
+                if (!$store->sedangBerjalan()) {
+                    $store->pemulihan() ? app(\Leazycms\Web\Services\RestoreService::class)->bereskan() : Tenant::jeda([$host], false);
+                }
+            });
+            return response(preg_replace('/\s+/', ' ', undermaintenance()), 503)->header('Content-Type', 'text/html')->header('Retry-After', '60')->header('Cache-Control', 'no-store');
+        }
+
         if (config('modules.multitenant_installed') && !is_main_domain() && $tenant->status == 'suspended') {
             $view = view('cms::backend.suspended')->render();
             return response(minify_all_one_line($view), 503)->header('Content-Type', 'text/html');

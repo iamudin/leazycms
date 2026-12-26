@@ -1,7 +1,8 @@
 {{-- Gaya bersama halaman daftar dan formulir tenant. --}}
+@once
 @push('styles')
 <style>
-    .tnt { --tnt-teks: #0f172a; --tnt-redup: #526076; --tnt-garis: #e2e8f0; --tnt-utama: var(--theme-primary, #0d6efd); max-width: 1280px; margin: 0 auto; color: var(--tnt-teks); font-size: 14px; }
+    .tnt { --tnt-teks: #0f172a; --tnt-redup: #526076; --tnt-garis: #e2e8f0; --tnt-utama: var(--theme-primary, #0d6efd); color: var(--tnt-teks); font-size: 14px; }
     .tnt *, .tnt *::before, .tnt *::after { box-sizing: border-box; }
     .tnt h1 { font-size: 24px; font-weight: 700; letter-spacing: -.01em; margin: 0; overflow-wrap: anywhere; }
     .tnt-atas { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 20px; }
@@ -105,3 +106,4 @@
     }
 </style>
 @endpush
+@endonce

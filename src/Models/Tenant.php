@@ -91,6 +91,20 @@ class Tenant extends Model
         return $resolved[$tenantId] = $domain ?: null;
     }
 
+    /**
+     * Hentikan sementara website tenant selama datanya dipulihkan. Ditandai di cache yang memang dibaca setiap permintaan,
+     * dan berakhir sendiri bila prosesnya mati.
+     */
+    public static function jeda(array $hosts, bool $aktif = true): void
+    {
+        foreach ($hosts as $host) {
+            \Illuminate\Support\Facades\Cache::forget("tenant:{$host}");
+            if ($aktif && ($tenant = self::resolveByHost($host))) {
+                \Illuminate\Support\Facades\Cache::put("tenant:{$host}", ['sedang_dipulihkan' => true] + $tenant->getAttributes(), 1800);
+            }
+        }
+    }
+
     public static function resolveByHost(?string $host): ?self
     {
         if (empty($host)) {

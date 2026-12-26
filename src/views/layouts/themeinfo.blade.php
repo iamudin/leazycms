@@ -19,6 +19,6 @@
 @php $rem = latest_theme_version(); @endphp
 @if(($info['version'] ?? null) && ($info['version'] ?? null) !== 'tidak diketahui' && version_compare(ltrim((string) $info['version'], 'v'),ltrim((string) $rem, 'v'),'<'))
 <li class="list-group-item p-0 m-0">
-    <button onclick="location.href='{{url()->current()}}?act=updatetemplate'" class="btn btn-sm btn-outline-primary w-100"> <i class="fa fa-sync"></i> Update to {{$rem}} </button>
+    <form method="post" action="{{ route('appearance') }}" class="m-0">@csrf<input type="hidden" name="act" value="updatetemplate"><button type="submit" class="btn btn-sm btn-outline-primary w-100"><i class="fa fa-sync"></i> Perbarui ke {{ $rem }}</button></form>
 </li>
 @endif

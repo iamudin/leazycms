@@ -1,37 +1,27 @@
 @extends('cms::backend.layout.app', ['title' => 'Setting › Template › Edit'])
 @section('content')
-    <div class="row">
-        <div class="col-lg-12 mb-3">
-            <h3 style="font-weight:normal;float: left;"> <i class="fa fa-paint-brush"></i> Setting › Template › Edit </h3>
-            <div class="pull-right">
-
-                <div class="d-flex" style="gap: 5px;">
-                    @if(is_main_domain())
-                        <form method="post" action="{{ route('appearance.editor') }}" style="display:inline; margin: 0;">
-                            @csrf
-                            <input type="hidden" name="type" value="export_template">
-                            <button type="submit" class="btn btn-success btn-sm">
-                                <i class="fa fa-file-archive-o"></i> Export ZIP
-                            </button>
-                        </form>
-                    @endif
-
-                    <button type="button" onclick="$('.editorForm').trigger('submit')" class="btn btn-primary btn-sm">
-                        <i class="fa fa-save"></i> <span class="save-text">Simpan</span>
-                    </button>
-
-                    <a wire:navigate href="{{route('appearance')}}" class="btn btn-danger btn-sm">
-                        <i class="fa fa-undo" aria-hidden="true"></i> Kembali
-                    </a>
-                </div>
+    @include('cms::backend.tenants.style')
+    @include('cms::backend.posts.style')
+    <div class="tnt pos">
+        <div class="tnt-atas">
+            <div class="pos-kepala"><a wire:navigate href="{{ route('appearance') }}" class="tnt-tombol tnt-tombol--ikon" title="Kembali ke Template" aria-label="Kembali ke Template"><i class="fa fa-arrow-left" aria-hidden="true"></i></a><i class="fa fa-code" style="background:#fff1e0;color:#c2570c" aria-hidden="true"></i><div><h1>Edit kode template</h1><div class="tnt-redup">{{ template() }}</div></div></div>
+            <div class="tnt-aksi">
+                @if(is_main_domain())
+                    <form method="post" action="{{ route('appearance.editor') }}" class="m-0">
+                        @csrf
+                        <input type="hidden" name="type" value="export_template">
+                        <button type="submit" class="tnt-tombol"><i class="fa fa-file-archive-o" style="color:#15803d" aria-hidden="true"></i> Unduh ZIP</button>
+                    </form>
+                @endif
+                <button type="button" onclick="$('.editorForm').trigger('submit')" class="tnt-tombol tnt-tombol--utama" title="Ctrl+S"><i class="fa fa-check" aria-hidden="true"></i> <span class="save-text">Simpan</span></button>
             </div>
-
         </div>
+    </div>
+    <div class="row">
         @if(get_option('site_maintenance') == 'N')
             <div class="col-lg-12">
                 <div class="alert alert-warning">
-                    <i class="fa fa-warning"></i> Status Maintenance tidak aktif. Aktifkan pada menu <b>Pengaturan</b> <i
-                        class="fa fa-arrow-right"></i> <b>Situs Web</b>
+                    <i class="fa fa-warning" aria-hidden="true"></i> Website sedang dibuka pengunjung, jadi perubahan kode langsung terlihat setelah disimpan. Untuk perubahan besar, nyalakan dulu <a wire:navigate href="{{ route('setting') }}#sistem">Mode perbaikan</a>.
                 </div>
             </div>
         @endif

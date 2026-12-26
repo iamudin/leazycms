@@ -1,5 +1,5 @@
 /*
- * Halaman Setting > Profile: simpan tanpa memuat ulang halaman, dan peta OpenStreetMap untuk titik kantor.
+ * Halaman Setting > Profile: peta OpenStreetMap untuk titik kantor. Penyimpanan ada di layout/formulir.blade.php.
  * Halaman admin dipadatkan menjadi satu baris, jadi berkas ini hanya memakai komentar blok dan selalu titik koma.
  */
 (function (window, document) {
@@ -7,10 +7,10 @@
 
     var form = document.getElementById('form-profil');
 
-    if (!form || form.hasAttribute('data-siap')) {
+    if (!form || form.hasAttribute('data-peta-siap')) {
         return;
     }
-    form.setAttribute('data-siap', '');
+    form.setAttribute('data-peta-siap', '');
 
     var GEO = 'https://nominatim.openstreetmap.org';
     var WILAYAH = {
@@ -27,156 +27,9 @@
         village: 'Kelurahan/Desa', suburb: 'Kelurahan/Desa', hamlet: 'Dusun', neighbourhood: 'Lingkungan', town: 'Kota kecil'
     };
 
-    function kabar(teks, jenis) {
-        if (typeof window.notif === 'function') {
-            window.notif(teks, jenis);
-        } else {
-            window.alert(teks);
-        }
-    }
-
     function isian(nama) {
         return form.querySelector('[name="' + nama + '"]');
     }
-
-    /* ------------------------------------------------------------------
-     * Simpan dengan AJAX
-     * ------------------------------------------------------------------ */
-
-    var tombol = document.querySelector('[data-profil-simpan]');
-    var menyimpan = false;
-
-    function bersihkanGalat() {
-        Array.prototype.forEach.call(form.querySelectorAll('.is-invalid'), function (el) {
-            el.classList.remove('is-invalid');
-        });
-        Array.prototype.forEach.call(form.querySelectorAll('[data-galat-profil]'), function (el) {
-            el.parentNode.removeChild(el);
-        });
-    }
-
-    function tampilkanGalat(galat) {
-        var pertama = null;
-
-        Object.keys(galat).forEach(function (kunci) {
-            var el = isian(kunci) || form.querySelector('#' + kunci);
-            var pesan = document.createElement('div');
-            var tempat;
-
-            if (!el) {
-                kabar(galat[kunci][0], 'danger');
-                return;
-            }
-            el.classList.add('is-invalid');
-            pesan.className = 'invalid-feedback';
-            pesan.setAttribute('data-galat-profil', '');
-            pesan.textContent = galat[kunci][0];
-            tempat = el.closest('.form-group') || el.parentNode;
-            tempat.appendChild(pesan);
-            pertama = pertama || el;
-        });
-
-        if (!pertama) {
-            return;
-        }
-        /* Kolom yang salah bisa berada di tab lain: buka tabnya dulu. */
-        var panel = pertama.closest('.tab-pane');
-
-        if (panel && !panel.classList.contains('active') && window.jQuery) {
-            window.jQuery('a[href="#' + panel.id + '"]').tab('show');
-        }
-        window.setTimeout(function () {
-            pertama.scrollIntoView({ block: 'center', behavior: 'smooth' });
-            if (pertama.type !== 'file' && pertama.type !== 'hidden') {
-                pertama.focus({ preventScroll: true });
-            }
-        }, 200);
-    }
-
-    function sibuk(ya) {
-        menyimpan = ya;
-        if (!tombol) {
-            return;
-        }
-        if (ya) {
-            tombol.setAttribute('data-tulisan', tombol.innerHTML);
-            tombol.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan…';
-        } else if (tombol.hasAttribute('data-tulisan')) {
-            tombol.innerHTML = tombol.getAttribute('data-tulisan');
-        }
-        tombol.disabled = ya;
-    }
-
-    /* Logo baru: ambil ulang bagian logo dari halaman supaya pratinjau dan tombol hapusnya sama persis dengan saat dibuka. */
-    function segarkanLogo() {
-        var kolom = form.querySelector('[data-logo-kolom]');
-
-        if (!kolom) {
-            return;
-        }
-        window.fetch(form.action, { credentials: 'same-origin', headers: { 'Accept': 'text/html' } }).then(function (jawaban) {
-            return jawaban.ok ? jawaban.text() : null;
-        }).then(function (html) {
-            var baru = html && new window.DOMParser().parseFromString(html, 'text/html').querySelector('[data-logo-kolom]');
-
-            if (!baru) {
-                return;
-            }
-            Array.prototype.forEach.call(baru.querySelectorAll('img[data-src]'), function (img) {
-                img.src = img.getAttribute('data-src');
-                img.classList.remove('lazyload');
-            });
-            kolom.innerHTML = baru.innerHTML;
-            if (typeof window.initGlobalFilePickers === 'function') {
-                window.initGlobalFilePickers();
-            }
-        }).catch(function () {});
-    }
-
-    form.addEventListener('submit', function (event) {
-        event.preventDefault();
-        if (menyimpan) {
-            return;
-        }
-        bersihkanGalat();
-        sibuk(true);
-
-        var logoLama = form.getAttribute('data-logo') || '';
-
-        window.fetch(form.action, {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-            body: new window.FormData(form)
-        }).then(function (jawaban) {
-            return jawaban.json().catch(function () {
-                return {};
-            }).then(function (isi) {
-                sibuk(false);
-                if (jawaban.ok) {
-                    kabar(isi.message || 'Profil berhasil disimpan.', 'success');
-                    if (isi.logo !== logoLama || form.querySelector('.gmedia-hidden, .removed-media-hidden, input[type=file]:not([disabled])[name="logo_organisasi"]')) {
-                        form.setAttribute('data-logo', isi.logo || '');
-                        segarkanLogo();
-                    }
-                    return;
-                }
-                if (jawaban.status === 422 && isi.errors) {
-                    tampilkanGalat(isi.errors);
-                    kabar('Periksa kembali isian yang ditandai merah.', 'danger');
-                } else if (jawaban.status === 419) {
-                    kabar('Sesi Anda habis. Muat ulang halaman lalu simpan lagi.', 'danger');
-                } else if (jawaban.status === 413) {
-                    kabar('Berkas logo terlalu besar untuk server ini.', 'danger');
-                } else {
-                    kabar('Profil belum tersimpan (kode ' + jawaban.status + '). Coba lagi.', 'danger');
-                }
-            });
-        }).catch(function () {
-            sibuk(false);
-            kabar('Server tidak bisa dihubungi. Periksa internet lalu simpan lagi.', 'danger');
-        });
-    });
 
     /* ------------------------------------------------------------------
      * Peta OpenStreetMap
@@ -245,6 +98,7 @@
         if (geser) {
             peta.setView(titik, Math.max(peta.getZoom(), 16));
         }
+        lat.dispatchEvent(new Event('input', { bubbles: true }));
         balik(titik);
     }
 
@@ -468,9 +322,7 @@
         }
     });
 
-    /* Peta berada di tab yang awalnya tersembunyi: buat saat tab itu dibuka. */
-    if (window.jQuery) {
-        window.jQuery(document).on('shown.bs.tab', 'a[href="#alamat"]', bangunPeta);
-    }
+    /* Peta berada di bagian yang awalnya tersembunyi: buat saat bagian itu dibuka. */
+    form.addEventListener('peta-tampil', bangunPeta);
     bangunPeta();
 })(window, document);

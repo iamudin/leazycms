@@ -1,179 +1,96 @@
-@extends('cms::backend.layout.app', ['title' => $user ? 'Edit User' : 'Tambah User'])
+@extends('cms::backend.layout.app', ['title' => $user ? 'Ubah Pengguna' : 'Tambah Pengguna'])
 @section('content')
-    <div class="row">
-        <div class="col-lg-12 mb-3">
-            <h3 style="font-weight:normal;float:left"><i class="fa fa-users" aria-hidden="true"></i>
-                {{ $user ? 'Edit User' : 'Tambah User' }}
-            </h3>
-            <div class="pull-right">
-                @if(Route::has('user'))
-                    <a wire:navigate href="{{route('user')}}" class="btn btn-danger btn-sm"> <i class="fa fa-undo"
-                            aria-hidden></i> Batal</a>
-                @endif
-            </div>
-        </div>
-        <div class="col-lg-12">
-            @if ($user)
-                <div style="border-left:3px solid green" class="alert alert-success"><b>URL : </b><a title="Kunjungi URL"
-                        data-toggle="tooltip" href="{{ url('/') }}"
-                        target="_blank"><i><u>{{ url('/' . $user->url) }}</u></i></a>
-                    <span title="Klik Untuk Menyalin alamat URL Kategori" data-toggle="tooltip"
-                        class="pointer copy pull-right badge badge-primary" data-copy="{{ url('/' . $user->url) }}"><i
-                            class="fa fa-copy" aria-hidden></i> <b>Salin </b></span>
-                </div>
-            @endif
-            @include('cms::backend.layout.error')
-            <form autocomplete="off" action="{{ $user ? route('user.update', $user->id) : route('user.store')}}"
-                method="post" enctype="multipart/form-data">
-                @csrf
-                @if($user)
-                    @method('PUT')
-                @endif
-                <div class="form-group mt-2  mb-2">
-                    <label class="mb-0">Foto</label>
-                    @if($user && $user->photo && media_exists($user->photo))
-                        <div class="media-preview-wrapper">
-                            <br><img src="{{ $user->photo_user}}" style="height: 70px" class="img-thumbnail"> <a
-                                href="javascript:void(0)" class="btn-danger btn-sm btn-remove-media" data-field="photo"> <i
-                                    class="fa fa-trash text-white"></i> </a>
-                        </div>
-                    @endif
-                    <div class="media-input-wrapper"
-                        style="{{ ($user && $user->photo && media_exists($user->photo)) ? 'display:none;' : '' }}">
-                        <input accept="image/png,image/jpeg,image/webp"
-                            class="compress-image form-control-sm form-control-file " name="photo" type="file">
-                    </div>
-                </div>
+@include('cms::backend.users.bersama')
+<div class="tnt usr">
+    <div class="tnt-atas">
+        <h1>{{ $user ? $user->name : 'Tambah pengguna' }}</h1>
+        <a wire:navigate href="{{ route('user') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar pengguna</a>
+    </div>
+    @include('cms::backend.layout.error')
+    <form id="usr-form" action="{{ $user ? route('user.update', $user->id) : route('user.store') }}" method="post" enctype="multipart/form-data" autocomplete="off" data-kirim>
+        @csrf
+        @if($user) @method('PUT') @endif
+        <div class="usr-kolom"><div>
+        <section class="tnt-kotak usr-bagian">
+            <h2>Data pengguna</h2>
+            @include('cms::backend.users.profil')
+        </section>
 
-                <div class="form-group mt-2 mb-2">
-                    <label class="mb-0">Nama</label>
-                    <input class="form-control form-control-sm " name="name" type="text" placeholder="Masukkan Nama user"
-                        value="{{$user ? $user->name : old('name')}}">
-                </div>
-                <div class="form-group mt-2  mb-2">
-                    <label class="mb-0">Email [ <i class="text-danger">Email Aktif</i> ]</label>
-                    <input class="form-control form-control-sm " name="email" type="email" placeholder="Masukkan Email"
-                        value="{{$user ? $user->email : old('email')}}">
-                </div>
-                <div class="form-group mt-2 mb-2">
-                    <label class="mb-0">Level</label>
-
-                    <select name="level" class="form-control-sm form-control" required>
-                        <option value="">--pilih--</option>
-                        @foreach($roles as $role)
-
-                            <option {{ (($user && $user->level == $role) || old('level') == $role) ? 'selected' : '' }}
-                                value="{{ $role }}">{{ str($role)->headline() }}</option>
-                            </optgroup>
-                        @endforeach
-                    </select>
-
-
-                </div>
-                <div class="form-group mt-2  mb-2">
-                    <label class="mb-0">Username [ <i class="text-danger">Tanpa spasi</i> ]</label>
-                    <div class="input-group">
-                        <input onkeyup="this.value = this.value.replace(/\s+/g, '').toLowerCase();"
-                            class="form-control form-control-sm " name="username" id="username" type="text"
-                            placeholder="Masukkan username" value="{{$user ? $user->username : old('username')}}">
-                        <div class="input-group-append">
-                            <button type="button" class="btn btn-secondary btn-sm"
-                                onclick="generateUsername()">Generate</button>
-                        </div>
-                    </div>
-                </div>
-                @if($user)<br>
-                    <div class="alert alert-warning" style="font-size:small;border-left:4px solid brown;min-width:100%"><b
-                            class="fa fa-warning"></b> Kosongkan kolom password jika tidak mengganti</div>
-                @endif
-                <div class="form-group">
-                    <label>Password</label>
-
-                    <div class="input-group">
-                        <input type="text" id="password" name="password" class="form-control"
-                            placeholder="Masukkan password" autocomplete="false">
-
-                        <div class="input-group-append">
-                            <button type="button" class="btn btn-secondary" onclick="generatePassword()">
-                                Generate
-                            </button>
-                            <button type="button" class="btn btn-info" onclick="togglePassword()">
-                                Show
-                            </button>
-                            <button type="button" class="btn btn-success" onclick="copyPassword()">
-                                Copy
-                            </button>
-                        </div>
-                    </div>
-                    <small class="text-danger">Minimal 8 karakter dan di butuhkan Min 1 Kapital, 1 huruf kecil, 1 angka dan
-                        symbol
-                        khusus</small>
-                </div>
-
-                <div class="form-group mt-2  mb-2">
-                    <label class="mb-0">Konfirmasi Password</label>
-                    <input autocomplete="false" class="form-control form-control-sm confirm_password" id="confirm_password"
-                        name="password_confirmation" type="password" placeholder="Masukkan ulang password">
-                    <small class="text-danger">Ketik Ulang Password</small>
-                </div>
-
-                <div class="form-group mt-2  mb-2">
-                    <label class="mb-0">Status</label><br>
-                    @foreach(['active', 'blocked'] as $row)
-                        <input name="status" type="radio" value="{{$row}}" {{ (($user && $user->status == $row) || old('status') == $row) ? 'checked' : '' }}> {{ str($row)->headline() }} &nbsp; &nbsp;
+        </div><div>
+        <section class="tnt-kotak usr-bagian">
+            <h2>Role</h2>
+            <div class="tnt-kolom mb-0">
+                <div class="tnt-pilihan tnt-pilihan--dua" role="radiogroup" aria-label="Role">
+                    @foreach($roles as $r)
+                        <label class="tnt-pilih"><input type="radio" name="level" value="{{ $r }}" required @checked(old('level', $user?->level ?? (count($roles) === 1 ? $r : null)) === $r)><span><b>{{ Str::headline($r) }}</b><span class="tnt-redup">{{ $ringkas[$r] ? Str::limit(implode(', ', $ringkas[$r]), 90) : 'Belum punya hak akses' }}</span></span></label>
                     @endforeach
                 </div>
-                <div class="form-group mt-2  mb-2 text-right">
-                    <button type="submit" class="btn btn-primary btn-sm"> <i class="fa fa-save"></i> Simpan</button>
-                </div>
-            </form>
-        </div>
+            </div>
+            <p class="tnt-redup mt-3 mb-0">Yang boleh dilakukan tiap role diatur di <a wire:navigate href="{{ route('role') }}">Role dan hak akses</a>.</p>
+        </section>
+
+        <section class="tnt-kotak usr-bagian">
+            <h2>{{ $user ? 'Ganti password' : 'Password' }}</h2>
+            @include('cms::backend.users.sandi', ['label' => $user ? 'Password baru' : 'Password', 'wajib' => !$user])
+            @if($user)<p class="tnt-redup mb-0">Kosongkan bila tidak diganti.</p>@endif
+        </section>
+
+        @if($user)
+            <section class="tnt-kotak usr-bagian">
+                <h2>Status</h2>
+                <div class="tnt-kolom mb-0"><div class="tnt-pilihan tnt-pilihan--dua" role="radiogroup" aria-label="Status">
+                    <label class="tnt-pilih"><input type="radio" name="status" value="active" @checked($user->status === 'active')><span><b>Aktif</b><span class="tnt-redup">Bisa masuk ke panel.</span></span></label>
+                    <label class="tnt-pilih"><input type="radio" name="status" value="blocked" @checked($user->status !== 'active')><span><b>Diblokir</b><span class="tnt-redup">Langsung keluar dan tidak bisa masuk.</span></span></label>
+                </div></div>
+            </section>
+        @endif
+        </div></div>
+
+        <div class="usr-kanan"><a wire:navigate href="{{ route('user') }}" class="tnt-tombol">Batal</a><button type="submit" class="tnt-tombol tnt-tombol--utama">{{ $user ? 'Simpan perubahan' : 'Tambah pengguna' }}</button></div>
+    </form>
+
+    <div class="modal fade" id="usr-masuk" tabindex="-1" role="dialog" aria-labelledby="usr-masuk-judul" data-backdrop="static">
+        <div class="modal-dialog" role="document"><div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title" id="usr-masuk-judul">Pengguna ditambahkan</h5></div>
+            <div class="modal-body">
+                <p>Kirim data ini ke orangnya. Password tidak bisa dilihat lagi setelah jendela ini ditutup.</p>
+                <pre class="mb-0 p-3" id="usr-data" style="background:#f1f5f9;border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+            </div>
+            <div class="modal-footer"><button type="button" class="tnt-tombol" id="usr-salin">Salin</button><button type="button" class="tnt-tombol tnt-tombol--utama" id="usr-selesai">Selesai</button></div>
+        </div></div>
     </div>
-    @push('scripts')
-        <script>
-            function generateUsername() {
-                const length = 6;
-                const charset = "abcdefghijklmnopqrstuvwxyz";
-                let retVal = "";
-                for (let i = 0; i < length; ++i) {
-                    retVal += charset.charAt(Math.floor(Math.random() * charset.length));
-                }
-                document.getElementById("username").value = retVal;
-            }
+</div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var form = document.getElementById('usr-form');
+    if (!form || form.dataset.siap) return;
+    form.dataset.siap = '1';
+    var nama = form.elements.name, username = form.elements.username, akar = form.closest('.usr');
+    @if(!$user)
+    // Username diusulkan dari nama sampai diubah sendiri
+    var sendiri = username.value !== '';
+    nama.addEventListener('input', function () {
+        if (!sendiri) username.value = nama.value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, '').slice(0, 50);
+    });
+    username.addEventListener('input', function () { sendiri = username.value !== ''; });
+    @endif
+    username.addEventListener('blur', function () { username.value = username.value.replace(/\s+/g, '').toLowerCase(); });
 
-            function generatePassword() {
-                const length = 12;
-                const charset = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$@!%*?&";
-                let retVal = "";
-
-                retVal += "ABCDEFGHIJKLMNOPQRSTUVWXYZ".charAt(Math.floor(Math.random() * 26));
-                retVal += "abcdefghijklmnopqrstuvwxyz".charAt(Math.floor(Math.random() * 26));
-                retVal += "0123456789".charAt(Math.floor(Math.random() * 10));
-                retVal += "$@!%*?&".charAt(Math.floor(Math.random() * 7));
-
-                for (let i = 4; i < length; ++i) {
-                    retVal += charset.charAt(Math.floor(Math.random() * charset.length));
-                }
-
-                retVal = retVal.split('').sort(function () { return 0.5 - Math.random() }).join('');
-
-                document.getElementById('password').value = retVal;
-                document.getElementById('confirm_password').value = retVal;
-            }
-
-            function togglePassword() {
-                let input = document.getElementById('password');
-                input.type = input.type === "password" ? "text" : "password";
-            }
-
-            function copyPassword() {
-                let input = document.getElementById('password');
-                input.select();
-                document.execCommand("copy");
-
-                alert("Password copied!");
-            }
-        </script>
-        @include('cms::backend.layout.js')
-    @endpush
+    form.addEventListener('tersimpan', function (e) {
+        var r = e.detail, data = document.getElementById('usr-data');
+        if (!r.masuk) { form.elements.password.value = ''; form.elements.password.dispatchEvent(new Event('input')); return; }
+        e.preventDefault();
+        data.textContent = 'Alamat: ' + r.masuk.alamat + '\nUsername: ' + r.masuk.username + '\nPassword: ' + form.elements.password.value;
+        document.getElementById('usr-selesai').onclick = function () { $('#usr-masuk').one('hidden.bs.modal', function () { akar.pergi(r.tujuan); }).modal('hide'); };
+        document.getElementById('usr-salin').onclick = function () {
+            var pilih = function () { getSelection().selectAllChildren(data); notif('Tekan Ctrl+C untuk menyalin.', 'info'); };
+            navigator.clipboard ? navigator.clipboard.writeText(data.textContent).then(function () { notif('Data login disalin.', 'success'); }, pilih) : pilih();
+        };
+        $('#usr-masuk').modal('show');
+    });
+});
+</script>
+@push('scripts')
+    @include('cms::backend.layout.js')
+@endpush
 @endsection

@@ -2,14 +2,18 @@
 
 namespace Leazycms\Web\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
-use Yajra\DataTables\DataTables;
 use App\Http\Controllers\Controller;
-use Leazycms\Web\Models\PollingTopic;
-use Leazycms\Web\Models\PollingOption;
-use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Leazycms\Web\Models\PollingOption;
+use Leazycms\Web\Models\PollingResponse;
+use Leazycms\Web\Models\PollingTopic;
+use Leazycms\Web\Models\Tenant;
 
 class PollingController extends Controller implements HasMiddleware
 {
@@ -24,20 +28,38 @@ class PollingController extends Controller implements HasMiddleware
             },
         ];
     }
-    public function index()
+
+    public function index(Request $request)
     {
-        $defaults = config('modules.default_polling_topic', []);
-        $showGenerateButton = false;
-        if (!empty($defaults)) {
-            $existingKeywords = PollingTopic::whereIn('keyword', array_keys($defaults))->pluck('keyword')->toArray();
-            foreach (array_keys($defaults) as $kw) {
-                if (!in_array($kw, $existingKeywords)) {
-                    $showGenerateButton = true;
-                    break;
-                }
-            }
-        }
-        return view('cms::backend.polling.index', ['tag' => null, 'showGenerateButton' => $showGenerateButton]);
+        $semuaWebsite = config('modules.multisite_enabled') && is_main_domain();
+        $teks = fn($k) => is_string($request->query($k)) ? trim($request->query($k)) : '';
+        $saring = [
+            'cari' => mb_substr($teks('cari'), 0, 100),
+            'website' => $semuaWebsite && ctype_digit($teks('website')) ? $teks('website') : '',
+            'status' => in_array($teks('status'), ['publish', 'draft'], true) ? $teks('status') : '',
+        ];
+        $dasar = PollingTopic::query()
+            ->when($saring['website'] !== '', fn($q) => $q->where('polling_topics.tenant_id', $saring['website']))
+            ->when($saring['cari'] !== '', function ($q) use ($saring) {
+                $pola = '%' . addcslashes($saring['cari'], '%_\\') . '%';
+                $q->where(fn($q) => $q->where('title', 'like', $pola)->orWhere('keyword', 'like', $pola));
+            });
+        $jumlah = (clone $dasar)->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+
+        $polling = (clone $dasar)
+            ->when($saring['status'] !== '', fn($q) => $q->where('status', $saring['status']))
+            ->denganHasil()->when($semuaWebsite, fn($q) => $q->with('tenant:id,domain'))
+            ->latest('id')->paginate(12)->withQueryString();
+
+        $bawaan = array_keys(config('modules.default_polling_topic', []));
+
+        return view('cms::backend.polling.index', [
+            'polling' => $polling,
+            'jumlah' => $jumlah,
+            'saring' => $saring,
+            'website' => $semuaWebsite ? Tenant::orderBy('domain')->pluck('domain', 'id') : null,
+            'bawaan' => count(array_filter($bawaan, fn($k) => !PollingTopic::kunciDipakai($k))),
+        ]);
     }
 
     public function generateDefault(Request $request)
@@ -48,8 +70,7 @@ class PollingController extends Controller implements HasMiddleware
         }
 
         foreach ($defaults as $keyword => $data) {
-            $exists = PollingTopic::where('keyword', $keyword)->exists();
-            if (!$exists) {
+            if (!PollingTopic::kunciDipakai($keyword)) {
                 $topic = PollingTopic::create([
                     'keyword' => $keyword,
                     'title' => $data['title'] ?? ucwords(str_replace('_', ' ', $keyword)),
@@ -58,156 +79,162 @@ class PollingController extends Controller implements HasMiddleware
                     'duration' => $data['duration'] ?? 1,
                 ]);
 
-                if (isset($data['option']) && is_array($data['option'])) {
-                    foreach ($data['option'] as $opt) {
-                        $topic->options()->create(['name' => $opt]);
-                    }
+                foreach ((array) ($data['option'] ?? []) as $opt) {
+                    $topic->options()->create(['name' => $opt]);
                 }
             }
         }
 
-        return back()->with('success', 'Default Polling Berhasil Digenerate');
+        return back()->with('success', 'Polling bawaan template sudah dibuat.');
     }
-    public function datatable(Request $request)
-    {
-        $data = PollingTopic::with([
-            'options' => function ($query) {
-                $query->withCount('responses');
-            }
-        ]);
-        return DataTables::of($data)
-            ->addIndexColumn()
-            ->addColumn('action', function ($row) {
-                $btn = '<div class="btn-group">';
-                $btn .= '<a wire:navigate href="' . route('polling.edit', $row->id) . '"  class="btn btn-warning btn-sm "><i class="fa fa-edit"></i></a>';
-                $btn .= '<button onclick="deleteAlert(\'' . route('polling.destroy', $row->id) . '\')" class="btn btn-danger btn-sm "><i class="fa fa-trash"></i></button>';
-                $btn .= '</div>';
-                return $btn;
-            })
-            ->addColumn('response', function ($row) {
-                $total = $row->options->sum('responses_count');
 
-                $p = '<h6>Jumlah  <b class="float-right">' . $total . '</b></h6>';
-                $p .= '<ul class="p-0 m-0" style="list-style:none;">';
-                foreach ($row->options as $option) {
-                    $persen = $option->responses_count ? $option->responses_count / $total * 100 : 0;
-                    $p .= '<li><small>' . $option->name . '  <b class="float-right">' . $option->responses_count . '</b></small><br>
-                    <div class="progress">
-  <div class="progress-bar ' . $this->persen($persen) . ' progress-bar-striped progress-bar-animated" role="progressbar" style="width: ' . $persen . '%;" aria-valuenow="' . $persen . '" aria-valuemin="0" aria-valuemax="100">' . ($persen ? round($persen, 2) : 0) . '%</div>
-</div>
-
-                    </li>';
-                }
-                $p .= '<ul>';
-
-                return $p;
-            })
-            ->rawColumns(['action', 'response'])
-            ->toJson();
-    }
-    function persen($percentage)
-    {
-        return match (true) {
-            $percentage >= 75 => 'bg-success', // Hijau
-            $percentage >= 50 => 'bg-info',    // Biru
-            $percentage >= 25 => 'bg-warning', // Kuning
-            default => 'bg-danger',            // Merah
-        };
-    }
-    public function edit(PollingTopic $polling)
-    {
-        return view('cms::backend.polling.form', ['polling' => $polling]);
-    }
-    public function indexOption(PollingTopic $polling)
-    {
-
-        return view('cms::backend.polling.option.index', ['data' => $polling->options, 'option' => null, 'polling' => $polling]);
-    }
-    public function editOption(PollingTopic $polling, PollingOption $option)
-    {
-        return view('cms::backend.polling.option.index', ['data' => $polling->options->where('id', '!=', $option->id), 'option' => $option, 'polling' => $polling]);
-    }
-    public function destroyOption(PollingOption $option)
-    {
-        return $option->delete();
-    }
-    public function updateOption(Request $request, PollingTopic $polling, PollingOption $option)
-    {
-        $option->update([
-            'name' => $request->name
-        ]);
-
-        if ($request->hasFile('image')) {
-
-            $image = $option->addFile([
-                'file' => $request->file('image'),
-                'purpose' => 'image_polling_' . $option->id,
-                'mime_type' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-            ]);
-
-            $option->update([
-                'image' => $image
-            ]);
-        } elseif ($request->has('image') && is_string($request->image)) {
-            $option->update(['image' => strip_tags($request->image)]);
-        }
-        return back()->with('success', 'Berhasil Update Opsi');
-
-    }
-    public function storeOption(Request $request, PollingTopic $polling)
-    {
-        $result = $polling->options()->create([
-            'name' => $request->name
-        ]);
-
-        if ($request->hasFile('image')) {
-
-            $image = $result->addFile([
-                'file' => $request->file('image'),
-                'purpose' => 'image_polling_' . $result->id,
-                'mime_type' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
-            ]);
-
-            $result->update([
-                'image' => $image
-            ]);
-        } elseif ($request->has('image') && is_string($request->image)) {
-            $result->update(['image' => strip_tags($request->image)]);
-        }
-        return back()->with('success', 'Berhasil Menambah Opsi');
-
-    }
     public function create()
     {
-        return view('cms::backend.polling.form', ['polling' => '']);
+        return view('cms::backend.polling.form', ['polling' => null, 'pilihan' => collect()]);
     }
+
+    public function edit(PollingTopic $polling)
+    {
+        return view('cms::backend.polling.form', ['polling' => $polling, 'pilihan' => $polling->options()->withCount('responses')->get()]);
+    }
+
+    private function isian(Request $request, ?PollingTopic $polling = null): array
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:255',
+            'description' => 'nullable|string|max:1000',
+            'keyword' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_-]+$/'],
+            'duration' => 'required|integer|min:1|max:5256000',
+            'status' => 'required|in:draft,publish',
+            'opsi' => 'nullable|array|max:30',
+            'opsi.*.id' => 'nullable|integer',
+            'opsi.*.nama' => 'nullable|string|max:255',
+        ], [
+            'title.required' => 'Tulis pertanyaannya dulu.',
+            'keyword.regex' => 'Kata kunci hanya boleh huruf kecil, angka, strip, dan garis bawah.',
+            'duration.*' => 'Isi jangka waktu minimal 1 menit.',
+        ]);
+
+        // Kata kunci sudah dipakai di template, jadi tidak berubah lagi setelah dibuat
+        if ($polling) {
+            unset($data['keyword']);
+
+            return $data;
+        }
+        if (filled($data['keyword'] ?? null)) {
+            if (PollingTopic::kunciDipakai($data['keyword'])) {
+                throw ValidationException::withMessages(['keyword' => 'Kata kunci ini sudah dipakai. Coba yang lain.']);
+            }
+
+            return $data;
+        }
+        $dasar = Str::limit(Str::slug($data['title'], '_') ?: 'polling', 40, '');
+        for ($data['keyword'] = $dasar, $i = 2; PollingTopic::kunciDipakai($data['keyword']); $i++) {
+            $data['keyword'] = "{$dasar}_{$i}";
+        }
+
+        return $data;
+    }
+
+    /** Pilihan jawaban dikirim sekaligus; yang tidak ada lagi di formulir ikut dihapus bersama suaranya. */
+    private function simpan(Request $request, array $data, ?PollingTopic $polling = null): PollingTopic
+    {
+        // Hasil validasi bisa berubah urutan, jadi urutannya diambil dari formulir
+        $urutan = array_flip(array_keys((array) $request->input('opsi', [])));
+        $opsi = collect($data['opsi'] ?? [])->sortBy(fn($o, $k) => $urutan[$k] ?? PHP_INT_MAX)->map(fn($o, $k) => ['kunci' => $k, 'id' => (int) ($o['id'] ?? 0), 'nama' => trim(strip_tags((string) ($o['nama'] ?? '')))])->where('nama', '!==', '');
+        $kelola = $request->has('opsi_ada');
+        if ($kelola && $data['status'] === 'publish' && $opsi->count() < 2) {
+            throw ValidationException::withMessages(['opsi_ada' => 'Isi minimal 2 pilihan jawaban supaya polling bisa ditampilkan.']);
+        }
+        if ($opsi->pluck('nama')->map(fn($n) => mb_strtolower($n))->duplicates()->isNotEmpty()) {
+            throw ValidationException::withMessages(['opsi_ada' => 'Ada pilihan jawaban yang sama. Setiap pilihan harus berbeda.']);
+        }
+        unset($data['opsi']);
+
+        return DB::transaction(function () use ($request, $data, $polling, $opsi, $kelola) {
+            $polling ? $polling->update($data) : $polling = PollingTopic::create($data);
+            if (!$kelola) {
+                return $polling;
+            }
+            $lama = $polling->options()->get()->keyBy('id');
+            $this->buangPilihan($lama->except($opsi->pluck('id')->all()));
+            foreach ($opsi->values() as $urut => $o) {
+                $baris = $lama->get($o['id']) ?? $polling->options()->make();
+                $baris->fill(['name' => $o['nama'], 'sort' => $urut + 1])->save();
+                $this->gambar($request, $baris, "opsi.{$o['kunci']}.gambar");
+            }
+
+            return $polling;
+        });
+    }
+
+    private function gambar(Request $request, PollingOption $baris, string $isian): void
+    {
+        if ($request->hasFile($isian)) {
+            $baris->update(['image' => $baris->addFile([
+                'file' => $request->file($isian),
+                'purpose' => 'image_polling_' . $baris->id,
+                'mime_type' => ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+            ])]);
+        } elseif ($request->has($isian) && !is_array($request->input($isian))) {
+            $baris->update(['image' => strip_tags((string) $request->input($isian)) ?: null]);
+        }
+    }
+
+    private function buangPilihan($pilihan): void
+    {
+        PollingResponse::whereIn('polling_option_id', $pilihan->pluck('id'))->delete();
+        PollingOption::whereIn('id', $pilihan->pluck('id'))->delete();
+    }
+
+    private function hapus(PollingTopic $polling): void
+    {
+        DB::transaction(function () use ($polling) {
+            $this->buangPilihan($polling->options()->get());
+            $polling->delete();
+        });
+    }
+
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'title' => 'required|string|' . Rule::unique('polling_topics'),
-            'description' => 'nullable|string',
-            'keyword' => 'nullable|string|' . Rule::unique('polling_topics'),
-            'duration' => 'required|numeric',
-            'status' => 'required|in:draft,publish',
-        ]);
-        PollingTopic::create($data);
-        return to_route('polling')->with('success', 'Polling Berhasil dibuat');
+        $polling = $this->simpan($request, $this->isian($request));
+
+        return $request->wantsJson()
+            ? response()->json(['message' => 'Polling dibuat.', 'tujuan' => route('polling.edit', $polling->id)])
+            : to_route('polling')->with('success', 'Polling berhasil dibuat');
     }
+
     public function update(Request $request, PollingTopic $polling)
     {
-        $data = $request->validate([
-            'title' => 'required|string|' . Rule::unique('polling_topics')->ignore($polling->id),
-            'keyword' => 'nullable|string|' . Rule::unique('polling_topics')->ignore($polling->id),
-            'description' => 'nullable|string',
-            'duration' => 'required|numeric',
-            'status' => 'required|in:draft,publish',
-        ]);
-        $polling->update($data);
-        return to_route('polling')->with('success', 'Polling diperbaharui');
+        $this->simpan($request, $this->isian($request, $polling), $polling);
+
+        return $request->wantsJson()
+            ? response()->json(['message' => 'Polling disimpan.', 'muat' => true])
+            : to_route('polling')->with('success', 'Polling diperbaharui');
     }
+
+    public function tindak(Request $request)
+    {
+        $isi = $request->validate(['aksi' => ['required', Rule::in(['publish', 'draft', 'hapus', 'nol'])], 'ids' => 'required|array|max:100', 'ids.*' => 'integer']);
+        $daftar = PollingTopic::with('options')->whereIn('id', $isi['ids'])->get();
+        abort_if($daftar->isEmpty(), 404, 'Polling tidak ditemukan. Mungkin sudah dihapus.');
+        if ($isi['aksi'] === 'publish') {
+            $kurang = $daftar->first(fn($p) => $p->options->count() < 2);
+            abort_if((bool) $kurang, 422, 'Polling "' . Str::limit((string) $kurang?->title, 50) . '" belum punya 2 pilihan jawaban, jadi belum bisa ditampilkan.');
+        }
+        $daftar->each(fn($p) => match ($isi['aksi']) {
+            'hapus' => $this->hapus($p),
+            'nol' => PollingResponse::whereIn('polling_option_id', $p->options->pluck('id'))->delete(),
+            default => $p->update(['status' => $isi['aksi']]),
+        });
+
+        return response()->json(['message' => ['publish' => 'Polling ditampilkan.', 'draft' => 'Polling disembunyikan.', 'hapus' => 'Polling dihapus.', 'nol' => 'Suara dikosongkan.'][$isi['aksi']]]);
+    }
+
     public function destroy(PollingTopic $polling)
     {
+        $this->hapus($polling);
 
-        $polling->delete();
+        return response()->json(['message' => 'Polling dihapus.']);
     }
 }

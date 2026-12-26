@@ -178,6 +178,29 @@ class BlocklistService
         $this->flushCaches();
     }
 
+    /** IP yang hanya tercatat di berkas server tetap ditolak, jadi dimasukkan ke tabel supaya terlihat dan bisa dibuka. */
+    public function syncFromFile(): void
+    {
+        $path = storage_path('app/security/ip-blacklist.json');
+        $ips = is_file($path) ? json_decode((string) file_get_contents($path), true) : null;
+        if (!is_array($ips) || !$ips) {
+            return;
+        }
+        $ips = array_unique(array_filter($ips, fn($ip) => is_string($ip) && $ip !== '' && strlen($ip) <= 64));
+        try {
+            $ada = BlockedIp::query()->whereNull('unblocked_at')->pluck('ip')->all();
+            foreach (array_diff($ips, $ada) as $ip) {
+                $record = BlockedIp::firstOrNew(['ip' => $ip]);
+                $record->reason = $record->reason ?: 'Tercatat di berkas server';
+                $record->blocked_at = $record->blocked_at ?: now();
+                $record->unblocked_at = null;
+                $record->unblocked_by = null;
+                $record->save();
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
     public function removeIpFromBlacklist(string $ip, ?int $unblockedBy = null): bool
     {
         $path = storage_path('app/security/ip-blacklist.json');

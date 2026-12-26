@@ -60,6 +60,56 @@ window.addEventListener('DOMContentLoaded', function () {
         return formatted;
     }
 @endif
+    // Saringan disimpan di alamat halaman, jadi tidak hilang setelah membuka satu data lalu kembali
+    var posIsian = ['tenant_id', 'category_id', 'tag_id', 'parent_id', 'user_id', 'from_date', 'to_date'];
+    var posAlamat = new URLSearchParams(location.search);
+    var posAwal = { mulai: Math.max(0, parseInt(posAlamat.get('mulai'), 10) || 0) };
+    var posPilih = function (id, nilai) {
+        var $el = $('#' + id);
+        // Pilihan milik satu website baru dimuat belakangan; nilainya dipasang dulu
+        if (nilai && $el.is('select') && !$el.find('option').filter(function () { return this.value === nilai; }).length) {
+            $el.append($('<option>').val(nilai).text('Memuat…'));
+        }
+        $el.val(nilai || '');
+        if ($el.hasClass('selectpicker') && $.fn.selectpicker) $el.selectpicker('refresh');
+    };
+    var posTandai = function () {
+        var status = $('#status').val();
+        $('[data-status]').each(function () { this.setAttribute('aria-pressed', String(this.dataset.status) === status); });
+        $('#pos-maksud').text($('[data-status][aria-pressed=true]').attr('data-maksud') || '');
+        $('#btn-restore-all-trigger').toggleClass('d-none', status !== 'sampah');
+        var n = posIsian.filter(function (id) { return id !== 'tenant_id' && $('#' + id).val(); }).length;
+        $('#pos-jumlah-saring').text(n).prop('hidden', !n);
+        $('#pos-reset').prop('hidden', !(n || $('#pos-cari').val() || $('#tenant_id').val()));
+        // Di website utama, kategori/tag/penulis baru bisa dipilih setelah websitenya dipilih
+        var kunci = $('#tenant_id').length > 0 && !$('#tenant_id').val();
+        $('[data-pilihan]').prop('disabled', kunci).attr('title', kunci ? 'Pilih satu website dulu' : null);
+        $('select.selectpicker[data-pilihan]').each(function () { if ($.fn.selectpicker) $(this).selectpicker('refresh'); });
+    };
+    var posMuatPilihan = function (pasang) {
+        var web = $('#tenant_id').val();
+        if (!$('#tenant_id').length || !web) return;
+        $.get("{{ route('posts.filter_options') }}", { tenant_id: web, type: "{{ get_post_type() }}" }).done(function (res) {
+            if (!res || !res.status || $('#tenant_id').val() !== web) return;
+            $('[data-pilihan]').each(function () {
+                var $el = $(this), kini = pasang ? $el.val() : '';
+                $el.find('option:not(:first)').remove();
+                (res[$el.data('pilihan')] || []).forEach(function (o) {
+                    $el.append($('<option>').val(o.id).text((o.name || o.title) + (o.posts_count === undefined ? '' : ' (' + o.posts_count + ')')));
+                });
+                posPilih(this.id, kini);
+            });
+        });
+    };
+    $('#pos-cari').val(posAlamat.get('cari') || '');
+    $('#status').val(['publish', 'draft', 'disematkan', 'sampah'].indexOf(posAlamat.get('status')) >= 0 ? posAlamat.get('status') : '');
+    posIsian.forEach(function (id) { if (posAlamat.get(id)) posPilih(id, posAlamat.get(id)); });
+    posTandai();
+    posMuatPilihan(true);
+    if (posIsian.some(function (id) { return id !== 'tenant_id' && $('#' + id).val(); })) {
+        $('#pos-lanjut').addClass('buka'); $('#pos-buka-saring').attr('aria-expanded', 'true');
+    }
+
     var table = $('.datatable').DataTable({
 
         responsive: {
@@ -67,10 +117,19 @@ window.addEventListener('DOMContentLoaded', function () {
                 type: 'inline'
             }
         },
-   language: {
-            search: "",
-            searchPlaceholder: "Cari Data..."
-    },
+        dom: 'rt<"tnt-kaki"<li>p>',
+        language: {
+            processing: 'Memuat…',
+            lengthMenu: 'Tampilkan _MENU_',
+            info: '_START_–_END_ dari _TOTAL_',
+            infoEmpty: 'Tidak ada data',
+            infoFiltered: '',
+            zeroRecords: 'Tidak ada data yang cocok.',
+            emptyTable: 'Tidak ada data yang cocok.',
+            paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
+        },
+        pageLength: 20,
+        displayStart: posAwal.mulai,
         processing: true,
         serverSide: true,
         deferRender: true,
@@ -102,14 +161,14 @@ window.addEventListener('DOMContentLoaded', function () {
                 d.user_id = $("#user_id").val();
                 d.from_date = $("#from_date").val();
                 d.to_date = $("#to_date").val();
-                d.search = $("input[type=search]").val();
+                d.search = $("#pos-cari").val();
             }
         },
 
         lengthMenu: [10, 20, 50, 100, 200, 500],
 
         columns: [
-            { data: 'checkbox', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'checkbox', responsivePriority: 1, orderable: false, searchable: false, className: 'text-center' },
             @if(current_module()->web->sortable ?? false)
             { data: 'drag_handle', orderable: false, searchable: false, className: 'text-center drag-handle-cell' },
             @endif
@@ -118,10 +177,10 @@ window.addEventListener('DOMContentLoaded', function () {
             @endif
 
             @if (current_module()->form->thumbnail)
-            { data: 'thumbnail', orderable: false, searchable: false },
+            { data: 'thumbnail', responsivePriority: 5, orderable: false, searchable: false },
             @endif
 
-            { data: 'title', orderable: false, searchable: true },
+            { data: 'title', responsivePriority: 1, orderable: false, searchable: true },
 
             @if (current_module()->form->post_parent)
             { data: 'parents', orderable: false, searchable: true },
@@ -142,15 +201,15 @@ window.addEventListener('DOMContentLoaded', function () {
             @endif
 @if((isset(current_module()->datatable?->timestamps) && current_module()->datatable?->timestamps) || !isset(current_module()->datatable?->timestamps))
 
-            { data: 'created_at', orderable: true, searchable: false },
-            { data: 'updated_at', orderable: true, searchable: false },
+            { data: 'created_at', responsivePriority: 4, orderable: true, searchable: false },
+            { data: 'updated_at', responsivePriority: 10003, orderable: true, searchable: false },
 @endif
             @if (current_module()->web->detail)
-            { data: 'visited', orderable: true, searchable: false },
+            { data: 'visited', responsivePriority: 10002, orderable: true, searchable: false },
             @endif
 
-            { data: 'status', orderable: false, searchable: false },
-            { data: 'action', orderable: false, searchable: false },
+            { data: 'status', responsivePriority: 3, orderable: false, searchable: false },
+            { data: 'action', responsivePriority: 2, orderable: false, searchable: false },
         ],
 @if(current_module()->web->sortable ?? false)
         aaSorting: [],
@@ -211,6 +270,62 @@ window.addEventListener('DOMContentLoaded', function () {
     });
 @endif
 
+    var posMuat = function () {
+        // Pilihan centang hanya berlaku untuk daftar yang sedang terlihat
+        if (window.selectedPostIds) window.selectedPostIds.clear();
+        posTandai();
+        table.ajax.reload();
+    };
+    table.on('draw.dt', function () {
+        var p = new URLSearchParams(), mulai = table.page.info().start;
+        if ($('#status').val()) p.set('status', $('#status').val());
+        if ($('#pos-cari').val()) p.set('cari', $('#pos-cari').val());
+        posIsian.forEach(function (id) { if ($('#' + id).val()) p.set(id, $('#' + id).val()); });
+        if (mulai) p.set('mulai', mulai);
+        history.replaceState(history.state, '', location.pathname + (p.toString() ? '?' + p : ''));
+        try { sessionStorage.setItem('daftar:{{ get_post_type() }}', location.pathname + location.search); } catch (e) { }
+    });
+    var posTunda;
+    $('#pos-cari').on('input', function () { clearTimeout(posTunda); posTunda = setTimeout(posMuat, 350); });
+    $('[data-saring]').on('change', function () {
+        if (this.id === 'tenant_id') {
+            $('[data-pilihan]').each(function () { $(this).find('option:not(:first)').remove(); posPilih(this.id, ''); });
+            posMuatPilihan(false);
+        }
+        posMuat();
+    });
+    $('[data-status]').on('click', function () { $('#status').val(this.dataset.status); posMuat(); });
+    $('#pos-buka-saring').on('click', function () { this.setAttribute('aria-expanded', $('#pos-lanjut').toggleClass('buka').hasClass('buka')); });
+    $('#pos-reset').on('click', function () {
+        $('#pos-cari').val('');
+        posIsian.forEach(function (id) { posPilih(id, ''); });
+        posMuat();
+    });
+    // Mencentang baris tidak ikut membuka rincian baris di layar sempit
+    $(table.table().body()).on('click', '.dt-checkbox', function (e) { e.stopPropagation(); });
+    $('.datatable').on('click', '[data-salin]', function () { copy(this.dataset.salin); });
+    $('.datatable').on('click', '[data-pulihkan]', function (e) {
+        e.preventDefault();
+        var url = this.href;
+        swal({ title: 'Pulihkan data ini?', text: 'Data kembali ke daftar sebagai draf.', type: 'info', showCancelButton: true, confirmButtonText: 'Ya, pulihkan', cancelButtonText: 'Batal' }, function (ya) { if (ya) location.href = url; });
+    });
+    $('.datatable').on('click keydown', '[data-hapus]', function (e) {
+        if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        var url = this.dataset.hapus, permanen = 'permanen' in this.dataset;
+        swal({
+            title: permanen ? 'Hapus permanen?' : 'Pindahkan ke Sampah?',
+            text: (this.dataset.nama || 'Data tanpa judul') + (permanen ? '. Data dan berkasnya tidak bisa dikembalikan.' : '. Data masih bisa dipulihkan dari tab Sampah.'),
+            type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, hapus', cancelButtonText: 'Batal'
+        }, function (ya) {
+            if (!ya) return;
+            $.post(url, { _token: "{{ csrf_token() }}", _method: 'delete' }).done(function () {
+                notif(permanen ? 'Data dihapus permanen.' : 'Data dipindahkan ke Sampah.', 'success');
+                table.ajax.reload(null, false);
+            }).fail(function (x) { notif(x.status === 403 ? 'Anda tidak punya izin menghapus data ini.' : 'Data gagal dihapus.', 'danger'); });
+        });
+    });
+
     function initToggle() {
         $('input[data-toggle="toggle"]').each(function () {
             if (!$(this).parent().hasClass('toggle')) {
@@ -233,7 +348,7 @@ window.addEventListener('DOMContentLoaded', function () {
         }
     });
 
-    $(document).on('change', '.toggle-status', function () {
+    $('.datatable').on('change', '.toggle-status', function () {
 
         let $el = $(this);
         let id = $el.data('id');
@@ -253,15 +368,15 @@ window.addEventListener('DOMContentLoaded', function () {
                 }
             },
             error: function () {
-                alert("Gagal update status!");
-                $el.bootstrapToggle('toggle');
+                notif('Status gagal diubah.', 'danger');
+                $el.prop('checked', !$el.prop('checked'));
             }
         });
 
     });
 
     let updatingCustomToggle = false;
-    $(document).on('change', '.toggle-custom-field', function () {
+    $('.datatable').on('change', '.toggle-custom-field', function () {
         if (updatingCustomToggle) return;
 
         let $el = $(this);

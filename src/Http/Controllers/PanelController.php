@@ -6,7 +6,6 @@ use ZipArchive;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
-use Leazycms\Web\Models\BlockedIp;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Option;
 use Leazycms\FLC\Models\Comment;
@@ -19,8 +18,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Routing\Controllers\Middleware;
 use Illuminate\Routing\Controllers\HasMiddleware;
-use Leazycms\Web\Jobs\BackupExportJob;
-use Leazycms\Web\Jobs\BackupImportJob;
 use Illuminate\Support\Facades\Auth;
 
 class PanelController extends Controller implements HasMiddleware
@@ -111,53 +108,6 @@ class PanelController extends Controller implements HasMiddleware
         return $paginator;
     }
 
-    function blockedIps(Request $request, BlockedIp $blockedIp = null)
-    {
-        abort_if(!is_main_domain() || !$request->user()?->isAdmin(), 404);
-
-        if ($request->isMethod('delete') && $blockedIp) {
-            $removed = removeIpFromBlacklist($blockedIp->ip);
-            return back()->with($removed ? 'success' : 'danger', $removed ? 'IP berhasil di-unblock' : 'IP tidak ditemukan di daftar blokir');
-        }
-
-        if ($request->isMethod('post')) {
-            $data = BlockedIp::query()
-                ->whereNull('unblocked_at')
-                ->latest('blocked_at');
-
-            return \Yajra\DataTables\Facades\DataTables::of($data)
-                ->addIndexColumn()
-                ->addColumn('location', function ($row) {
-                    $location = collect([$row->country, $row->region])->filter()->implode(', ');
-                    return $location ?: '-';
-                })
-                ->addColumn('device_info', function ($row) {
-                    $html = '<small>';
-                    $html .= '<b>Device:</b> ' . e($row->device ?: '-') . '<br>';
-                    $html .= '<b>User Agent:</b> ' . e(str((string) $row->user_agent)->limit(120));
-                    $html .= '</small>';
-                    return $html;
-                })
-                ->addColumn('reason_text', function ($row) {
-                    return '<small>' . e($row->reason ?: '-') . '</small>';
-                })
-                ->addColumn('blocked_date', function ($row) {
-                    return $row->blocked_at
-                        ? '<code>' . e($row->blocked_at->translatedFormat('d M Y H:i')) . '</code>'
-                        : '-';
-                })
-                ->addColumn('action', function ($row) {
-                    return '<div class="btn-group">'
-                        . '<button onclick="deleteAlert(\'' . route('blocked-ip.destroy', $row->id) . '\')" class="btn btn-sm btn-warning"><i class="fa fa-unlock"></i></button>'
-                        . '</div>';
-                })
-                ->rawColumns(['device_info', 'reason_text', 'blocked_date', 'action'])
-                ->toJson();
-        }
-
-        return view('cms::backend.security.blocked-ips.index');
-    }
-
     function logs()
     {
         admin_only();
@@ -178,148 +128,178 @@ class PanelController extends Controller implements HasMiddleware
     {
         admin_only();
         if ($request->isMethod('post')) {
-            $pluginName = $request->plugin_name;
-            $action = $request->action; // 'enable' or 'disable'
-
-            if (config('modules.multisite_enabled') && !is_main_domain()) {
-                $tenant = tenant();
-                $tenantPlugins = is_string($tenant->plugins) ? json_decode($tenant->plugins, true) : ($tenant->plugins ?? []);
-
-                if (!is_array($tenantPlugins)) {
-                    $tenantPlugins = [];
-                }
-
-                if ($action == 'disable') {
-                    $tenantPlugins = array_diff($tenantPlugins, [$pluginName]);
-                } else {
-                    // Verify purchase for tenant
-                    $cloudKey = $this->getOrRegisterCloudKey();
-                    if ($cloudKey) {
-                        $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
-                        $verifyUrl = $cloudHost . "/api/verify-purchase?api_key=" . urlencode($cloudKey) . "&slug=" . urlencode($pluginName);
-                        try {
-                            $response = $this->cloudHttp()->get($verifyUrl);
-                            if ($response->successful()) {
-                                $verifyData = $response->json();
-                                if (isset($verifyData['is_premium']) && $verifyData['is_premium']) {
-                                    if (!isset($verifyData['valid']) || !$verifyData['valid']) {
-                                        return back()->with('danger', 'Anda belum membeli lisensi untuk plugin ini.');
-                                    }
-                                }
-                            }
-                        } catch (\Exception $e) {
-                            // fail silently or block
-                        }
-                    }
-
-                    if (!in_array($pluginName, $tenantPlugins)) {
-                        $tenantPlugins[] = $pluginName;
-                    }
-                }
-
-                $tenant->plugins = array_values($tenantPlugins);
-                $tenant->save();
-
-                // Clear cache so the plugin loads immediately
-                cache()->forget("tenant:model:" . $tenant->id);
-
-                return back()->with('success', 'Status plugin berhasil diubah untuk domain Anda.');
-            } else {
-                $disabledPlugins = get_disabled_plugins();
-
-                if ($action == 'disable') {
-                    if (!in_array($pluginName, $disabledPlugins)) {
-                        $disabledPlugins[] = $pluginName;
-                    }
-
-                    // Hapus opsi custom domain secara dinamis (fleksibel untuk semua plugin)
-                    DB::table('options')
-                        ->where('name', "{$pluginName}-domain")
-                        ->delete();
-                } else {
-                    // Verify purchase if premium plugin
-                    $cloudKey = $this->getOrRegisterCloudKey();
-                    if ($cloudKey) {
-                        $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
-                        $verifyUrl = $cloudHost . "/api/verify-purchase?api_key=" . urlencode($cloudKey) . "&slug=" . urlencode($pluginName);
-                        try {
-                            $response = $this->cloudHttp()->get($verifyUrl);
-                            if ($response->successful()) {
-                                $verifyData = $response->json();
-                                if (isset($verifyData['is_premium']) && $verifyData['is_premium']) {
-                                    if (!isset($verifyData['valid']) || !$verifyData['valid']) {
-                                        return back()->with('danger', 'Anda belum membeli lisensi untuk plugin ini.');
-                                    }
-                                }
-                            }
-                        } catch (\Exception $e) {
-                            // fail silently or block
-                        }
-                    }
-
-                    $disabledPlugins = array_diff($disabledPlugins, [$pluginName]);
-                }
-
-                $match = ['name' => 'disabled_plugins'];
-                $updateData = ['value' => json_encode(array_values($disabledPlugins)), 'autoload' => 1];
-
-                if (config('modules.multisite_enabled') || app()->has('tenant')) {
-                    $match['tenant_id'] = null;
-                    $updateData['tenant_id'] = null;
-                }
-
-                DB::table('options')->updateOrInsert($match, $updateData);
-
-                $mainHost = parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHttpHost();
-                cache()->forget("tenant:master:{$mainHost}:options");
-                cache()->forget("tenant:master:" . parse_url(config('app.url'), PHP_URL_HOST) . ":options");
-                cache()->forget("tenant:master:options");
-                cache()->forget("default:options");
-                return back()->with('success', 'Status plugin berhasil diubah secara global.');
-            }
+            return $this->togglePlugin($request);
         }
 
         abort_if(!is_main_domain(), 404);
 
-        $plugins = [];
-        $disabledPlugins = get_disabled_plugins();
+        if ($request->has('pembaruan')) {
+            return response()->json($this->pluginUpdates($request->input('pembaruan') === 'segar'));
+        }
 
-        if (File::exists(resource_path('plugins'))) {
-            $pluginDirs = array_map('basename', File::directories(resource_path('plugins')));
-            foreach ($pluginDirs as $dir) {
-                $description = '-';
-                $title = Str::title(str_replace('-', ' ', $dir));
+        return view('cms::backend.plugins.index', ['plugins' => $this->installedPlugins()]);
+    }
 
-                $version = null;
-                $repository = null;
+    /** Menyalakan atau mematikan satu plugin: di website utama untuk semua website, di tenant untuk tenant itu saja. */
+    private function togglePlugin(Request $request)
+    {
+        $jawab = fn(bool $ok, string $pesan) => $request->expectsJson()
+            ? response()->json(['message' => $pesan], $ok ? 200 : 422)
+            : back()->with($ok ? 'success' : 'danger', $pesan);
 
-                $jsonPath = resource_path('plugins/' . $dir . '/plugin.json');
-                if (File::exists($jsonPath)) {
-                    $jsonString = File::get($jsonPath);
-                    $jsonString = preg_replace('/^\xEF\xBB\xBF/', '', $jsonString);
-                    $json = json_decode($jsonString, true);
+        $pluginName = $request->input('plugin_name');
+        $action = $request->input('action');
+        if (!in_array($action, ['enable', 'disable'], true) || !$this->pluginInstalled($pluginName)) {
+            return $jawab(false, 'Plugin tidak ditemukan.');
+        }
+        if ($action === 'enable' && !$this->pluginLicensed($pluginName)) {
+            return $jawab(false, 'Anda belum membeli lisensi untuk plugin ini.');
+        }
 
-                    if ($json) {
-                        $title = $json['title'] ?? $title;
-                        $description = $json['description'] ?? $description;
-                        $version = $json['version'] ?? null;
-                        $repository = $json['repository'] ?? null;
-                    }
+        if (config('modules.multisite_enabled') && !is_main_domain()) {
+            if ($action === 'enable' && in_array($pluginName, get_disabled_plugins(), true)) {
+                return $jawab(false, 'Plugin ini sedang dinonaktifkan oleh admin induk.');
+            }
+            $tenant = tenant();
+            $tenantPlugins = is_string($tenant->plugins) ? json_decode($tenant->plugins, true) : $tenant->plugins;
+            $tenantPlugins = array_diff(is_array($tenantPlugins) ? $tenantPlugins : [], [$pluginName]);
+            if ($action === 'enable') {
+                $tenantPlugins[] = $pluginName;
+            }
+            $tenant->plugins = array_values($tenantPlugins);
+            $tenant->save();
+            cache()->forget("tenant:model:" . $tenant->id);
+
+            return $jawab(true, $action === 'enable' ? 'Plugin aktif di website Anda.' : 'Plugin dinonaktifkan di website Anda.');
+        }
+
+        $disabledPlugins = array_diff(get_disabled_plugins(), [$pluginName]);
+        if ($action === 'disable') {
+            $disabledPlugins[] = $pluginName;
+            // Domain khusus plugin ikut dilepas supaya tidak mengarah ke plugin yang mati
+            DB::table('options')->where('name', "{$pluginName}-domain")->delete();
+        }
+
+        $match = ['name' => 'disabled_plugins'];
+        $updateData = ['value' => json_encode(array_values($disabledPlugins)), 'autoload' => 1];
+        if (config('modules.multisite_enabled') || app()->has('tenant')) {
+            $match['tenant_id'] = null;
+            $updateData['tenant_id'] = null;
+        }
+        DB::table('options')->updateOrInsert($match, $updateData);
+
+        $mainHost = parse_url(config('app.url'), PHP_URL_HOST) ?: request()->getHttpHost();
+        cache()->forget("tenant:master:{$mainHost}:options");
+        cache()->forget("tenant:master:" . parse_url(config('app.url'), PHP_URL_HOST) . ":options");
+        cache()->forget("tenant:master:options");
+        cache()->forget("default:options");
+        $this->rebuildCaches();
+
+        return $jawab(true, $action === 'enable' ? 'Plugin diaktifkan.' : 'Plugin dinonaktifkan.');
+    }
+
+    private function pluginInstalled(mixed $name): bool
+    {
+        return \Leazycms\Web\Support\ArchiveGuard::isSafeName($name) && File::isDirectory(resource_path('plugins/' . $name));
+    }
+
+    /** Plugin premium harus sudah dibeli. Bila toko tidak bisa dihubungi, plugin yang sudah terpasang tetap boleh dipakai. */
+    private function pluginLicensed(string $name): bool
+    {
+        $cloudKey = $this->getOrRegisterCloudKey();
+        if (!$cloudKey) {
+            return true;
+        }
+        try {
+            $cloudHost = \Leazycms\Web\Support\Facades\Internal\System\RuntimeConfigOptimizer::get();
+            $data = $this->cloudHttp()->get($cloudHost . '/api/verify-purchase?api_key=' . urlencode($cloudKey) . '&slug=' . urlencode($name));
+
+            return !$data->successful() || empty($data->json('is_premium')) || !empty($data->json('valid'));
+        } catch (\Exception $e) {
+            return true;
+        }
+    }
+
+    /** Isi plugin.json; berkas yang rusak atau tidak ada dianggap kosong. */
+    private function pluginManifest(string $folder): array
+    {
+        $berkas = resource_path('plugins/' . $folder . '/plugin.json');
+        $isi = is_file($berkas) ? json_decode(preg_replace('/^\xEF\xBB\xBF/', '', (string) file_get_contents($berkas)), true) : null;
+
+        return array_filter(is_array($isi) ? $isi : [], 'is_string');
+    }
+
+    private function pluginFolders(): array
+    {
+        $akar = resource_path('plugins');
+
+        return File::isDirectory($akar) ? array_map('basename', File::directories($akar)) : [];
+    }
+
+    private function installedPlugins(): array
+    {
+        $mati = get_disabled_plugins();
+        $multi = (bool) config('modules.multisite_enabled');
+        // Hanya halaman yang tampil di sidebar dan bisa dibuka tanpa parameter
+        $menu = collect(config('modules.custom_menu', []))
+            ->filter(fn($m) => !empty($m['show_in_sidebar']) && !str_contains($m['path'], '{'))
+            ->groupBy(fn($m) => explode('/', $m['path'])[0]);
+        $domain = DB::table('options')->where('name', 'like', '%-domain')->whereNotNull('value')->where('value', '!=', '')->get(['name', 'value'])->groupBy('name');
+        $tenant = $multi ? \Leazycms\Web\Models\Tenant::query()->get(['id', 'name', 'domain', 'plugins']) : collect();
+
+        return collect($this->pluginFolders())->map(function ($f) use ($mati, $menu, $domain, $tenant, $multi) {
+            $info = $this->pluginManifest($f);
+
+            return [
+                'name' => $f,
+                'title' => $info['title'] ?? Str::headline($f),
+                'description' => $info['description'] ?? '',
+                'version' => $info['version'] ?? '',
+                'repository' => $info['repository'] ?? '',
+                'git' => File::exists(resource_path('plugins/' . $f . '/.git')),
+                'status' => !in_array($f, $mati, true),
+                'menu' => $menu->get($f, collect())->map(fn($m) => ['title' => $m['title'], 'icon' => $m['icon'] ?: 'fa-circle-o', 'url' => admin_url($m['path'])])->values()->all(),
+                'domain' => $domain->get($f . '-domain', collect())->pluck('value')->unique()->values()->all(),
+                'website' => $multi ? $tenant->filter(fn($t) => in_array($f, (array) (is_string($t->plugins) ? json_decode($t->plugins, true) : $t->plugins), true))->map(fn($t) => $t->name ?: $t->domain)->values()->all() : null,
+            ];
+        })->sortBy(fn($p) => mb_strtolower($p['title']))->values()->all();
+    }
+
+    /** Versi lebih baru di GitHub: ['baru' => [plugin => versi], 'gagal' => jumlah]. Jawaban GitHub disimpan 6 jam. */
+    private function pluginUpdates(bool $segar = false): array
+    {
+        $periksa = [];
+        foreach ($this->pluginFolders() as $f) {
+            $info = $this->pluginManifest($f);
+            // Plugin yang memakai Git diperbarui lewat Git, bukan dari sini
+            if (!empty($info['version']) && preg_match('~^[\w.-]+/[\w.-]+$~', $info['repository'] ?? '') && !File::exists(resource_path('plugins/' . $f . '/.git'))) {
+                $periksa[$f] = $info;
+            }
+        }
+        $versi = [];
+        foreach ($periksa as $f => $info) {
+            $versi[$f] = $segar ? null : Cache::get('versi_plugin:' . $f);
+        }
+        $tanya = array_keys(array_filter($versi, fn($v) => $v === null));
+        $gagal = 0;
+        if ($tanya) {
+            $jawaban = \Illuminate\Support\Facades\Http::pool(fn($pool) => array_map(fn($f) => $pool->as($f)->withHeaders(['User-Agent' => 'LaravelCMS-Updater'])
+                ->connectTimeout(3)->timeout(6)->get('https://api.github.com/repos/' . $periksa[$f]['repository'] . '/tags'), $tanya));
+            foreach ($tanya as $f) {
+                $r = $jawaban[$f] ?? null;
+                if ($r instanceof \Illuminate\Http\Client\Response && $r->ok()) {
+                    $versi[$f] = (string) $r->json('0.name', '');
+                    Cache::put('versi_plugin:' . $f, $versi[$f], now()->addHours(6));
+                } else {
+                    $gagal++;
                 }
-
-                $plugins[] = [
-                    'name' => $dir,
-                    'title' => $title,
-                    'description' => $description,
-                    'version' => $version,
-                    'repository' => $repository,
-                    'status' => !in_array($dir, $disabledPlugins)
-                ];
             }
         }
 
-
-        return view('cms::backend.plugins.index', compact('plugins'));
+        return [
+            'baru' => (object) array_filter($versi, fn($v, $f) => $v && version_compare(ltrim($v, 'vV'), ltrim($periksa[$f]['version'], 'vV'), '>'), ARRAY_FILTER_USE_BOTH),
+            'gagal' => $gagal,
+        ];
     }
 
     function menu_target(Request $request)
@@ -338,17 +318,9 @@ class PanelController extends Controller implements HasMiddleware
     /**
      * Admin boleh mengelola semua komentar; user lain hanya komentar pada post miliknya.
      */
-    protected function canManageCommentsOf($commentable, $user): bool
-    {
-        if ($user->isAdmin()) {
-            return true;
-        }
-        return $commentable instanceof Post && (int) $commentable->user_id === (int) $user->id;
-    }
-
     function get_comments(Request $request, Post $post)
     {
-        abort_if(!$this->canManageCommentsOf($post, $request->user()), 403, 'Akses terbatas');
+        abort_if(!CommentController::bolehKelola($post, $request->user()), 403, 'Akses terbatas');
         $comments = $post->comments()->latest()->paginate(2);
         return response()->json([
             'title' => $post->title,
@@ -357,118 +329,6 @@ class PanelController extends Controller implements HasMiddleware
             'last_page' => $comments->lastPage(),
             'total' => $comments->total()
         ]);
-    }
-    function comments(Request $request, Comment $comment)
-    {
-        $authUser = $request->user();
-        if ($request->isMethod('delete')) {
-            abort_if(!$comment->exists, 404);
-            abort_if(!$this->canManageCommentsOf($comment->commentable, $authUser), 403, 'Akses terbatas');
-            $comment->delete();
-        }
-
-        if ($request->isMethod('post')) {
-            // Handle reply
-            if ($request->input('action') === 'reply') {
-                $validated = $request->validate([
-                    'parent_id' => 'required|exists:comments,id',
-                    'content' => 'required|string|max:500',
-                ]);
-                $parent = Comment::findOrFail($request->parent_id);
-                abort_if(!$this->canManageCommentsOf($parent->commentable, $authUser), 403, 'Akses terbatas');
-                $parent->childs()->create([
-                    'user_id' => Auth::id(),
-                    // Disimpan dengan format yang sama seperti komentar publik (tanpa HTML)
-                    // karena dirender mentah di tabel admin dan halaman publik.
-                    'content' => nl2br(strip_tags($validated['content'])),
-                    'name' => Auth::user()->name,
-                    'email' => Auth::user()->email,
-                    'reference' => $parent->reference,
-                    'status' => 'publish',
-                    'ip' => $request->ip(),
-                    'commentable_type' => $parent->commentable_type,
-                    'commentable_id' => $parent->commentable_id,
-                ]);
-                return response()->json(['success' => true]);
-            }
-            // Handle toggle status
-            if ($request->input('action') === 'toggle-status') {
-                $validated = $request->validate([
-                    'comment_id' => 'required|exists:comments,id',
-                ]);
-                $target = Comment::findOrFail($validated['comment_id']);
-                abort_if(!$this->canManageCommentsOf($target->commentable, $authUser), 403, 'Akses terbatas');
-                $target->status = $target->status === 'publish' ? 'draft' : 'publish';
-                $target->save();
-                return response()->json(['success' => true, 'new_status' => $target->status]);
-            }
-            $data = Comment::with('user', 'childs')->whereNull('parent_id')->latest();
-            if (!$authUser->isAdmin()) {
-                $data->where('commentable_type', Post::class)
-                    ->whereIn('commentable_id', Post::query()->select('id')->where('user_id', $authUser->id));
-            }
-            return \Yajra\DataTables\Facades\DataTables::of($data)
-                ->addIndexColumn()
-                ->filter(
-                    function ($instance) use ($request) {}
-                )
-                ->addColumn('created_at', function ($row) {
-                    return '<code>' . Carbon::parse($row->created_at)->diffForHumans() . '</code>';
-                })
-                ->addColumn('content', function ($row) {
-                    $html = '<p>' . $row->content . '</p>';
-                    if ($row->childs->count()) {
-                        foreach ($row->childs as $child) {
-                            $statusBadge = $child->status === 'publish' ? 'badge-success' : 'badge-warning';
-                            $html .= '<div class="ml-2 mt-2 pl-1 border-l-2 border-info" id="reply-' . $child->id . '">';
-                            $html .= '<div class="d-flex align-items-center mb-1">';
-                            $html .= '<small class="text-info mr-2"><i class="fa fa-reply"></i> Admin</small>';
-                            $html .= '<span class="badge ' . $statusBadge . '">' . e(strtoupper((string) $child->status)) . '</span>';
-                            $html .= '</div>';
-                            $html .= '<p class="mb-1 small">' . $child->content . '</p>';
-                            $html .= '<div class="small">';
-                            $html .= '<i onclick="toggleCommentStatus(' . $child->id . ')" class="pointer fa ' . ($child->status === 'publish' ? 'text-danger fa-save' : 'text-success fa-globe') . ' mr-1">';
-                            $html .= '</i>';
-                            $html .= '<i onclick="deleteAlert(\'' . route('comments', $child->id) . '\')" class="fa fa-trash-alt text-danger pointer"></i>';
-                            $html .= '</div>';
-                            $html .= '</div>';
-                        }
-                    }
-                    return $html;
-                })
-                ->addColumn('reference', function ($row) {
-                    $ref = (string) $row->reference;
-                    $safeHref = preg_match('#^https?://#i', $ref) ? e($ref) : '#';
-                    return '<a target="_blank" rel="noopener noreferrer" href="' . $safeHref . '">' . e($ref) . '</a>';
-                })
-                ->addColumn('sender', function ($row) {
-                    $sender = "<small>";
-                    $sender .= '<i class="fa fa-user"></i> ' . e($row->name);
-                    $sender .= '<br><i class="fa fa-envelope"></i> ' . e($row->email ?? '-');
-                    $sender .= '<br><i class="fa fa-link"></i> ' . e($row->link ?? '-');
-                    $sender .= '<br><i class="fa fa-globe"></i> ' . e($row->ip ?? '-');
-                    $sender .= "</small>";
-
-                    return $sender;
-                })
-                ->addColumn('status', function ($row) {
-                    return '<span class="badge badge-' . ($row->status === 'publish' ? 'success' : 'warning') . '">' . strtoupper($row->status) . '</span>';
-                })
-                ->addColumn('action', function ($row) {
-                    $btn = '<div class="btn-group">';
-                    $btn .= '<button onclick="openReplyModal(' . $row->id . ')" class="btn btn-sm btn-info"> <i class="fas fa-reply" title="Balas Komentar"></i> </button>';
-                    $btn .= '<button onclick="toggleCommentStatus(' . $row->id . ')" class="btn btn-sm btn-' . ($row->status === 'publish' ? 'warning' : 'success') . '">';
-                    $btn .= $row->status === 'publish' ? 'Draft' : 'Publish';
-                    $btn .= '</button>';
-                    $btn .= '<button onclick="deleteAlert(\'' . route('comments', $row->id) . '\')" class="btn btn-sm btn-danger fa fa-trash-alt"></button>';
-                    $btn .= '</div>';
-                    return $btn;
-                })
-                ->rawColumns(['created_at', 'sender', 'action', 'content', 'DT_RowIndex', 'reference', 'status'])
-                ->toJson();
-        }
-
-        return view('cms::backend.comments.index');
     }
     protected function toDashboard($request)
     {
@@ -491,14 +351,15 @@ class PanelController extends Controller implements HasMiddleware
             }
         }
 
-        $posts = $user->isAdmin()
-            ? Post::whereIn('type', $type_list)->selectRaw('type, COUNT(*) as count')->groupBy('type')->pluck('count', 'type')->toArray()
-            : Post::whereBelongsTo($user)->whereIn('type', $type_list)->selectRaw('type, COUNT(*) as count')->groupBy('type')->pluck('count', 'type')->toArray();
+        $milik = fn () => $user->isAdmin() ? Post::query() : Post::whereBelongsTo($user);
+        $jumlah = $milik()->whereIn('type', $type_list)->toBase()->selectRaw('type, status, COUNT(*) as n')->groupBy('type', 'status')->get();
+        $posts = $jumlah->groupBy('type')->map(fn ($r) => (int) $r->sum('n'))->all();
+        $draf = $jumlah->where('status', 'draft')->pluck('n', 'type')->all();
         $select = ['created_at', 'id', 'user_id', 'status', 'type', 'title', 'slug'];
         if (config('modules.multisite_enabled') && is_main_domain()) {
             $select[] = 'tenant_id';
         }
-        $lastpublish = Post::select($select)
+        $lastpublish = $milik()->select($select)
             ->with('user');
 if(!is_main_domain()){
             $lastpublish->whereIn('type', $type_list);
@@ -506,7 +367,7 @@ if(!is_main_domain()){
         if (config('modules.multisite_enabled') && is_main_domain()) {
             $lastpublish->with('tenant');
         }
-        $lastpublish = $lastpublish->latest('created_at')->limit(5)->get();
+        $lastpublish = $lastpublish->latest('created_at')->limit(6)->get();
 
         if ($request->ajax() && $request->has('visitor_stats')) {
             return $this->visitor($request);
@@ -516,310 +377,17 @@ if(!is_main_domain()){
             'latest' => $lastpublish,
             'type' => $user->isAdmin() ? collect(get_module())->whereIn('name', $type_list)->sortBy('position') : collect(get_module())->whereIn('name', $type_list)->whereIn('name', $user->get_modules->pluck('module')->toArray())->where('public', true)->sortBy('position'),
             'posts' => $posts,
+            'draf' => $draf,
+            'polling' => $user->isAdmin() ? \Leazycms\Web\Models\PollingTopic::where('status', 'publish')->denganHasil()
+                ->when(config('modules.multisite_enabled') && is_main_domain(), fn($q) => $q->with('tenant:id,domain'))->latest('id')->limit(6)->get() : collect(),
+            // Komentar dihitung lewat kontennya, supaya tenant hanya melihat miliknya
+            'komentarTunggu' => $user->isAdmin() ? Comment::where('status', 'draft')->where('commentable_type', (new Post())->getMorphClass())->whereIn('commentable_id', Post::select('id'))->count() : 0,
         ]);
     }
 
     public function visitor(Request $request)
     {
-        $domain = $request->get('domain');
-
-        $tenantId = (!is_main_domain() && app()->has('tenant')) ? tenant()->id : null;
-        $showDomain = config('modules.multisite_enabled') && is_main_domain() && empty($domain);
-
-        $domains = DB::table('analytics_daily')
-            ->select('domain')
-            ->distinct()
-            ->when($tenantId, fn($q) => $q->where('tenant_id', $tenantId))
-            ->pluck('domain');
-
-        // Filter Bulan & Tahun
-        $availableYears = DB::table('analytics_daily')
-            ->selectRaw('DISTINCT YEAR(date) as year')
-            ->when($tenantId, fn($q) => $q->where('tenant_id', $tenantId))
-            ->pluck('year')
-            ->filter()
-            ->map(fn($y) => (int) $y)
-            ->toArray();
-
-        $currentYear = (int) date('Y');
-        if (!in_array($currentYear, $availableYears)) {
-            $availableYears[] = $currentYear;
-        }
-        rsort($availableYears);
-
-        $selectedYear = (int) $request->input('year', $currentYear);
-        if ($selectedYear < 2000 || $selectedYear > 2100) {
-            $selectedYear = $currentYear;
-        }
-
-        $selectedMonth = $request->input('month', date('m'));
-        $months = [
-            '01' => 'Januari',
-            '02' => 'Februari',
-            '03' => 'Maret',
-            '04' => 'April',
-            '05' => 'Mei',
-            '06' => 'Juni',
-            '07' => 'Juli',
-            '08' => 'Agustus',
-            '09' => 'September',
-            '10' => 'Oktober',
-            '11' => 'November',
-            '12' => 'Desember',
-        ];
-
-        if ($selectedMonth && $selectedMonth !== 'all') {
-            $monthNum = (int) $selectedMonth;
-            if ($monthNum >= 1 && $monthNum <= 12) {
-                $selectedMonth = str_pad($monthNum, 2, '0', STR_PAD_LEFT);
-                $rangeStart = Carbon::create($selectedYear, $monthNum, 1)->startOfMonth()->toDateString();
-                $rangeEnd = Carbon::create($selectedYear, $monthNum, 1)->endOfMonth()->toDateString();
-            } else {
-                $selectedMonth = date('m');
-                $rangeStart = Carbon::create($selectedYear, (int) $selectedMonth, 1)->startOfMonth()->toDateString();
-                $rangeEnd = Carbon::create($selectedYear, (int) $selectedMonth, 1)->endOfMonth()->toDateString();
-            }
-        } else {
-            $selectedMonth = 'all';
-            $rangeStart = Carbon::create($selectedYear, 1, 1)->startOfYear()->toDateString();
-            $rangeEnd = Carbon::create($selectedYear, 12, 31)->endOfYear()->toDateString();
-        }
-
-        $visitorsQuery = DB::table('analytics_visitors')
-            ->where('last_seen_at', '>=', now()->subMinutes(5));
-
-        if ($domain) {
-            $visitorsQuery->where('domain', $domain);
-        }
-
-        if ($tenantId) {
-            $visitorsQuery->where('tenant_id', $tenantId);
-        }
-
-        $realtimeVisitors = $visitorsQuery->count();
-
-        $dailyQuery = DB::table('analytics_daily')
-            ->whereBetween('date', [$rangeStart, $rangeEnd]);
-
-        if ($domain) {
-            $dailyQuery->where('domain', $domain);
-        }
-
-        if ($tenantId) {
-            $dailyQuery->where('tenant_id', $tenantId);
-        }
-
-        $uniqueToday = DB::table('analytics_daily')
-            ->when($domain, fn($q) => $q->where('domain', $domain))
-            ->when($tenantId, fn($q) => $q->where('tenant_id', $tenantId))
-            ->where('date', today()->toDateString())
-            ->where('type', 'unique_total')
-            ->where('key', 'site')
-            ->sum('count') ?? 0;
-
-        $totalViews = (clone $dailyQuery)
-            ->where('type', 'page_view')
-            ->sum('count') ?? 0;
-
-        $uniquePeriod = (clone $dailyQuery)
-            ->where('type', 'unique_total')
-            ->where('key', 'site')
-            ->sum('count') ?? 0;
-
-        $topPagesQuery = (clone $dailyQuery)
-            ->where('type', 'page_view');
-
-        if ($showDomain) {
-            $topPagesQuery
-                ->select('domain', 'key', DB::raw('SUM(count) as total'))
-                ->groupBy('domain', 'key');
-        } else {
-            $topPagesQuery
-                ->select('key', DB::raw('SUM(count) as total'))
-                ->groupBy('key');
-        }
-
-        $topPages = $topPagesQuery
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get();
-
-        $top404Query = (clone $dailyQuery)
-            ->where('type', '404');
-
-        if ($showDomain) {
-            $top404Query
-                ->select('domain', 'key', DB::raw('SUM(count) as total'))
-                ->groupBy('domain', 'key');
-        } else {
-            $top404Query
-                ->select('key', DB::raw('SUM(count) as total'))
-                ->groupBy('key');
-        }
-
-        $top404 = $top404Query
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get();
-
-        $total404 = (clone $dailyQuery)
-            ->where('type', '404')
-            ->sum('count') ?? 0;
-
-        $topKeywordsQuery = (clone $dailyQuery)
-            ->where('type', 'search');
-
-        if ($showDomain) {
-            $topKeywordsQuery
-                ->select('domain', 'key', DB::raw('SUM(count) as total'))
-                ->groupBy('domain', 'key');
-        } else {
-            $topKeywordsQuery
-                ->select('key', DB::raw('SUM(count) as total'))
-                ->groupBy('key');
-        }
-
-        $topKeywords = $topKeywordsQuery
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get();
-
-        $topReferrersQuery = (clone $dailyQuery)
-            ->where('type', 'referrer');
-
-        if ($showDomain) {
-            $topReferrersQuery
-                ->select('domain', 'key', DB::raw('SUM(count) as total'))
-                ->groupBy('domain', 'key');
-        } else {
-            $topReferrersQuery
-                ->select('key', DB::raw('SUM(count) as total'))
-                ->groupBy('key');
-        }
-
-        $topReferrers = $topReferrersQuery
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get();
-
-        $devices = (clone $dailyQuery)
-            ->select('key', DB::raw('SUM(count) as total'))
-            ->where('type', 'device')
-            ->groupBy('key')
-            ->orderByDesc('total')
-            ->get();
-
-        if ($selectedMonth === 'all') {
-            $pageChart = (clone $dailyQuery)
-                ->select(DB::raw('SUBSTRING(date, 1, 7) as date'), DB::raw('SUM(count) as total'))
-                ->where('type', 'page_view')
-                ->groupBy(DB::raw('SUBSTRING(date, 1, 7)'))
-                ->orderBy('date')
-                ->get();
-        } else {
-            $pageChart = (clone $dailyQuery)
-                ->select('date', DB::raw('SUM(count) as total'))
-                ->where('type', 'page_view')
-                ->groupBy('date')
-                ->orderBy('date')
-                ->get();
-        }
-
-        // TOP COUNTRIES
-        $topCountriesQuery = (clone $dailyQuery)
-            ->where('type', 'country');
-
-        if ($showDomain) {
-            $topCountriesQuery
-                ->select('domain', 'key', DB::raw('SUM(count) as total'))
-                ->groupBy('domain', 'key');
-        } else {
-            $topCountriesQuery
-                ->select('key', DB::raw('SUM(count) as total'))
-                ->groupBy('key');
-        }
-
-        $topCountries = $topCountriesQuery
-            ->orderByDesc('total')
-            ->limit(10)
-            ->get();
-
-        $totalCountriesCount = (clone $dailyQuery)
-            ->where('type', 'country')
-            ->distinct('key')
-            ->count('key');
-
-        $deviceSummary = DB::table('analytics_daily')
-            ->select('key', DB::raw('SUM(count) as total'))
-            ->where('type', 'device')
-            ->when($domain, function ($q) use ($domain) {
-                $q->where('domain', $domain);
-            })
-            ->when($tenantId, function ($q) use ($tenantId) {
-                $q->where('tenant_id', $tenantId);
-            })
-            ->whereBetween('date', [$rangeStart, $rangeEnd])
-            ->groupBy('key')
-            ->orderByDesc('total')
-            ->get();
-
-        $onlineCountries = (clone $visitorsQuery)
-            ->select('country', DB::raw('COUNT(*) as total'))
-            ->groupBy('country')
-            ->orderByDesc('total')
-            ->get()
-            ->groupBy(function ($item) {
-                return !empty(trim((string) $item->country)) ? $item->country : 'Unknown';
-            })
-            ->map(function ($group, $countryName) {
-                return (object) [
-                    'country' => $countryName,
-                    'total' => $group->sum('total'),
-                ];
-            })
-            ->values()
-            ->sortByDesc('total');
-
-        $realtimeList = DB::table('analytics_visitors')
-            ->select('domain', 'current_page', 'device', 'referrer', 'ip', 'last_seen_at', 'user_agent', 'country', 'region', 'city')
-            ->when($domain, function ($q) use ($domain) {
-                $q->where('domain', $domain);
-            })
-            ->when($tenantId, function ($q) use ($tenantId) {
-                $q->where('tenant_id', $tenantId);
-            })
-            ->where('last_seen_at', '>=', now()->subMinutes(5))
-            ->orderByDesc('last_seen_at')
-            ->get();
-
-        return view('cms::backend.visitorchart', [
-            'domain' => $domain,
-            'realtimeList' => $realtimeList,
-            'realtimeVisitors' => $realtimeVisitors,
-            'onlineCountries' => $onlineCountries,
-            'topCountries' => $topCountries,
-            'totalCountriesCount' => $totalCountriesCount,
-            'uniqueToday' => $uniqueToday,
-            'totalViews' => $totalViews,
-            'uniquePeriod' => $uniquePeriod,
-            'topPages' => $topPages,
-            'top404' => $top404,
-            'total404' => $total404,
-            'topKeywords' => $topKeywords,
-            'topReferrers' => $topReferrers,
-            'devices' => $devices,
-            'pageChart' => $pageChart,
-            'domains' => $domains,
-            'deviceSummary' => $deviceSummary,
-            'currentDomain' => $domain,
-            'showDomain' => $showDomain,
-            'selectedMonth' => $selectedMonth,
-            'selectedYear' => $selectedYear,
-            'availableYears' => $availableYears,
-            'months' => $months,
-            'rangeStart' => $rangeStart,
-            'rangeEnd' => $rangeEnd,
-        ]);
+        return view('cms::backend.visitorchart', (new \Leazycms\Web\Support\VisitorReport($request))->data());
     }
     function generate_key()
     {
@@ -1158,21 +726,30 @@ if(!is_main_domain()){
             ['Time Limit Login', 'default 10 times'],
             ['Time Limit Reload', 'default 10 times'],
             ['Limit Duration', 'in minute default 1 minute'],
-            ['Roles', 'operator,editor,publisher']
-        );
-        $data['google_drive'] = array(
-            ['Client ID', 'google_drive_client_id', 'text'],
-            ['Client Secret', 'google_drive_client_secret', 'text'],
-            ['Folder ID', 'google_drive_folder_id', 'text'],
         );
 
 
         if ($request->isMethod('PUT')) {
+            $tolak = fn(string $isian, string $pesan) => $request->ajax() || $request->wantsJson()
+                ? response()->json(['message' => $pesan, 'errors' => [$isian => [$pesan]]], 422)
+                : back()->with('danger', $pesan);
 
-
+            // Diperiksa sebelum ada yang disimpan
+            $pathBaru = null;
+            if (is_main_domain() && !app()->routesAreCached() && ($request->ajax() || $request->has('admin_path'))) {
+                if (!$request->admin_path) {
+                    return $tolak('admin_path', 'Alamat login tidak boleh kosong.');
+                }
+                if (admin_path() != $request->admin_path) {
+                    $pathBaru = trim(str($request->admin_path)->slug());
+                    if (strlen($pathBaru) <= 5 || in_array($pathBaru, not_allow_adminpath()) || is_numeric($pathBaru)) {
+                        return $tolak('admin_path', 'Alamat login "' . $pathBaru . '" tidak bisa dipakai. Gunakan minimal 6 huruf yang sulit ditebak.');
+                    }
+                }
+            }
 
             if (is_main_domain()) {
-                if ($request->timezone) {
+                if (in_array($request->timezone, timezone_identifiers_list(), true)) {
                     rewrite_env(['APP_TIMEZONE' => $request->timezone]);
                 }
                 foreach ($data['security'] as $row) {
@@ -1297,17 +874,17 @@ if(!is_main_domain()){
                                 $ext = strtolower($file->getClientOriginalExtension());
 
                                 if (!in_array($mime, $allowedMime) || !in_array($ext, $allowedExt)) {
-                                    return back()->with('danger', 'Hanya file .ico yang diperbolehkan.');
+                                    return $tolak('favicon', 'Hanya file .ico yang diperbolehkan.');
                                 }
 
                                 // Cek ukuran gambar
                                 $size = getimagesize($file->getRealPath());
                                 if ($size === false) {
-                                    return back()->with('danger', 'File favicon tidak valid.');
+                                    return $tolak('favicon', 'File favicon tidak valid.');
                                 }
 
                                 if ($size[0] !== 64 || $size[1] !== 64) {
-                                    return back()->with('danger', 'Favicon harus berukuran tepat 64x64 piksel.');
+                                    return $tolak('favicon', 'Favicon harus berukuran tepat 64x64 piksel.');
                                 }
 
                                 // Simpan ke public/favicon.ico
@@ -1357,7 +934,7 @@ if(!is_main_domain()){
                                         $size = @getimagesize($fullPath);
 
                                         if ($size !== false && ($size[0] !== 64 || $size[1] !== 64)) {
-                                            return back()->with('danger', 'Favicon harus berukuran tepat 64x64 piksel.');
+                                            return $tolak('favicon', 'Favicon harus berukuran tepat 64x64 piksel.');
                                         }
 
                                         $destination = public_path('favicon.ico');
@@ -1418,19 +995,6 @@ if(!is_main_domain()){
                     $option->updateOrCreate(['name' => $key], ['value' => strip_tags($value), 'autoload' => 1]);
                 }
             }
-            foreach ($data['google_drive'] as $row) {
-                $key = $row[1];
-                $value = $request->$key;
-                if ($value !== null) {
-                    $option->updateOrCreate(['name' => $key], ['value' => strip_tags($value), 'autoload' => 1]);
-                } else {
-                    $option->where('name', $key)->delete();
-                }
-            }
-            if (empty($request->google_drive_client_id) || empty($request->google_drive_client_secret)) {
-                $option->where('name', 'google_drive_refresh_token')->delete();
-            }
-
             // Parking Domain Handling untuk Tenant (Multisite & Non-Main-Domain)
             if (config('modules.multisite_enabled') && !is_main_domain() && config('modules.allow_parking_domain')) {
                 if ($request->has('parked_domain')) {
@@ -1617,21 +1181,10 @@ if(!is_main_domain()){
                     rewrite_env(['APP_DEBUG' => 'false']);
                 }
                 if ($request->app_env) {
-                    if ($existsenv = get_option('app_env')) {
-                        if ($existsenv != 'production') {
-                            $match = ['name' => 'app_env'];
-                            if (app()->has('tenant')) {
-                                $match['tenant_id'] = null;
-                            }
-                            DB::table('options')
-                                ->updateOrInsert(
-                                    $match,
-                                    app()->has('tenant')
-                                    ? ['value' => 'production', 'tenant_id' => null]
-                                    : ['value' => 'production']
-                                );
-                            rewrite_env(['APP_ENV' => 'production']);
-                        }
+                    if (get_option('app_env') !== 'production') {
+                        $match = ['name' => 'app_env'] + (app()->has('tenant') ? ['tenant_id' => null] : []);
+                        DB::table('options')->updateOrInsert($match, ['value' => 'production']);
+                        rewrite_env(['APP_ENV' => 'production']);
                     }
                 } else {
                     $match = ['name' => 'app_env'];
@@ -1653,20 +1206,8 @@ if(!is_main_domain()){
                     $spaWarning = $this->saveSpaSettings($request);
                 }
 
-                if (!app()->routesAreCached()) {
-                    if ($request->admin_path) {
-                        if (admin_path() != $request->admin_path) {
-                            $val = trim(str($request->admin_path)->slug());
-                            if (strlen($val) <= 5 || in_array($val, not_allow_adminpath()) || is_numeric($val)) {
-                                return back()->send()->with('danger', 'Login path dengan kata kunci "' . $val . '" tidak diizinkan');
-                            }
-                            //$option->updateOrCreate(['name' => 'admin_path'], ['value' => enc64($val), 'autoload' => 1]);
-                            rewrite_env(['ADMIN_PATH' => rtrim(enc64($request->admin_path), '=')]);
-                            return redirect()->to($request->admin_path . '/setting')->send()->with('success', 'Berhasil Diperbarui');
-                        }
-                    } else {
-                        return back()->send()->with('danger', 'Admin Path tidak boleh kosong');
-                    }
+                if ($pathBaru) {
+                    rewrite_env(['ADMIN_PATH' => rtrim(enc64($pathBaru), '=')]);
                 }
             }
             if (config('modules.multisite_enabled')) {
@@ -1682,11 +1223,12 @@ if(!is_main_domain()){
                     'status' => 'success',
                     'message' => 'Pengaturan berhasil diperbarui' . (!empty($spaWarning) ? '. ' . $spaWarning : ''),
                     'warning' => $spaWarning ?? null,
+                    'tujuan' => $pathBaru ? url($pathBaru . '/setting') : null,
                     'parked_domain' => $newParkedDomain ?? null
                 ]);
             }
 
-            $redirect = to_route('setting')->with('success', 'Pengaturan berhasil diperbarui');
+            $redirect = ($pathBaru ? redirect()->to($pathBaru . '/setting') : to_route('setting'))->with('success', 'Pengaturan berhasil diperbarui');
             return !empty($spaWarning) ? $redirect->with('warning', $spaWarning) : $redirect;
         }
         if (config('modules.multisite_enabled') && !is_main_domain()) {
@@ -2004,42 +1546,73 @@ if(!is_main_domain()){
             }
         }
     }
+    /** Cache diatur dari halaman Setting, hanya untuk website tunggal. */
     public function cache(Request $request)
     {
         admin_only();
-        abort_if(!is_main_domain(), 404);
-        if ($request->isMethod('post')) {
-            if ($request->cache_config && $request->cache_config == 'Y' && !app()->configurationIsCached()) {
-                $this->reconfiguredCache();
-            }
+        abort_if(config('modules.multisite_enabled') || !is_main_domain(), 404);
+        if (!$request->isMethod('post')) {
+            return redirect(route('setting') . '#cache');
+        }
 
-            if ($request->cache_config && $request->cache_config == 'N' && app()->configurationIsCached()) {
-                $this->unconfiguredCache();
+        $jawab = fn(bool $ok, string $pesan) => $request->expectsJson()
+            ? response()->json(['message' => $pesan], $ok ? 200 : 422)
+            : redirect(route('setting') . '#cache')->with($ok ? 'success' : 'danger', $pesan);
+        $pesan = [];
+
+        try {
+            if (in_array($request->cache_config, ['Y', 'N'], true)) {
+                $nyala = $request->cache_config === 'Y';
+                if ($nyala !== app()->configurationIsCached()) {
+                    $nyala ? $this->reconfiguredCache() : $this->unconfiguredCache();
+                }
+                $pesan[] = 'Cache pengaturan ' . ($nyala ? 'menyala.' : 'dimatikan.');
             }
-            if ($request->cache_route && $request->cache_route == 'Y' && !app()->routesAreCached()) {
-                Artisan::call('route:cache');
+            if (in_array($request->cache_route, ['Y', 'N'], true)) {
+                $nyala = $request->cache_route === 'Y';
+                if ($nyala !== app()->routesAreCached()) {
+                    Artisan::call($nyala ? 'route:cache' : 'route:clear');
+                }
+                $pesan[] = 'Cache alamat halaman ' . ($nyala ? 'menyala.' : 'dimatikan.');
             }
-            if ($request->cache_route && $request->cache_route == 'N' && app()->routesAreCached()) {
-                Artisan::call('route:clear');
-            }
-            if ($request->cache_media && $request->cache_media == 'Y' && !Cache::has(get_current_host() . ':media')) {
+            if ($request->cache_media === 'Y') {
                 media_caching();
                 recache_menu();
                 recache_banner();
+                $pesan[] = 'Data media, menu, dan banner sudah diperbarui.';
             }
-            if ($request->cache_media && $request->cache_media == 'N' && Cache::has(get_current_host() . ':media')) {
+            if ($request->cache_media === 'N') {
                 Cache::forget(get_current_host() . ':media');
+                $pesan[] = 'Data media dikosongkan.';
             }
-            return back()->send()->with('success', 'Berhasil di optimalkan');
+        } catch (\Throwable $e) {
+            report($e);
+
+            return $jawab(false, 'Cache belum bisa diubah: ' . Str::limit($e->getMessage(), 200));
         }
-        return view('cms::backend.cache');
+
+        return $jawab((bool) $pesan, implode(' ', $pesan) ?: 'Tidak ada yang diubah.');
     }
+
+    /** Daftar alamat dan pengaturan yang tersimpan disusun ulang setelah plugin berubah, kalau memang dipakai. */
+    private function rebuildCaches(): void
+    {
+        if (app()->configurationIsCached() && !config('modules.multisite_enabled')) {
+            Artisan::call('config:cache');
+        }
+        if (app()->routesAreCached()) {
+            Artisan::call('route:cache');
+        }
+    }
+
     public function appearance(Request $request, Option $option)
     {
 
         admin_only();
-        if ($request->act && $request->act == 'updatetemplate') {
+        if ($request->isMethod('post') && $request->input('act') === 'updatetemplate') {
+            abort_unless(is_main_domain(), 403);
             $slug = template();
+            Cache::forget('versi_template:' . $slug);
             $exit = Artisan::call('cms:update-template', ['slug' => $slug]);
             $out = trim((string) Artisan::output());
             return back()->with($exit === 0 ? 'success' : 'danger', $out ?: ($exit === 0 ? 'Template Berhasil diupdate' : 'Gagal update template'));
@@ -2157,14 +1730,115 @@ if(!is_main_domain()){
                 return back()->with('success', 'Berhasil diupdate');
             }
         }
-        $templatePath = resource_path('views/template');
-        $templateFolders = File::isDirectory($templatePath)
-            ? array_map([File::class, 'basename'], File::directories($templatePath))
-            : [];
-        sort($templateFolders);
-        view()->share('templateFolders', $templateFolders);
-        view()->share('home', array_map([File::class, 'basename'], File::glob(resource_path('views/template/' . template() . '/home-*.blade.php'))));
-        return view('cms::backend.appearance');
+        // Website baru bisa saja belum memilih template
+        $home = template() ? array_map([File::class, 'basename'], File::glob(resource_path('views/template/' . template() . '/home-*.blade.php'))) : [];
+
+        return view('cms::backend.appearance', [
+            'home' => $home,
+            'aktif' => template() ? $this->templateInfo(template()) : null,
+            'versiBaru' => is_main_domain() && template() ? $this->templateUpdate() : null,
+            'terpasang' => is_main_domain() ? $this->installedTemplates() : [],
+            'halaman' => $this->previewPages(),
+            'bolehUnggah' => is_main_domain() || get_option('can_upload_template', 'N') === 'Y',
+        ]);
+    }
+
+    /** Keterangan template dari theme.json. */
+    private function templateInfo(string $folder): array
+    {
+        $berkas = resource_path('views/template/' . $folder . '/theme.json');
+        $isi = is_file($berkas) ? json_decode((string) file_get_contents($berkas), true) : null;
+        $ambil = fn($k) => is_array($isi) && is_string($isi[$k] ?? null) ? trim($isi[$k]) : '';
+        $url = $ambil('url');
+
+        return [
+            'folder' => $folder,
+            'nama' => $ambil('name') ?: Str::headline($folder),
+            'pembuat' => $ambil('author'),
+            'url' => preg_match('~^https?://~i', $url) ? $url : '',
+            'versi' => $ambil('version'),
+            'kategori' => $ambil('category'),
+            'keterangan' => $ambil('description'),
+            'gambar' => ($gambar = $this->templateImage($folder)) ? route('appearance.preview_image', ['folder' => $folder, 'v' => filemtime($gambar)]) : null,
+        ];
+    }
+
+    /** Berkas preview.png, preview.jpg, atau preview.webp di folder template, bila benar-benar gambar. */
+    private function templateImage(string $folder): ?string
+    {
+        if (!\Leazycms\Web\Support\ArchiveGuard::isSafeName($folder)) {
+            return null;
+        }
+        foreach (['webp', 'png', 'jpg', 'jpeg'] as $ext) {
+            $berkas = resource_path('views/template/' . $folder . '/preview.' . $ext);
+            if (is_file($berkas) && !is_link($berkas) && in_array(@getimagesize($berkas)[2] ?? null, [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP], true)) {
+                return $berkas;
+            }
+        }
+
+        return null;
+    }
+
+    /** Folder template tidak terbuka untuk umum, jadi gambarnya disajikan lewat sini. */
+    public function templatePreviewImage(string $folder)
+    {
+        admin_only();
+        // Tenant hanya boleh melihat gambar template yang dipakainya
+        abort_unless(is_main_domain() || $folder === template(), 404);
+        abort_unless($berkas = $this->templateImage($folder), 404);
+
+        return response()->file($berkas, [
+            'Content-Type' => image_type_to_mime_type(getimagesize($berkas)[2]),
+            'Cache-Control' => 'private, max-age=604800',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    private function installedTemplates(): array
+    {
+        $akar = resource_path('views/template');
+        $folder = File::isDirectory($akar) ? array_map([File::class, 'basename'], File::directories($akar)) : [];
+
+        return collect($folder)->reject(fn($f) => str_starts_with($f, '_'))->map(fn($f) => $this->templateInfo($f))->sortBy(fn($t) => [$t['folder'] === template() ? 0 : 1, mb_strtolower($t['nama'])])->values()->all();
+    }
+
+    /** Versi template yang lebih baru di GitHub, atau null. Disimpan 6 jam supaya halaman tidak menunggu GitHub. */
+    private function templateUpdate(): ?string
+    {
+        $kini = $this->templateInfo(template())['versi'];
+        $baru = Cache::remember('versi_template:' . template(), now()->addHours(6), fn() => (string) latest_theme_version());
+
+        return $kini !== '' && $baru !== '' && version_compare(ltrim($kini, 'v'), ltrim($baru, 'v'), '<') ? $baru : null;
+    }
+
+    /** Halaman yang bisa dilihat di pratinjau: [kelompok => [alamat => nama]]. */
+    private function previewPages(): array
+    {
+        $tenant = app()->bound('tenant') ? app('tenant') : null;
+        $multi = config('modules.multisite_enabled') && $tenant;
+        $mati = $multi ? ($tenant->modules ?? []) : [];
+        $mati = is_string($mati) ? (json_decode($mati, true) ?: []) : (array) $mati;
+        // Website utama melihat konten semua tenant, jadi dibatasi ke miliknya sendiri
+        $milik = fn($q, $tabel) => $q->when($multi, fn($q) => $q->where($tabel . '.tenant_id', $tenant->id));
+
+        $hasil = ['Utama' => [url('/') => 'Halaman utama']];
+        foreach (collect(get_module())->where('public', true)->whereNotIn('name', $mati)->sortBy('position') as $m) {
+            $daftar = [];
+            if ($m->web->index ?? false) {
+                $daftar[url($m->name)] = 'Daftar ' . $m->title;
+            }
+            if (($m->web->detail ?? false) && ($isi = $milik(query()->where('type', $m->name)->where('status', 'publish')->whereNotNull('url'), 'posts')->latest('id')->first(['id', 'url', 'type']))) {
+                $daftar[url($isi->url)] = 'Isi ' . $m->title;
+            }
+            if (($m->form->category ?? false) && ($kategori = $milik(\Leazycms\Web\Models\Category::where('type', $m->name)->whereHas('posts'), 'categories')->first())) {
+                $daftar[url($kategori->url)] = 'Kategori ' . $m->title;
+            }
+            if ($daftar) {
+                $hasil[$m->title] = $daftar;
+            }
+        }
+
+        return $hasil;
     }
 
     private function getOrRegisterCloudKey()
@@ -3067,389 +2741,6 @@ if(!is_main_domain()){
         ]);
     }
 
-    function backup_restore(Request $request)
-    {
-        admin_only();
-        if (config('modules.multisite_enabled') && !is_main_domain()) {
-            abort(403, 'Akses ditolak. Fitur backup hanya tersedia untuk domain utama.');
-        }
-
-        $context = $this->backupTransferContext($request);
-
-        $exportStatusKey = $this->backupTransferStatusKey('export', $context);
-        $importStatusKey = $this->backupTransferStatusKey('import', $context);
-
-        if ($request->isMethod('post')) {
-            $action = $request->string('action')->toString();
-
-            if ($action === 'export') {
-                $includeUsers = empty($context['is_tenant_scope']) && $request->boolean('include_users');
-
-                Cache::put($exportStatusKey, [
-                    'state' => 'queued',
-                    'queued_at' => now()->toIso8601String(),
-                    'message' => 'Export masuk antrian.',
-                    'download_rel_path' => null,
-                    'download_name' => null,
-                    'include_users' => $includeUsers,
-                ], now()->addHours(6));
-
-                dispatch(new BackupExportJob(
-                    statusCacheKey: $exportStatusKey,
-                    host: $context['host'],
-                    multisite: $context['multisite'],
-                    isTenantScope: $context['is_tenant_scope'],
-                    isMainDomain: $context['is_main_domain'],
-                    tenantId: $context['tenant_id'],
-                    includeUsers: $includeUsers,
-                ));
-
-                return back()->with('success', 'Export sedang diproses di background. Pastikan queue worker berjalan, lalu refresh halaman untuk melihat status.');
-            }
-
-            if ($action === 'import') {
-                $request->validate([
-                    'backup_file' => ['required'],
-                ]);
-
-                $mediaUrl = $request->input('backup_file');
-                if ($request->hasFile('backup_file')) {
-                    $stored = $request->file('backup_file')->storeAs(
-                        'leazycms-transfer/imports',
-                        'import-' . Str::uuid()->toString() . '.zip',
-                        'local'
-                    );
-                    $zipPath = Storage::path($stored);
-                } else if (is_string($mediaUrl)) {
-                    $slug = basename(parse_url($mediaUrl, PHP_URL_PATH));
-                    $mediaFile = \Leazycms\FLC\Models\File::where('file_name', $slug)->first();
-
-                    if ($mediaFile) {
-                        $candidateDisks = array_unique(array_filter([
-                            $mediaFile->disk,
-                            config('filesystems.default'),
-                            'public',
-                            'local',
-                            's3'
-                        ]));
-
-                        $foundDisk = null;
-                        foreach ($candidateDisks as $d) {
-                            if (config("filesystems.disks.{$d}") && \Illuminate\Support\Facades\Storage::disk($d)->exists($mediaFile->file_path)) {
-                                $foundDisk = $d;
-                                break;
-                            }
-                        }
-
-                        if ($foundDisk) {
-                            try {
-                                $candidate = \Illuminate\Support\Facades\Storage::disk($foundDisk)->path($mediaFile->file_path);
-                                if (is_string($candidate) && file_exists($candidate)) {
-                                    $zipPath = $candidate;
-                                }
-                            } catch (\Throwable $e) {
-                            }
-
-                            if (empty($zipPath)) {
-                                $tempBackupFile = storage_path('app/leazycms-transfer/imports/temp-backup-' . uniqid() . '.zip');
-                                if (!is_dir(dirname($tempBackupFile))) {
-                                    mkdir(dirname($tempBackupFile), 0755, true);
-                                }
-                                $stream = \Illuminate\Support\Facades\Storage::disk($foundDisk)->readStream($mediaFile->file_path);
-                                if ($stream) {
-                                    $targetFile = fopen($tempBackupFile, 'wb');
-                                    stream_copy_to_stream($stream, $targetFile);
-                                    fclose($targetFile);
-                                    if (is_resource($stream)) {
-                                        fclose($stream);
-                                    }
-                                } else {
-                                    file_put_contents($tempBackupFile, \Illuminate\Support\Facades\Storage::disk($foundDisk)->get($mediaFile->file_path));
-                                }
-                                if (file_exists($tempBackupFile) && filesize($tempBackupFile) > 0) {
-                                    $zipPath = $tempBackupFile;
-                                }
-                            }
-                        }
-                    }
-                    if (empty($zipPath)) {
-                        $zipPath = storage_path('app/public/' . $slug);
-                    }
-                } else {
-                    return back()->with('danger', 'File tidak valid.');
-                }
-
-                if (!file_exists($zipPath)) {
-                    if (isset($tempBackupFile) && file_exists($tempBackupFile)) {
-                        @unlink($tempBackupFile);
-                    }
-                    return back()->with('danger', 'File backup tidak ditemukan di server.');
-                }
-
-                $zip = new \ZipArchive();
-                $sqlPath = '';
-                try {
-                    if ($zip->open($zipPath) === TRUE) {
-                        for ($i = 0; $i < $zip->numFiles; $i++) {
-                            $filename = $zip->getNameIndex($i);
-                            if (str_ends_with($filename, '.sql')) {
-                                $extractDir = storage_path('app/leazycms-transfer/imports');
-                                if (!is_dir($extractDir)) {
-                                    mkdir($extractDir, 0755, true);
-                                }
-                                $sqlPath = $extractDir . '/import-' . \Illuminate\Support\Str::uuid()->toString() . '.sql';
-                                file_put_contents($sqlPath, $zip->getFromIndex($i));
-                                break;
-                            }
-                        }
-                        $zip->close();
-                    }
-                } finally {
-                    if (isset($tempBackupFile) && file_exists($tempBackupFile)) {
-                        @unlink($tempBackupFile);
-                    }
-                }
-
-                if (empty($sqlPath) || !file_exists($sqlPath)) {
-                    return back()->with('danger', 'File zip tidak valid atau tidak berisi file .sql.');
-                }
-
-                Cache::put($importStatusKey, [
-                    'state' => 'queued',
-                    'queued_at' => now()->toIso8601String(),
-                    'message' => 'Import masuk antrian.',
-                    'overwrite_users' => $request->boolean('overwrite_users'),
-                ], now()->addHours(6));
-
-                dispatch(new BackupImportJob(
-                    statusCacheKey: $importStatusKey,
-                    sqlPath: $sqlPath,
-                    host: $context['host'],
-                    multisite: $context['multisite'],
-                    isTenantScope: $context['is_tenant_scope'],
-                    tenantId: $context['tenant_id'],
-                    replace: $request->boolean('replace'),
-                    replaceNonTenant: $request->boolean('replace_non_tenant'),
-                    overwriteUsers: $request->boolean('overwrite_users'),
-                ));
-
-                if ($request->ajax()) {
-                    return response()->json(['success' => true, 'message' => 'Import sedang diproses di background. Pastikan queue worker berjalan, lalu refresh halaman untuk melihat status.']);
-                }
-                return back()->with('success', 'Import sedang diproses di background. Pastikan queue worker berjalan, lalu refresh halaman untuk melihat status.');
-            }
-
-            return back()->with('danger', 'Aksi tidak dikenal.');
-        }
-
-        $exportStatus = $this->backupTransferAugmentStatusFromQueue($exportStatusKey, BackupExportJob::class);
-        $importStatus = $this->backupTransferAugmentStatusFromQueue($importStatusKey, BackupImportJob::class);
-
-        $localBackups = [];
-        $baseDir = storage_path('app/leazycms-transfer/exports');
-        if (is_dir($baseDir)) {
-            $files = \Illuminate\Support\Facades\File::files($baseDir);
-            foreach ($files as $file) {
-                if (str_ends_with($file->getFilename(), '.zip')) {
-                    $localBackups[] = [
-                        'name' => $file->getFilename(),
-                        'size' => $file->getSize(),
-                        'time' => $file->getMTime(),
-                    ];
-                }
-            }
-            usort($localBackups, function ($a, $b) {
-                return $b['time'] <=> $a['time'];
-            });
-        }
-
-        $gdriveBackups = [];
-        if (get_option('google_drive_client_id') && get_option('google_drive_client_secret') && get_option('google_drive_refresh_token')) {
-            try {
-                $gDriveService = new \Leazycms\Web\Services\GoogleDriveService();
-                $gdriveBackups = $gDriveService->list();
-            } catch (\Exception $e) {
-                // Fail silently
-            }
-        }
-
-        return view('cms::backend.backup-restore', [
-            'scope' => $context['is_tenant_scope'] ? 'tenant' : 'induk',
-            'host' => $context['host'],
-            'tenant' => $context['is_tenant_scope'] ? tenant() : null,
-            'exportStatus' => $exportStatus,
-            'importStatus' => $importStatus,
-            'localBackups' => $localBackups,
-            'gdriveBackups' => $gdriveBackups,
-        ]);
-    }
-
-    function backup_download(Request $request)
-    {
-        admin_only();
-        if (config('modules.multisite_enabled') && !is_main_domain()) {
-            abort(403, 'Akses ditolak. Fitur backup hanya tersedia untuk domain utama.');
-        }
-
-        $context = $this->backupTransferContext($request);
-        $exportStatusKey = $this->backupTransferStatusKey('export', $context);
-        $status = Cache::get($exportStatusKey);
-
-        if (!is_array($status) || ($status['state'] ?? null) !== 'done' || empty($status['download_rel_path'])) {
-            return to_route('backup')->with('danger', 'File export belum siap atau sudah kadaluarsa.');
-        }
-
-        $storageApp = rtrim(storage_path('app'), '/\\');
-        $sqlAbs = $storageApp . DIRECTORY_SEPARATOR . ltrim((string) $status['download_rel_path'], '/\\');
-
-        $exportsBase = storage_path('app/leazycms-transfer/exports');
-        $exportsReal = realpath($exportsBase);
-        $sqlReal = realpath($sqlAbs);
-        if (!$exportsReal || !$sqlReal || !str_starts_with($sqlReal, rtrim($exportsReal, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
-            return to_route('backup')->with('danger', 'Lokasi file export tidak valid.');
-        }
-
-        Cache::forget($exportStatusKey);
-
-        $name = (string) ($status['download_name'] ?? basename($sqlReal));
-        return response()->download($sqlReal, $name)->deleteFileAfterSend(true);
-    }
-
-    private function backupTransferContext(Request $request): array
-    {
-        $multisite = (bool) config('modules.multisite_enabled');
-        $isTenantScope = $multisite && app()->has('tenant') && !is_main_domain();
-        $isMainDomain = $multisite && is_main_domain();
-
-        return [
-            'host' => $request->getHost(),
-            'multisite' => $multisite,
-            'is_tenant_scope' => $isTenantScope,
-            'is_main_domain' => $isMainDomain,
-            'tenant_id' => $isTenantScope ? tenant()->id : null,
-        ];
-    }
-
-    private function backupTransferStatusKey(string $action, array $context): string
-    {
-        $host = $context['host'] ?? request()->getHost();
-        $scopePart = !empty($context['is_tenant_scope'])
-            ? ('tenant:' . ($context['tenant_id'] ?? 'unknown'))
-            : 'induk';
-
-        return 'leazycms-transfer:' . $action . ':' . $scopePart . ':' . $host;
-    }
-
-    private function backupTransferAugmentStatusFromQueue(string $statusKey, string $jobClass): array
-    {
-        $status = Cache::get($statusKey);
-        $status = is_array($status) ? $status : [];
-
-        $conn = (string) config('queue.default');
-        $queueName = (string) (config('queue.connections.' . $conn . '.queue') ?? 'default');
-        $status['queue_connection'] = $conn;
-        $status['queue_name'] = $queueName;
-
-        $schema = DB::getSchemaBuilder();
-        if (!$schema->hasTable('jobs')) {
-            return $status;
-        }
-
-        $pending = DB::table('jobs')
-            ->where('payload', 'like', '%' . $jobClass . '%')
-            ->where('payload', 'like', '%' . $statusKey . '%')
-            ->count();
-
-        $status['pending_jobs'] = $pending;
-
-        $state = $status['state'] ?? null;
-        if (!in_array($state, ['queued', 'running'], true)) {
-            return $status;
-        }
-
-        if ($pending > 0) {
-            return $status;
-        }
-
-        if (!$schema->hasTable('failed_jobs')) {
-            return $status;
-        }
-
-        $failed = DB::table('failed_jobs')
-            ->where('payload', 'like', '%' . $jobClass . '%')
-            ->where('payload', 'like', '%' . $statusKey . '%')
-            ->orderByDesc('failed_at')
-            ->first();
-
-        if (!$failed) {
-            return $status;
-        }
-
-        $msg = (string) ($failed->exception ?? '');
-        if ($msg !== '' && str_contains($msg, "\n")) {
-            $msg = explode("\n", $msg, 2)[0] ?? $msg;
-        }
-
-        $updated = array_merge($status, [
-            'state' => 'failed',
-            'finished_at' => now()->toIso8601String(),
-            'message' => $msg !== '' ? $msg : 'Job gagal (lihat failed_jobs).',
-        ]);
-
-        Cache::put($statusKey, $updated, now()->addHours(6));
-        return $updated;
-    }
-
-    public function download_local_backup(\Illuminate\Http\Request $request)
-    {
-        admin_only();
-        $name = $request->query('file');
-        if (!$name) {
-            return back()->with('danger', 'Nama file tidak diberikan.');
-        }
-
-        $baseDir = storage_path('app/leazycms-transfer/exports');
-        $filePath = $baseDir . DIRECTORY_SEPARATOR . $name;
-        $realPath = realpath($filePath);
-        $realBaseDir = realpath($baseDir);
-
-        if (!$realPath || !str_starts_with($realPath, rtrim($realBaseDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR)) {
-            return back()->with('danger', 'File tidak ditemukan atau akses ditolak.');
-        }
-
-        if (file_exists($realPath)) {
-            return response()->download($realPath, $name);
-        }
-
-        return back()->with('danger', 'File tidak ditemukan.');
-    }
-
-    public function download_gdrive_backup(\Illuminate\Http\Request $request)
-    {
-        admin_only();
-        $id = $request->query('id');
-        if (!$id) {
-            return back()->with('danger', 'ID file tidak diberikan.');
-        }
-
-        try {
-            $gDriveService = new \Leazycms\Web\Services\GoogleDriveService();
-            $fileData = $gDriveService->download($id);
-
-            if ($fileData) {
-                return response($fileData['content'], 200, [
-                    'Content-Type' => 'application/zip',
-                    'Content-Disposition' => 'attachment; filename="' . $fileData['name'] . '"',
-                ]);
-            }
-        } catch (\Exception $e) {
-            return back()->with('danger', 'Gagal mengunduh dari Google Drive: ' . $e->getMessage());
-        }
-
-        return back()->with('danger', 'Gagal mengunduh file dari Google Drive.');
-    }
-
-
     public function uploadPlugin(Request $request)
     {
         admin_only();
@@ -3539,24 +2830,41 @@ if(!is_main_domain()){
     public function updatePlugin(Request $request)
     {
         admin_only();
-        $request->validate([
-            'plugin_name' => 'required|string',
-        ]);
+        // Berkas plugin dipakai bersama semua website, jadi hanya admin induk yang boleh menggantinya
+        abort_if(!is_main_domain(), 403);
 
-        $pluginName = $request->plugin_name;
+        $jawab = fn(bool $ok, string $pesan) => $request->expectsJson()
+            ? response()->json(['message' => $pesan], $ok ? 200 : 422)
+            : back()->with($ok ? 'success' : 'danger', $pesan);
+
+        $pluginName = $request->input('plugin_name');
+        if (!$this->pluginInstalled($pluginName)) {
+            return $jawab(false, 'Plugin tidak ditemukan.');
+        }
 
         try {
             $exit = \Illuminate\Support\Facades\Artisan::call('cms:update-plugin', ['slug' => $pluginName]);
             $out = trim((string) \Illuminate\Support\Facades\Artisan::output());
+            Cache::forget('versi_plugin:' . $pluginName);
+            if ($exit !== 0) {
+                // Baris terakhir berisi sebabnya; baris sebelumnya memuat lokasi folder di server
+                return $jawab(false, trim(Str::afterLast($out, "\n")) ?: 'Plugin gagal diperbarui.');
+            }
 
-            // Run migration just in case the plugin has new migrations
-            \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+            // Hanya tabel milik plugin ini yang disesuaikan
+            $migrasi = resource_path('plugins/' . $pluginName . '/migrations');
+            if (File::isDirectory($migrasi)) {
+                \Illuminate\Support\Facades\Artisan::call('migrate', ['--path' => $migrasi, '--realpath' => true, '--force' => true]);
+            }
+            \Illuminate\Support\Facades\Artisan::call('queue:restart');
+            $this->rebuildCaches();
 
-            return back()->with($exit === 0 ? 'success' : 'danger', $out ?: ($exit === 0 ? 'Plugin berhasil diupdate' : 'Gagal mengupdate plugin'));
+            return $jawab(true, $request->expectsJson() ? 'Plugin sudah diperbarui.' : ($out ?: 'Plugin berhasil diupdate'));
         } catch (\Exception $e) {
-            return back()->with('danger', 'Gagal mengupdate plugin: ' . $e->getMessage());
+            return $jawab(false, 'Gagal memperbarui plugin: ' . $e->getMessage());
         }
     }
+
     public function pluginStore(Request $request)
     {
         admin_only();
@@ -3612,6 +2920,7 @@ if(!is_main_domain()){
     public function installCloudPlugin(Request $request)
     {
         admin_only();
+        abort_if(!is_main_domain(), 403);
         $request->validate([
             'url' => 'required|url'
         ]);
@@ -3691,6 +3000,12 @@ if(!is_main_domain()){
 
             $targetPath = resource_path('plugins/' . $pluginName);
 
+            // Folder yang memakai Git berisi riwayat kerja pembuatnya, jangan sampai tertimpa
+            if (File::exists($targetPath . '/.git')) {
+                File::deleteDirectory($extractPath);
+
+                return back()->with('danger', 'Plugin ' . $pluginName . ' di server ini dikelola dengan Git, jadi tidak ditimpa. Perbarui lewat Git.');
+            }
             if (File::exists($targetPath)) {
                 File::deleteDirectory($targetPath);
             }
@@ -3710,88 +3025,11 @@ if(!is_main_domain()){
 
             // Restart queue worker so it can autoload new plugin classes
             \Illuminate\Support\Facades\Artisan::call('queue:restart');
+            $this->rebuildCaches();
 
             return back()->with('success', 'Plugin berhasil diinstal.');
         }
 
         return back()->with('danger', 'Gagal mengekstrak file plugin.');
-    }
-    public function gdriveAuth()
-    {
-        admin_only();
-        $clientId = get_option('google_drive_client_id');
-        $clientSecret = get_option('google_drive_client_secret');
-
-        if (!$clientId || !$clientSecret) {
-            return back()->with('danger', 'Client ID dan Client Secret harus diisi dan disimpan terlebih dahulu sebelum Connect.');
-        }
-
-        $query = http_build_query([
-            'client_id' => $clientId,
-            'redirect_uri' => route('setting.gdrive.callback'),
-            'response_type' => 'code',
-            'scope' => 'https://www.googleapis.com/auth/drive.file',
-            'access_type' => 'offline',
-            'prompt' => 'consent',
-        ]);
-
-        return redirect()->away('https://accounts.google.com/o/oauth2/v2/auth?' . $query);
-    }
-
-    public function gdriveCallback(\Illuminate\Http\Request $request)
-    {
-        admin_only();
-        $clientId = get_option('google_drive_client_id');
-        $clientSecret = get_option('google_drive_client_secret');
-
-        if (!$clientId || !$clientSecret) {
-            return redirect()->route('setting')->with('danger', 'Kredensial tidak lengkap.');
-        }
-
-        if ($request->has('code')) {
-            try {
-                $response = \Illuminate\Support\Facades\Http::asForm()->post('https://oauth2.googleapis.com/token', [
-                    'client_id' => $clientId,
-                    'client_secret' => $clientSecret,
-                    'code' => $request->code,
-                    'redirect_uri' => route('setting.gdrive.callback'),
-                    'grant_type' => 'authorization_code',
-                ]);
-
-                $token = $response->json();
-
-                if (isset($token['refresh_token'])) {
-                    // Save to options
-                    \DB::table('options')->updateOrInsert(
-                        ['name' => 'google_drive_refresh_token'],
-                        ['value' => $token['refresh_token'], 'autoload' => 1]
-                    );
-
-                    if (config('modules.multisite_enabled')) {
-                        \Illuminate\Support\Facades\Cache::forget("tenant:master:" . parse_url(config('app.url'), PHP_URL_HOST) . ":options");
-                        \Illuminate\Support\Facades\Cache::forget('tenant:' . tenant()->domain . ':options');
-                    }
-
-                    return redirect()->route('setting')->with('success', 'Google Drive berhasil terhubung!');
-                } else {
-                    return redirect()->route('setting')->with('danger', 'Gagal mendapatkan Refresh Token. Jika Anda pernah menyambungkan sebelumnya, hapus aplikasi ini di akun Google (Security > Third-party apps), lalu coba hubungkan ulang.');
-                }
-            } catch (\Exception $e) {
-                return redirect()->route('setting')->with('danger', 'Gagal terhubung dengan Google Drive: ' . $e->getMessage());
-            }
-        }
-
-        return redirect()->route('setting')->with('danger', 'Otorisasi dibatalkan atau gagal.');
-    }
-
-    public function gdriveDisconnect()
-    {
-        admin_only();
-        \DB::table('options')->where('name', 'google_drive_refresh_token')->delete();
-        if (config('modules.multisite_enabled')) {
-            \Illuminate\Support\Facades\Cache::forget("tenant:master:" . parse_url(config('app.url'), PHP_URL_HOST) . ":options");
-            \Illuminate\Support\Facades\Cache::forget('tenant:' . tenant()->domain . ':options');
-        }
-        return redirect()->route('setting')->with('success', 'Google Drive berhasil diputus (Disconnect).');
     }
 }

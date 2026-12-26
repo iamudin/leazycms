@@ -21,6 +21,7 @@
     ]);
     $izin = [
         ['allow_park_domain', 'Pasang domain sendiri', 'Tenant bisa menghubungkan domainnya lewat Setting → Domain.', '0', true],
+        ['allow_backup', 'Backup mandiri', 'Tenant bisa membuat dan memulihkan backup websitenya sendiri. Satu backup sehari, tiga terbaru disimpan.', '0', !$utama],
         ['allow_manage_user', 'Kelola pengguna', 'Menu User tampil di panel tenant.', '0', true],
         ['allow_multi_login', 'Login di banyak perangkat', 'Satu akun bisa dipakai bersamaan di beberapa perangkat.', '0', true],
         ['allow_edit_modules', 'Edit modul template', 'Tenant bisa mengubah berkas modules di editor template.', '0', true],
@@ -36,6 +37,7 @@
             @if($tenant)<a href="{{ (request()->secure() ? 'https://' : 'http://') . $tenant->domain }}" target="_blank" rel="noopener" class="tnt-alamat">{{ $tenant->domain }}</a>@endif
         </div>
         <div class="tnt-aksi">
+            @if($tenant && $tenant->id !== 1)<a wire:navigate href="{{ route('backup', ['tenant' => $tenant->id]) }}" class="tnt-tombol">Backup</a>@endif
             @if($tenant && $tenant->id !== 1)<a href="{{ route('tenant.login', $tenant->id) }}" target="_blank" class="tnt-tombol">Masuk ke panelnya</a>@endif
             <a wire:navigate href="{{ route('tenant.index') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar tenant</a>
         </div>

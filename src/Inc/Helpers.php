@@ -959,7 +959,7 @@ if (!function_exists('main_domain')) {
 if (!function_exists('polling_form')) {
     function polling_form($keyword)
     {
-        $data = (new \Leazycms\Web\Models\PollingTopic)->with('options')->whereKeyword($keyword)->whereStatus('publish')->first();
+        $data = \Leazycms\Web\Models\PollingTopic::milikSitus()->with('options')->whereKeyword($keyword)->whereStatus('publish')->first();
         if ($data) {
             $cookieValue = request()->cookie('polling_' . $keyword);
             if (empty($cookieValue)) {
@@ -1105,7 +1105,7 @@ if (!function_exists('latest_theme_version')) {
         try {
             $response = Http::withHeaders([
                 'User-Agent' => 'LaravelCMS-VersionChecker'
-            ])->get("https://api.github.com/repos/{$repo}/tags");
+            ])->connectTimeout(3)->timeout(5)->get("https://api.github.com/repos/{$repo}/tags");
 
             if ($response->failed()) {
                 return null;
@@ -1174,6 +1174,13 @@ if (!function_exists('isNotInSession')) {
         // Belum login: biarkan middleware 'auth' (controller) yang menangani redirect ke login.
         if (!$user) {
             return;
+        }
+        if ($user->status === 'blocked') {
+            // Akun yang baru diblokir langsung keluar, tidak menunggu sesinya habis
+            \Illuminate\Support\Facades\Auth::logout();
+            throw new \Illuminate\Http\Exceptions\HttpResponseException($request->expectsJson()
+                ? response()->json(['message' => 'Akun ini diblokir.'], 401)
+                : to_route('login')->with('error', 'Akun ini diblokir. Hubungi pengelola situs.'));
         }
         if (get_option('allow_multi_login') == $user->isAdmin()) {
             return;

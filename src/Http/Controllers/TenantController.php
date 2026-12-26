@@ -16,6 +16,7 @@ use Leazycms\Web\Models\Option;
 use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Models\Theme;
 use Leazycms\Web\Models\User;
+use Leazycms\Web\Services\TenantRemover;
 use Leazycms\Web\Support\SiteCategory;
 
 class TenantController extends Controller implements HasMiddleware
@@ -755,37 +756,21 @@ class TenantController extends Controller implements HasMiddleware
         }
     }
 
-    public function destroy(Tenant $tenant)
+    /** Panel membuat backup tenant lebih dulu, kecuali admin memilih tanpa backup. */
+    public function destroy(Request $request, Tenant $tenant, TenantRemover $penghapus)
     {
         if ($tenant->id == 1) {
             return response()->json(['message' => 'Website utama tidak bisa dihapus.'], 422);
         }
-        $domain = $tenant->domain;
-        $tenantId = $tenant->id;
+        try {
+            return response()->json(['success' => $penghapus->hapus($tenant, $request->boolean('tanpa_backup'))]);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        } catch (\Throwable $e) {
+            report($e);
 
-        $parkedDomain = null;
-        if (class_exists(\Leazycms\Web\Models\Option::class)) {
-            $parkedDomain = \Leazycms\Web\Models\Option::withoutGlobalScope('tenant')
-                ->where('tenant_id', $tenantId)
-                ->where('name', 'parked_domain')
-                ->value('value');
+            return response()->json(['message' => 'Tenant belum terhapus dan tidak ada data atau media yang diubah.'], 500);
         }
-
-        // Hapus fisik dan database seluruh file milik tenant
-        $tenantFiles = \Leazycms\FLC\Models\File::whereIn('host', array_values(array_filter([$domain, $parkedDomain])))->get();
-        foreach ($tenantFiles as $f) {
-            $f->deleteFile();
-        }
-
-        query()->where('tenant_id', $tenantId)->forceDelete();
-        Cache::forget("tenant:{$domain}");
-        Cache::forget("tenant:{$tenantId}:options");
-        if (!empty($parkedDomain)) {
-            Cache::forget("tenant:{$parkedDomain}");
-            Cache::forget("tenant:{$parkedDomain}:options");
-        }
-        $tenant->delete();
-        return response()->json(['success' => 'Tenant berhasil dihapus']);
     }
 
     private function isDomainRegistered($domain, $excludeTenantId = null)

@@ -14,10 +14,39 @@ class GoogleDriveService
 
     public function __construct()
     {
-        $this->clientId = get_option('google_drive_client_id');
-        $this->clientSecret = get_option('google_drive_client_secret');
-        $this->refreshToken = get_option('google_drive_refresh_token');
-        $this->folderId = get_option('google_drive_folder_id');
+        $this->clientId = self::opsi('google_drive_client_id');
+        $this->clientSecret = self::opsi('google_drive_client_secret');
+        $this->refreshToken = self::opsi('google_drive_refresh_token');
+        $this->folderId = self::opsi('google_drive_folder_id');
+    }
+
+    /** Pada multisite dibaca langsung dari website utama, karena get_option() kosong saat dijalankan dari cron. */
+    public static function opsi(string $nama): ?string
+    {
+        $nilai = config('modules.multisite_enabled')
+            ? \Illuminate\Support\Facades\DB::table('options')->where(fn ($q) => $q->whereNull('tenant_id')->orWhere('tenant_id', 1))->where('name', $nama)->orderByDesc('tenant_id')->value('value')
+            : get_option($nama);
+
+        return is_scalar($nilai) && $nilai !== '' ? (string) $nilai : null;
+    }
+
+    /** Milik website utama. @param  array<string,?string>  $nilai  null berarti dihapus */
+    public static function simpan(array $nilai): void
+    {
+        $multi = config('modules.multisite_enabled');
+        $utama = $multi ? 1 : null;
+        \Illuminate\Support\Facades\DB::transaction(function () use ($nilai, $multi, $utama) {
+            foreach ($nilai as $nama => $isi) {
+                \Illuminate\Support\Facades\DB::table('options')->where('name', $nama)->when($multi, fn ($q) => $q->where(fn ($q) => $q->whereNull('tenant_id')->orWhere('tenant_id', $utama)))->delete();
+                if ($isi !== null && $isi !== '') {
+                    \Illuminate\Support\Facades\DB::table('options')->insert(['name' => $nama, 'value' => $isi, 'autoload' => 1] + ($multi ? ['tenant_id' => $utama] : []));
+                }
+            }
+        });
+        if ($multi) {
+            \Illuminate\Support\Facades\Cache::forget('tenant:master:' . parse_url(config('app.url'), PHP_URL_HOST) . ':options');
+            \Illuminate\Support\Facades\Cache::forget('tenant:' . tenant()->domain . ':options');
+        }
     }
 
     /**
@@ -49,39 +78,70 @@ class GoogleDriveService
         return null;
     }
 
+    public function terhubung(): bool
+    {
+        return $this->clientId && $this->clientSecret && $this->refreshToken;
+    }
+
     /**
-     * Upload file ke Google Drive (Resumable Upload untuk file besar direkomendasikan, 
-     * tapi Multipart Upload sudah cukup untuk backup zip standar)
+     * Kirim file bertahap (resumable), 8 MB sekali kirim, supaya backup besar tidak ditampung di memori.
      */
-    public function upload(string $filePath, string $fileName): bool
+    public function upload(string $filePath, string $fileName, ?callable $maju = null): bool
     {
         $token = $this->getAccessToken();
-        if (!$token || !file_exists($filePath)) {
+        if (!$token || !is_file($filePath)) {
             return false;
         }
-
-        $metadata = [
-            'name' => $fileName,
-        ];
-        
-        if ($this->folderId) {
-            $metadata['parents'] = [$this->folderId];
-        }
+        $ukuran = filesize($filePath);
+        $fh = fopen($filePath, 'rb');
 
         try {
-            // Upload menggunakan multipart (REST API)
-            $response = Http::withToken($token)
-                ->attach('metadata', json_encode($metadata), 'metadata.json', ['Content-Type' => 'application/json; charset=UTF-8'])
-                ->attach('file', file_get_contents($filePath), $fileName)
-                ->post('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart');
+            $mulai = Http::withToken($token)
+                ->withHeaders(['X-Upload-Content-Type' => 'application/zip', 'X-Upload-Content-Length' => (string) $ukuran])
+                ->post('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size', ['name' => $fileName] + ($this->folderId ? ['parents' => [$this->folderId]] : []));
+            $alamat = $mulai->header('Location');
+            if (!$mulai->successful() || !$alamat) {
+                Log::error('Google Drive upload ditolak: ' . $mulai->body());
 
-            if ($response->successful()) {
-                return true;
+                return false;
             }
-            
-            Log::error('Google Drive upload gagal: ' . $response->body());
-        } catch (\Exception $e) {
+
+            $posisi = 0;
+            $gagal = 0;
+            while ($posisi < $ukuran) {
+                fseek($fh, $posisi);
+                $potong = fread($fh, 8 * 1048576);
+                $akhir = $posisi + strlen($potong) - 1;
+                try {
+                    $jawab = Http::timeout(300)->withOptions(['allow_redirects' => false])
+                        ->withHeaders(['Content-Range' => "bytes {$posisi}-{$akhir}/{$ukuran}"])
+                        ->withBody($potong, 'application/zip')->put($alamat);
+                } catch (\Illuminate\Http\Client\ConnectionException) {
+                    $jawab = null;
+                }
+                if ($jawab?->successful()) {
+                    $maju && $maju(1);
+
+                    return (int) $jawab->json('size', $ukuran) === $ukuran;
+                }
+                if ($jawab?->status() === 308) {
+                    // Google memberi tahu sampai bita mana yang sudah diterima
+                    $posisi = preg_match('/bytes=0-(\d+)/', $jawab->header('Range'), $m) ? (int) $m[1] + 1 : 0;
+                    $gagal = 0;
+                    $maju && $maju($posisi / $ukuran);
+                    continue;
+                }
+                if (++$gagal > 3 || ($jawab && $jawab->status() < 500)) {
+                    Log::error('Google Drive upload terputus: ' . ($jawab ? $jawab->status() . ' ' . $jawab->body() : 'tidak ada sambungan'));
+
+                    return false;
+                }
+                sleep($gagal);
+            }
+        } catch (\Throwable $e) {
             Log::error('Google Drive upload error: ' . $e->getMessage());
+        } finally {
+            fclose($fh);
         }
 
         return false;
@@ -104,16 +164,20 @@ class GoogleDriveService
         }
 
         try {
-            $response = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files', [
-                'q' => $query,
-                'fields' => 'files(id, name, size, modifiedTime)',
-                'spaces' => 'drive',
-                'orderBy' => 'modifiedTime desc',
-                'pageSize' => 100,
-            ]);
+            $files = [];
+            $lanjut = null;
+            do {
+                $response = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files', [
+                    'q' => $query,
+                    'fields' => 'nextPageToken, files(id, name, size, modifiedTime)',
+                    'spaces' => 'drive',
+                    'orderBy' => 'modifiedTime desc',
+                    'pageSize' => 1000,
+                ] + ($lanjut ? ['pageToken' => $lanjut] : []));
+                $files = array_merge($files, $response->json('files') ?? []);
+            } while ($response->successful() && ($lanjut = $response->json('nextPageToken')));
 
             if ($response->successful()) {
-                $files = $response->json('files', []);
                 return array_map(function($file) {
                     return [
                         'id' => $file['id'],
@@ -130,6 +194,22 @@ class GoogleDriveService
         }
 
         return [];
+    }
+
+    /** Unduh langsung ke berkas, tanpa ditampung di memori. */
+    public function unduh(string $id, string $tujuan, int $ukuran): bool
+    {
+        try {
+            $token = $this->getAccessToken();
+
+            return $token
+                && Http::withToken($token)->timeout(1800)->sink($tujuan)->get('https://www.googleapis.com/drive/v3/files/' . $id, ['alt' => 'media'])->successful()
+                && filesize($tujuan) === $ukuran;
+        } catch (\Throwable $e) {
+            Log::error('Google Drive unduh gagal: ' . $e->getMessage());
+
+            return false;
+        }
     }
 
     /**
@@ -155,44 +235,5 @@ class GoogleDriveService
         }
 
         return false;
-    }
-
-    /**
-     * Download file berdasarkan ID
-     */
-    public function download(string $fileId)
-    {
-        $token = $this->getAccessToken();
-        if (!$token) {
-            return null;
-        }
-
-        try {
-            // Get file metadata to get the name
-            $metadataResponse = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files/' . $fileId, [
-                'fields' => 'name',
-            ]);
-            
-            $fileName = 'backup.zip';
-            if ($metadataResponse->successful()) {
-                $fileName = $metadataResponse->json('name', 'backup.zip');
-            }
-
-            // Download file content
-            $response = Http::withToken($token)->get('https://www.googleapis.com/drive/v3/files/' . $fileId . '?alt=media');
-            
-            if ($response->successful()) {
-                return [
-                    'content' => $response->body(),
-                    'name' => $fileName,
-                ];
-            }
-            
-            Log::error('Google Drive download gagal: ' . $response->body());
-        } catch (\Exception $e) {
-            Log::error('Google Drive download error: ' . $e->getMessage());
-        }
-
-        return null;
     }
 }

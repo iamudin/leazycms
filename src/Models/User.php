@@ -92,7 +92,13 @@ class User extends BaseUser
     }
     public function roles()
     {
-        return $this->hasMany(Role::class, 'level', 'level');
+        $relasi = $this->hasMany(Role::class, 'level', 'level');
+        // Di website utama kueri tidak dibatasi per tenant, padahal hak akses tenant lain bukan miliknya
+        if (config('modules.multisite_enabled') && app()->has('tenant') && is_main_domain()) {
+            $relasi->where(fn ($q) => $q->where('roles.tenant_id', tenant()->id)->orWhereNull('roles.tenant_id'));
+        }
+
+        return $relasi;
     }
     /**
      * Perhatikan: untuk aksi "delete" atau $noredirect, nilai true berarti TIDAK berhak.

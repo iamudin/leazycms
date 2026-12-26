@@ -3,124 +3,54 @@
 namespace Leazycms\Web\Commands;
 
 use Illuminate\Console\Command;
-use Leazycms\Web\Services\BackupTransferService;
-use Illuminate\Support\Facades\Storage;
-use ZipArchive;
-use Carbon\Carbon;
+use Illuminate\Support\Str;
+use Leazycms\Web\Models\Notification;
+use Leazycms\Web\Models\Tenant;
+use Leazycms\Web\Services\FullBackupService;
+use Leazycms\Web\Services\RestoreService;
+use Leazycms\Web\Support\Backup\BackupStore;
+use Throwable;
 
 class RunBackupCommand extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
-    protected $signature = 'cms:backup:run';
+    protected $signature = 'cms:backup:run
+        {--otomatis : Hanya berjalan bila backup otomatis aktif dan sudah waktunya}
+        {--tenant= : Hanya satu tenant, ditulis domain atau nomornya}
+        {--satu-file : Masukkan semua media ke file backup, untuk dipindah ke server lain}';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
-    protected $description = 'Jalankan backup otomatis dan upload ke Google Drive (jika terkonfigurasi)';
+    protected $description = 'Buat backup terenkripsi, penuh atau satu tenant; yang penuh dikirim ke Google Drive bila terhubung';
 
-    /**
-     * Execute the console command.
-     */
-    public function handle(BackupTransferService $service)
+    public function handle(FullBackupService $service, BackupStore $store, RestoreService $pulih): int
     {
-        $this->info('Memulai backup...');
+        $otomatis = (bool) $this->option('otomatis');
+        rescue(fn () => $pulih->bereskan());
+        if ($otomatis) {
+            $store->ubahKeadaan(['cron' => time()]);
+            rescue(fn () => $service->kerjakanAntrean());
+            if ($store->sedangBerjalan() || !$store->waktunyaOtomatis()) {
+                $this->info('Belum waktunya.');
 
-        $multisite = (bool) config('modules.multisite_enabled');
-        $isMainDomain = true;
-        $isTenantScope = false;
-        $tenantId = null;
+                return self::SUCCESS;
+            }
+        }
 
         try {
-            $host = env('APP_URL') ? parse_url(env('APP_URL'), PHP_URL_HOST) : 'localhost';
-            
-            $sqlPath = $service->exportToSqlPath([
-                'host' => $host,
-                'multisite' => $multisite,
-                'is_tenant_scope' => $isTenantScope,
-                'is_main_domain' => $isMainDomain,
-                'tenant_id' => $tenantId,
-                'include_users' => true,
-            ]);
-
-            $zipPath = $sqlPath . '.zip';
-            $zip = new ZipArchive();
-            if ($zip->open($zipPath, ZipArchive::CREATE) === TRUE) {
-                $zip->addFile($sqlPath, basename($sqlPath));
-                $zip->close();
-                @unlink($sqlPath);
-                $sqlPath = $zipPath;
+            $tenant = $this->option('tenant');
+            $id = $tenant ? (Tenant::where('domain', $tenant)->orWhere('id', ctype_digit($tenant) ? $tenant : 0)->value('id') ?? throw new \RuntimeException('Tenant tidak ditemukan.')) : null;
+            $hasil = $service->jalankan($otomatis ? 'otomatis' : 'manual', $id, (bool) $this->option('satu-file'));
+        } catch (Throwable $e) {
+            $this->error('Backup gagal: ' . $e->getMessage());
+            if ($otomatis) {
+                rescue(fn () => Notification::create(['title' => 'Backup otomatis gagal', 'message' => Str::limit($e->getMessage(), 150), 'type' => 'backup', 'url' => admin_url('backup'), 'is_read' => false, 'user_id' => null]), null, false);
             }
 
-            $this->info('Backup berhasil dibuat: ' . $sqlPath);
-
-            // Periksa Google Drive terkonfigurasi
-            if (get_option('google_drive_client_id') && get_option('google_drive_client_secret') && get_option('google_drive_refresh_token')) {
-                $this->info('Mengupload ke Google Drive...');
-                try {
-                    $fileName = basename($sqlPath);
-                    $gDriveService = new \Leazycms\Web\Services\GoogleDriveService();
-                    
-                    if ($gDriveService->upload($sqlPath, $fileName)) {
-                        $this->info('Berhasil upload ke Google Drive!');
-                        $this->cleanupGoogleDrive($gDriveService);
-                    } else {
-                        $this->error('Gagal upload ke Google Drive.');
-                    }
-                } catch (\Exception $e) {
-                    $this->error('Gagal upload ke Google Drive: ' . $e->getMessage());
-                }
-            }
-
-            // Cleanup old local files (> 7 days)
-            $this->cleanupLocal();
-
-            return Command::SUCCESS;
-        } catch (\Throwable $e) {
-            $this->error('Gagal melakukan backup: ' . $e->getMessage());
-            return Command::FAILURE;
+            return self::FAILURE;
         }
-    }
-
-    private function cleanupLocal()
-    {
-        $this->info('Membersihkan backup lokal lama...');
-        $baseDir = storage_path('app/leazycms-transfer/exports');
-        if (is_dir($baseDir)) {
-            $files = \Illuminate\Support\Facades\File::files($baseDir);
-            $now = Carbon::now();
-            foreach ($files as $file) {
-                if (str_ends_with($file->getFilename(), '.zip')) {
-                    $fileMTime = Carbon::createFromTimestamp($file->getMTime());
-                    if ($now->diffInDays($fileMTime) >= 7) {
-                        @unlink($file->getRealPath());
-                        $this->info('Menghapus ' . $file->getFilename());
-                    }
-                }
-            }
+        $this->info('Backup selesai: ' . $hasil['nama']);
+        foreach ($hasil['catatan'] as $catatan) {
+            $this->warn($catatan);
         }
-    }
 
-    private function cleanupGoogleDrive($gDriveService)
-    {
-        $this->info('Membersihkan backup Google Drive lama...');
-        try {
-            $files = $gDriveService->list();
-            $now = Carbon::now();
-            foreach ($files as $file) {
-                $fileMTime = Carbon::createFromTimestamp($file['time']);
-                if ($now->diffInDays($fileMTime) >= 7) {
-                    $gDriveService->delete($file['id']);
-                    $this->info('Menghapus dari Google Drive: ' . $file['name']);
-                }
-            }
-        } catch (\Exception $e) {
-            $this->error('Gagal membersihkan Google Drive: ' . $e->getMessage());
-        }
+        return self::SUCCESS;
     }
 }

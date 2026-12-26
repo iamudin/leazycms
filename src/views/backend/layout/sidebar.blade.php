@@ -277,10 +277,7 @@
             <li>
                 <a wire:navigate class="app-menu__item {{ Request::is(admin_path() . '/dashboard') ? 'active' : '' }}"
                     href="{{ route('panel.dashboard') }}"><i class="app-menu__icon fa fa-dashboard "></i>
-                    <span class="app-menu__label">Dahsboard</span></a>
-            </li>
-            <li class="sidebar-list-header" title="Publikasi">
-                <i class="fa fa-globe" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; PUBLIKASI</span>
+                    <span class="app-menu__label">Dashboard</span></a>
             </li>
             @php
                 $modulesForSidebar = collect(get_module())->sortBy('position');
@@ -300,13 +297,33 @@
                         $userprofile->get_modules->pluck('module')->toArray(),
                     );
                 }
+
+                // Bagian yang ada di semua website dikumpulkan dalam satu menu; sisanya modul konten
+                $alamatAdmin = admin_path();
+                $kelolaSitus = $modulesForSidebar->whereIn('name', ['menu', 'page', 'banner'])
+                    ->sortBy(fn($m) => array_search($m->name, ['menu', 'page', 'banner']))
+                    ->filter(fn($m) => Route::has($m->name))
+                    ->map(fn($m) => [$m->name === 'menu' ? 'Menu Navigasi' : (string) str($m->title)->title()->limit(20), $m->icon, route($m->name), (bool) active_item($m->name)])
+                    ->values();
+                if ($userprofile->isAdmin()) {
+                    foreach ([
+                        ['Media Manager', 'fa-picture-o', 'media-manager'],
+                        ['Komentar', 'fa-comments', 'comments'],
+                        ['Polling', 'fa-poll', 'polling'],
+                        ['Tags', 'fa-hashtag', 'tags'],
+                    ] as [$nama, $ikon, $alamat]) {
+                        $kelolaSitus->push([$nama, $ikon, admin_url($alamat), Request::is($alamatAdmin . '/' . $alamat, $alamatAdmin . '/' . $alamat . '/*')]);
+                    }
+                }
+                $modulesForSidebar = $modulesForSidebar->whereNotIn('name', ['menu', 'page', 'banner']);
+                $opsiTemplate = array_filter(config('modules.config.option', []), fn($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);
             @endphp
+            @if ($modulesForSidebar->isNotEmpty())
+            <li class="sidebar-list-header" title="Publikasi">
+                <i class="fa fa-globe" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; PUBLIKASI</span>
+            </li>
+            @endif
             @foreach ($modulesForSidebar as $row)
-                @if ($row->name == 'menu')
-                    <li class="sidebar-list-header" title="Kelola">
-                        <i class="fa fa-archive" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; KELOLA</span>
-                    </li>
-                @endif
                 <li class="treeview {{ active_item($row->name) ? 'is-expanded' : '' }}">
                     <a title="{{ $row->description }}" class="app-menu__item" href="#" data-toggle="treeview"><i
                             class="app-menu__icon fa {{ $row->icon }}"></i><span
@@ -345,30 +362,28 @@
                     </ul>
                 </li>
             @endforeach
-            @if (Auth::user()->isAdmin())
-                <li>
-                    <a wire:navigate class="app-menu__item {{ Request::is(admin_path() . '/tags') ? 'active' : '' }}"
-                        href="{{ admin_url('tags') }}"><i class="app-menu__icon fa fa-hashtag "></i>
-                        <span class="app-menu__label ">Tags</span></a>
-                </li>
-
-                <li title="Komentar Pengunjung">
-                    <a wire:navigate class="app-menu__item {{ Request::is(admin_path() . '/comments') ? 'active' : '' }}"
-                        href="{{ admin_url('comments') }}"><i class="app-menu__icon fa fa-comments "></i>
-                        <span class="app-menu__label">Komentar</span></a>
-                </li>
-                <li>
-                    <a wire:navigate class="app-menu__item {{ Request::is(admin_path() . '/media-manager*') ? 'active' : '' }}"
-                        href="{{ admin_url('media-manager') }}"><i class="app-menu__icon fa fa-picture-o"></i>
-                        <span class="app-menu__label">Media Manager</span></a>
-                </li>
-                <li>
-                    <a wire:navigate class="app-menu__item {{ Request::is(admin_path() . '/polling') ? 'active' : '' }}"
-                        href="{{ admin_url('polling') }}"><i class="app-menu__icon fa fa-poll  "></i>
-                        <span class="app-menu__label">Polling</span></a>
+            @if ($kelolaSitus->isNotEmpty() || $opsiTemplate)
+                <li class="sidebar-list-header" title="Kelola">
+                    <i class="fa fa-archive" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; KELOLA</span>
                 </li>
             @endif
-            @foreach (array_filter(config('modules.config.option', []), fn($value, $key) => $key !== 'template', ARRAY_FILTER_USE_BOTH) as $k => $row)
+            @if ($kelolaSitus->isNotEmpty())
+                <li class="treeview {{ $kelolaSitus->contains(fn($m) => $m[3]) ? 'is-expanded' : '' }}">
+                    <a title="Menu, halaman, media, komentar, dan lainnya" class="app-menu__item" href="#" data-toggle="treeview"><i
+                            class="app-menu__icon fa fa-th-large"></i><span class="app-menu__label">Kelola Website</span><i
+                            class="treeview-indicator fa fa-chevron-right"></i></a>
+                    <ul class="treeview-menu">
+                        <li class="treeview-header-title">Kelola Website</li>
+                        @foreach ($kelolaSitus as [$nama, $ikon, $tautan, $aktif])
+                            <li>
+                                <a wire:navigate class="treeview-item {{ $aktif ? 'active' : '' }}" href="{{ $tautan }}"><i
+                                        class="icon fa {{ $ikon }}"></i> {{ $nama }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </li>
+            @endif
+            @foreach ($opsiTemplate as $k => $row)
                 <li>
                     <a wire:navigate
                         class="app-menu__item {{ Request::is(admin_path() . '/option/' . str($k)->slug()) ? 'active' : '' }}"
@@ -491,12 +506,7 @@
                             <li>
                                 <a wire:navigate class="treeview-item {{ active_item(val: 'plugins') }}"
                                     href="{{ route('admin.plugins') }}"><i class="icon fa fa-plug "></i>
-                                    Plugins</a>
-                            </li>
-                            <li>
-                                <a wire:navigate class="treeview-item {{ active_item(val: 'cache') }}"
-                                    href="{{ route('cache-manager') }}"><i class="icon fa fa-flash "></i>
-                                    Cache</a>
+                                    Plugin</a>
                             </li>
                         @endif
                     </ul>
@@ -528,6 +538,13 @@
                             <span class="app-menu__label">Backup</span></a>
                     </li>
                 @endif
+                @if (\Leazycms\Web\Http\Controllers\TenantBackupController::boleh())
+                    <li title="Backup">
+                        <a wire:navigate class="app-menu__item {{ active_item(['backup-website']) }}" href="{{ route('backup-website') }}"><i
+                                class="app-menu__icon fa fa-database "></i>
+                            <span class="app-menu__label">Backup</span></a>
+                    </li>
+                @endif
                 @if (is_main_domain())
                     <li title="Logs">
                         <a wire:navigate class="app-menu__item {{ active_item(['logs']) }}" href="{{ route('panel.logs') }}"><i
@@ -538,7 +555,7 @@
                         <a wire:navigate
                             class="app-menu__item {{ Request::is(admin_path() . '/security/blocked-ip') ? 'active' : '' }}"
                             href="{{ route('blocked-ip') }}"><i class="app-menu__icon fa fa-shield-alt "></i>
-                            <span class="app-menu__label">Blocked IP</span></a>
+                            <span class="app-menu__label">IP Diblokir</span></a>
                     </li>
                 @endif
             @endif

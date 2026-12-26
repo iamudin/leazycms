@@ -124,6 +124,7 @@ if (!function_exists('disallow_option_key')) {
             'app_debug',
             'allow_manage_user',
             'allow_park_domain',
+            'allow_backup',
             'max_image_width',
             'bebas_iklan',
             'master_ads',

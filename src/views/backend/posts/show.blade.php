@@ -1,37 +1,12 @@
 @extends('cms::backend.layout.app', ['title' => get_post_type('title_crud')])
 
+@include('cms::backend.posts.form-gaya')
 @section('content')
 
-        <form onsubmit="return false;">
-            <div class="row">
-                <div class="col-lg-12">
-                    <h3 style="font-weight:normal">
-                        <i class="fa {{ $module->icon }}"></i> {{ get_post_type('title_crud') }}
-
-                        <div class="btn-group pull-right">
-                            <button type="button" onclick="location.href='{{ route(get_post_type()) }}'"
-                                class="btn btn-danger btn-sm">
-                                <i class="fa fa-undo"></i> Kembali
-                            </button>
-                            <a href="{{ route($module->name . '.edit', $post->id) }}" class="btn btn-warning btn-sm">
-                                <i class="fa fa-edit"></i> Edit
-                            </a>
-                        </div>
-                    </h3>
-                    <br>
-
-                    @if (!empty($post && $module->web->detail && $post->title && $post->status == 'publish') && $module->public)
-                        <div style="border-left:3px solid green" class="alert alert-success">
-                            <b>URL : </b>
-                            <a href="{{ url($post->url) }}" target="_blank">
-                                <u>{{ url($post->url) }}</u>
-                            </a>
-                        </div>
-                    @endif
-
-                </div>
-
-                <div class="col-lg-9">
+        <form class="tnt pos frm" onsubmit="return false;">
+            @include('cms::backend.posts.form-kepala', ['lihat' => true])
+            <div class="frm-badan">
+                <div class="frm-utama editor-card">
 
                     {{-- TITLE --}}
                     <div class="form-group">
@@ -75,7 +50,7 @@
 
                 </div>
 
-                <div class="col-lg-3">
+                <div class="frm-samping editor-sidebar-card">
 
                     {{-- THUMBNAIL --}}
                     @if ($module->form->thumbnail)

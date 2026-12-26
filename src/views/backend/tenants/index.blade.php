@@ -106,6 +106,7 @@
                                     <div class="dropdown-menu dropdown-menu-right">
                                         <a class="dropdown-item" href="{{ $protokol . $tenant->domain }}" target="_blank" rel="noopener"><i class="fa fa-external-link" aria-hidden="true"></i> Buka website</a>
                                         @unless($utama)
+                                            <a class="dropdown-item" wire:navigate href="{{ route('backup', ['tenant' => $tenant->id]) }}"><i class="fa fa-database" aria-hidden="true"></i> Backup dan pulihkan</a>
                                             <div class="dropdown-divider"></div>
                                             <div class="dropdown-header">Ubah status</div>
                                             @foreach($daftarStatus as $kunci => $nama)
@@ -113,7 +114,7 @@
                                                 <button type="button" class="dropdown-item" data-status="{{ $kunci }}" data-nama-status="{{ $nama }}" data-url="{{ route('tenant.status', $tenant->id) }}" data-nama="{{ $tenant->name }}">{{ $nama }}</button>
                                             @endforeach
                                             <div class="dropdown-divider"></div>
-                                            <button type="button" class="dropdown-item bahaya" data-hapus="{{ route('tenant.destroy', $tenant->id) }}" data-nama="{{ $tenant->name }}" data-domain="{{ $tenant->domain }}" data-berkas="{{ $tenant->berkas }}"><i class="fa fa-trash-o" aria-hidden="true"></i> Hapus tenant</button>
+                                            <button type="button" class="dropdown-item bahaya" data-id="{{ $tenant->id }}" data-hapus="{{ route('tenant.destroy', $tenant->id) }}" data-nama="{{ $tenant->name }}" data-domain="{{ $tenant->domain }}" data-berkas="{{ $tenant->berkas }}"><i class="fa fa-trash-o" aria-hidden="true"></i> Hapus tenant</button>
                                         @endunless
                                     </div>
                                 </div>
@@ -135,7 +136,11 @@
         <form class="modal-content tnt">
             <div class="modal-header"><h5 class="modal-title" id="tnt-hapus-judul">Hapus tenant</h5><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button></div>
             <div class="modal-body">
-                <p>Semua konten dan <b data-isi="berkas"></b> milik <b data-isi="nama"></b> akan dihapus. Ini tidak bisa dibatalkan.</p>
+                <p>Semua konten dan <b data-isi="berkas"></b> milik <b data-isi="nama"></b> akan dihapus, termasuk akun, pengaturan, komentar, dan polling. Riwayat pembayaran tetap disimpan.</p>
+                <div class="tnt-izin mb-3" role="radiogroup" aria-label="Cara menghapus">
+                    <label class="tnt-pilih"><input type="radio" name="cara" value="backup" checked><span><b>Backup dulu, lalu hapus</b><span class="tnt-redup">Tenant masih bisa dikembalikan dari menu Backup.</span></span></label>
+                    <label class="tnt-pilih"><input type="radio" name="cara" value="langsung"><span><b>Langsung hapus tanpa backup</b><span class="tnt-redup">Lebih cepat, tetapi tidak bisa dikembalikan.</span></span></label>
+                </div>
                 <label class="tnt-label" for="tnt-hapus-domain">Ketik <span data-isi="domain"></span> untuk melanjutkan</label>
                 <input type="text" id="tnt-hapus-domain" class="tnt-isian" autocomplete="off" autocapitalize="none" spellcheck="false">
             </div>
@@ -202,6 +207,7 @@ document.addEventListener('DOMContentLoaded', function () {
             modal.querySelector('[data-isi=domain]').textContent = sasaran.domain;
             modal.querySelector('[data-isi=berkas]').textContent = sasaran.berkas + ' file';
             isian.value = '';
+            modal.querySelector('[value=backup]').checked = true;
             hapus.disabled = true;
             $(modal).modal('show');
         });
@@ -214,13 +220,53 @@ document.addEventListener('DOMContentLoaded', function () {
         if (hapus.disabled) return;
         hapus.disabled = true;
         hapus.textContent = 'Menghapus…';
-        kirim(sasaran.hapus, 'DELETE').done(function (r) {
-            $(modal).one('hidden.bs.modal', function () { muat(window.location.href); }).modal('hide');
-            notif(r.success, 'success');
-        }).fail(function (xhr) {
-            gagal(xhr, 'Tenant belum terhapus. Penyimpanan file mungkin sedang bermasalah.');
-            hapus.disabled = false;
-        }).always(function () { hapus.textContent = 'Hapus tenant'; });
+        var d = sasaran, batal = false, langsung = modal.querySelector('[name=cara]:checked').value === 'langsung';
+        var kunci = function (ya) { modal.querySelectorAll('.modal-body input').forEach(function (i) { i.disabled = ya; }); };
+        var siap = function () { hapus.textContent = 'Hapus tenant'; hapus.disabled = false; kunci(false); };
+        kunci(true);
+        var lanjut = function () {
+            hapus.textContent = 'Menghapus…';
+            kirim(d.hapus, 'DELETE', langsung ? { tanpa_backup: 1 } : {}).done(function (r) {
+                $(modal).one('hidden.bs.modal', function () { muat(window.location.href); }).modal('hide');
+                notif(r.success, 'success');
+            }).fail(function (xhr) {
+                gagal(xhr, 'Tenant belum terhapus. Coba lagi.');
+                siap();
+            });
+        };
+        if (langsung) return lanjut();
+        hapus.textContent = 'Membuat backup…';
+        // Menutup dialog selama backup berarti tidak jadi menghapus
+        $(modal).off('hide.bs.modal.batal').one('hide.bs.modal.batal', function () { batal = true; siap(); });
+        var dijawab = false, terlihat = false, putus = 0;
+        kirim('{{ route('backup.jalankan') }}', 'POST', { tenant: d.id, untuk: 'hapus' }).done(function () { dijawab = true; }).fail(function (xhr) {
+            // Jawaban bisa terputus walaupun backupnya berjalan, jadi hanya penolakan yang menghentikan
+            if (!xhr.responseJSON) { dijawab = true; return; }
+            batal = true;
+            gagal(xhr);
+            siap();
+        });
+        var pantau = function () {
+            if (batal || !document.body.contains(modal)) return;
+            $.getJSON('{{ route('backup.keadaan') }}').done(function (k) {
+                if (batal) return;
+                putus = 0;
+                if (k.status === 'berjalan') {
+                    terlihat = true;
+                    hapus.textContent = 'Membuat backup ' + k.persen + '%';
+                } else if (terlihat || dijawab) {
+                    if (k.status === 'selesai') return lanjut();
+                    notif('Tenant tidak dihapus karena backupnya gagal. ' + (k.pesan || ''), 'danger');
+                    return siap();
+                }
+                setTimeout(pantau, 1500);
+            }).fail(function () {
+                if (++putus < 20) return setTimeout(pantau, 3000);
+                notif('Tenant tidak dihapus karena server tidak menjawab.', 'danger');
+                siap();
+            });
+        };
+        setTimeout(pantau, 1000);
     });
 });
 </script>

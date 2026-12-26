@@ -43,11 +43,17 @@ class RateLimit
         'current_password',
         'new_password',
         'old_password',
+        'password_lama',
         'secret_key',
         'captcha',
         'token',
         'api_key',
         'apikey',
+        'client_secret',
+        'google_drive_client_secret',
+        'google_drive_refresh_token',
+        // Kunci pembuka backup
+        'kunci',
     ];
 
     public function handle(Request $request, Closure $next)

@@ -1,328 +1,83 @@
 @extends('cms::backend.layout.app', ['title' => get_post_type('title_crud')])
+@include('cms::backend.posts.style')
 @section('content')
-
-  <div class="row">
-    <!-- Modern Background Watermark -->
-    <i class="fa {{get_module_info('icon')}}"
-      style="position: fixed; right: -5%; top: 20%; font-size: 80vh; color: rgba(0, 0, 0, 0.1); z-index: 0; pointer-events: none; transform: rotate(-15deg);"></i>
-
-    <div class="col-lg-12 mb-3" style="position: relative; z-index: 1;">
-      <h3 style="font-weight:normal;float:left;"> <i class="fa {{get_module_info('icon')}}" aria-hidden="true"></i>
-        {{get_post_type('title_crud')}}
-      </h3>
-
-      <div class="pull-right">
-        <div class="btn-group">
-
-
-
-          @if($module->web->index)
-            <a href="/{{ $module->name }}" target="_blank" class="btn btn-info btn-sm"> <i class="fa fa-globe" aria-hidden
-                title="Lihat di Halaman Web Utama"></i> Lihat di Web</a>
-          @endif
-          @if(!empty($module->guide))
-            <button class="btn btn-danger btn-sm" data-toggle="modal" data-target="#guideModal"> <i class="fa fa-question"
-                aria-hidden title="Lihat Panduan"></i> Panduan Modul</button>
-          @endif
+  @php
+    $saya = auth()->user();
+    $tipe = get_post_type();
+    $boleh = fn ($aksi) => $saya->isAdmin() || !$saya->hasRole($tipe, $aksi, true);
+    $bolehHapus = in_array('delete', $module->route) && $boleh('delete');
+    $keterangan = trim((string) ($module->description ?? ''));
+  @endphp
+  <div class="tnt pos">
+    <div class="tnt-atas">
+      <div class="pos-kepala">
+        <i class="fa {{ $module->icon }}" aria-hidden="true"></i>
+        <div>
+          <h1>{{ $module->title }}</h1>
+          <span class="tnt-redup" id="pos-ringkas">{{ $keterangan }}</span>
         </div>
       </div>
-    </div>
-
-    <div class="col-lg-12">
-
-      <div class="row">
-        @php
-          $user = request()->user();
-          $postType = get_post_type();
-          $canSeeAll = $user->isAdmin() || !$user->hasRole($postType, 'admin', true);
-
-          $counts = query()->onType($postType)->withTenant()
-            ->when(!$canSeeAll, fn($q) => $q->whereBelongsTo($user))
-            ->withTrashed()
-            ->selectRaw("
-                                                                                                                                                                                  SUM(deleted_at IS NULL AND status = 'publish') as publish,
-                                                                                                                                                                                  SUM(deleted_at IS NULL AND status = 'draft') as draft,
-                                                                                                                                                                                  SUM(deleted_at IS NOT NULL) as trash
-                                                                                                                                                                              ")->first();
-
-          $publish = $counts->publish ?? 0;
-          $draft = $counts->draft ?? 0;
-          $trash = $counts->trash ?? 0;
-        @endphp
-        <div onclick="filterStatusCard('publish');" title="Klik untuk selengkapnya"
-          class="pointer col-6 col-md-4 col-lg-3 mb-3">
-          <div
-            style="position: relative; overflow: hidden; background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: none; transition: all 0.2s;"
-            onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 25px rgba(0,0,0,0.15)';"
-            onmouseout="this.style.transform='none'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.1)';">
-            <h4 id="count-publish" class="counter-effect" data-target="{{ $publish }}"
-              style="margin: 0; font-weight: bold; font-size: 26px; color: #ffffff; position: relative; z-index: 2;">
-              0</h4>
-            <p style="margin: 5px 0 0; font-size: 14px; color: rgba(255,255,255,0.85); position: relative; z-index: 2;">
-              Dipublikasi</p>
-            <i class="fa fa-globe"
-              style="position: absolute; right: -5px; bottom: -10px; font-size: 70px; color: rgba(255,255,255,0.2); z-index: 0; transform: rotate(-15deg);"></i>
-          </div>
-        </div>
-
-        <div onclick="filterStatusCard('draft');" title="Klik untuk selengkapnya"
-          class="pointer col-6 col-md-4 col-lg-3 mb-3">
-          <div
-            style="position: relative; overflow: hidden; background: linear-gradient(135deg, #fd7e14 0%, #e85d04 100%); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: none; transition: all 0.2s;"
-            onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 25px rgba(0,0,0,0.15)';"
-            onmouseout="this.style.transform='none'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.1)';">
-            <h4 id="count-draft" class="counter-effect" data-target="{{ $draft }}"
-              style="margin: 0; font-weight: bold; font-size: 26px; color: #ffffff; position: relative; z-index: 2;">
-              0</h4>
-            <p style="margin: 5px 0 0; font-size: 14px; color: rgba(255,255,255,0.85); position: relative; z-index: 2;">
-              Draft</p>
-            <i class="fa fa-save"
-              style="position: absolute; right: -5px; bottom: -10px; font-size: 70px; color: rgba(255,255,255,0.2); z-index: 0; transform: rotate(-15deg);"></i>
-          </div>
-        </div>
-        @if(current_module()->form->category)
-          @if(auth()->user()->isAdmin() || !auth()->user()->hasRole('category' . current_module()->name, 'index', true))
-            <a wire:navigate href="{{ route(get_post_type() . '.category') }}" class="col-6 col-md-4 col-lg-3 mb-3"
-              style="text-decoration: none;">
-              <div
-                style="position: relative; overflow: hidden; background: linear-gradient(135deg, #6f42c1 0%, #59359a 100%); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: none; transition: all 0.2s;"
-                onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 25px rgba(0,0,0,0.15)';"
-                onmouseout="this.style.transform='none'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.1)';">
-                <h4 id="count-category" class="counter-effect"
-                  data-target="{{ \Leazycms\Web\Models\Category::onType(get_post_type())->count() }}"
-                  style="margin: 0; font-weight: bold; font-size: 26px; color: #ffffff; position: relative; z-index: 2;">
-                  0</h4>
-                <p style="margin: 5px 0 0; font-size: 14px; color: rgba(255,255,255,0.85); position: relative; z-index: 2;">
-                  Kategori</p>
-                <i class="fa fa-tags"
-                  style="position: absolute; right: -5px; bottom: -10px; font-size: 70px; color: rgba(255,255,255,0.2); z-index: 0; transform: rotate(-15deg);"></i>
-              </div>
-            </a>
-          @endif
-        @endif
-        <div onclick="filterStatusCard('sampah');" title="Klik untuk selengkapnya"
-          class="pointer col-6 col-md-4 col-lg-3 mb-3">
-          <div
-            style="position: relative; overflow: hidden; background: linear-gradient(135deg, #dc3545 0%, #b02a37 100%); border-radius: 12px; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: none; transition: all 0.2s;"
-            onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 25px rgba(0,0,0,0.15)';"
-            onmouseout="this.style.transform='none'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.1)';">
-            <h4 id="count-trash" class="counter-effect" data-target="{{ $trash }}"
-              style="margin: 0; font-weight: bold; font-size: 26px; color: #ffffff; position: relative; z-index: 2;">
-              0</h4>
-            <p style="margin: 5px 0 0; font-size: 14px; color: rgba(255,255,255,0.85); position: relative; z-index: 2;">
-              Sampah</p>
-            <i class="fa fa-trash-alt"
-              style="position: absolute; right: -5px; bottom: -10px; font-size: 70px; color: rgba(255,255,255,0.2); z-index: 0; transform: rotate(-15deg);"></i>
-          </div>
-        </div>
-      </div>
-    </div>
-    <div class="col-lg-12">
-      @include('cms::backend.layout.error')
-      <div class="d-flex flex-wrap align-items-center justify-content-between mb-3"
-        style="position: relative; z-index: 10; gap: 10px;">
-        <div class="bulkaction" style="display: none;">
-          <div class="d-flex align-items-center flex-wrap" style="gap: 6px;">
-            <span class="badge badge-primary px-2 py-1 font-weight-bold" id="bulk-selected-badge"
-              style="font-size: 12px;">
-              <span id="bulk-selected-count">0</span> data dipilih
-            </span>
-            <select id="bulkAction" class="form-control-sm form-control-select">
-              <option value="">Pilih tindakan...</option>
-              <option value="delete">Hapus</option>
-              <option value="draft">Draft</option>
-              <option value="publish">Publikasikan</option>
-            </select>
-            <button type="button" id="applyAction" class="btn btn-primary btn-sm">Submit</button>
-            <button type="button" id="clearSelection" class="btn btn-outline-secondary btn-sm"
-              title="Batalkan semua pilihan">
-              <i class="fa fa-times"></i> Batal Pilih
-            </button>
-          </div>
-        </div>
-        <div class="ml-auto d-flex flex-wrap align-items-center justify-content-end" style="gap: 8px;">
-          @if(auth()->user()->isAdmin() && need_sync_dummy())
-            <button type="button" class="btn btn-success btn-sm btn-sync-dummy d-inline-flex align-items-center">
-              <i class="fas fa-sync mr-1" aria-hidden="true"></i> Sinkron Data Dummy
-            </button>
-          @endif
-          @if(Route::has(get_post_type() . '.create'))
-            @if(auth()->user()->isAdmin() || !auth()->user()->hasRole(get_post_type(), 'create', true))
-              <a wire:navigate href="{{route(get_post_type() . '.create')}}"
-                class="btn btn-primary btn-sm d-inline-flex align-items-center">
-                <i class="fa fa-plus mr-1" aria-hidden="true"></i> Tambah {{ $module->title }} Baru
-              </a>
-            @endif
-          @endif
-          @if(in_array('delete', $module->route) && (auth()->user()->isAdmin() || !auth()->user()->hasRole(get_post_type(), 'delete', true)))
-            <button type="button" id="btn-restore-all-trigger" class="btn btn-info btn-sm d-none align-items-center"
-              data-toggle="modal" data-target="#modal-restore-all" title="Pulihkan semua data yang berada di kotak sampah">
-              <i class="fas fa-trash-restore mr-1"></i> Pulihkan Semua Data
-            </button>
-          @endif
-          <div class="btn-group filter-action-group" role="group">
-            <button type="button" class="btn btn-sm btn-warning d-inline-flex align-items-center" data-toggle="modal"
-              data-target="#filter-modal">
-              <i class="fas fa-filter mr-1"></i> Filter
-            </button>
-            @if(in_array('delete', $module->route) && (auth()->user()->isAdmin() || !auth()->user()->hasRole(get_post_type(), 'delete', true)))
-              <button type="button"
-                class="btn btn-sm btn-warning dropdown-toggle dropdown-toggle-split d-inline-flex align-items-center justify-content-center"
-                data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" title="Opsi lainnya">
-                <span class="sr-only">Toggle Dropdown</span>
-              </button>
-              <div class="dropdown-menu dropdown-menu-right filter-dropdown-menu">
-                <button type="button" class="dropdown-item" data-toggle="modal" data-target="#filter-modal">
-                  <i class="fas fa-filter text-warning mr-2"></i> Filter Data
-                </button>
-                <div class="dropdown-divider my-1"></div>
-                <button type="button" class="dropdown-item text-danger delete-all-item" data-toggle="modal"
-                  data-target="#modal-delete-all" title="Hapus semua data modul ini">
-                  <i class="fas fa-trash-alt mr-2"></i> Hapus Semua Data
-                </button>
-              </div>
+      <div class="tnt-aksi">
+        @if($module->web->index)<a href="{{ url($module->name) }}" target="_blank" rel="noopener" class="tnt-tombol"><i class="fa fa-external-link" aria-hidden="true"></i> Lihat di web</a>@endif
+        @if($module->form->category && ($saya->isAdmin() || !$saya->hasRole('category' . $module->name, 'index', true)))<a wire:navigate href="{{ route($tipe . '.category') }}" class="tnt-tombol"><i class="fa fa-folder-o" aria-hidden="true"></i> Kategori</a>@endif
+        <div class="dropdown">
+          <button type="button" class="tnt-tombol tnt-tombol--ikon" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Tindakan lain"><i class="fa fa-ellipsis-h" aria-hidden="true"></i></button>
+          <div class="dropdown-menu dropdown-menu-right">
+            <button type="button" class="dropdown-item" onclick="window.printFilteredPosts()"><i class="fa fa-print" aria-hidden="true"></i> Cetak daftar ini</button>
+            @if(!empty($module->guide))<button type="button" class="dropdown-item" data-toggle="modal" data-target="#guideModal"><i class="fa fa-question-circle-o" aria-hidden="true"></i> Panduan modul</button>@endif
+            @if($saya->isAdmin() && need_sync_dummy())<button type="button" class="dropdown-item btn-sync-dummy"><i class="fa fa-refresh" aria-hidden="true"></i> Sinkron data contoh</button>@endif
+            @if($bolehHapus)
+              <button type="button" class="dropdown-item d-none" id="btn-restore-all-trigger" data-toggle="modal" data-target="#modal-restore-all"><i class="fa fa-undo" aria-hidden="true"></i> Pulihkan semua</button>
+              <button type="button" class="dropdown-item bahaya" data-toggle="modal" data-target="#modal-delete-all"><i class="fa fa-trash-o" aria-hidden="true"></i> Hapus semua…</button>
             @endif
           </div>
         </div>
+        @if(Route::has($tipe . '.create') && $boleh('create'))<a wire:navigate href="{{ route($tipe . '.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Tambah {{ $module->title }}</a>@endif
       </div>
-      <style>
-        .filter-action-group {
-          background: linear-gradient(135deg, #ffc107 0%, #d39e00 100%);
-          border-radius: 8px;
-          box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
-        }
-
-        .filter-action-group>.btn-warning {
-          background: transparent !important;
-          color: #212529 !important;
-          box-shadow: none !important;
-          margin-right: 0 !important;
-          transition: background-color 0.2s ease;
-        }
-
-        .filter-action-group>.btn-warning:hover,
-        .filter-action-group>.btn-warning:focus {
-          background: rgba(0, 0, 0, 0.07) !important;
-        }
-
-        .filter-action-group>.dropdown-toggle-split {
-          margin-left: 0 !important;
-          border-left: 1px solid rgba(0, 0, 0, 0.14) !important;
-          padding-left: 0.5rem !important;
-          padding-right: 0.5rem !important;
-        }
-
-        .filter-dropdown-menu {
-          border-radius: 10px !important;
-          padding: 6px !important;
-          min-width: 195px;
-          border: 1px solid rgba(0, 0, 0, 0.08) !important;
-          box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12) !important;
-          margin-top: 6px !important;
-        }
-
-        .filter-dropdown-menu .dropdown-item {
-          border-radius: 6px !important;
-          padding: 8px 12px !important;
-          font-size: 13px;
-          font-weight: 500;
-          cursor: pointer;
-          display: flex;
-          align-items: center;
-          transition: background-color 0.15s ease;
-        }
-
-        .filter-dropdown-menu .dropdown-item.delete-all-item:hover,
-        .filter-dropdown-menu .dropdown-item.delete-all-item:focus {
-          background-color: #fff5f5 !important;
-          color: #dc3545 !important;
-        }
-      </style>
-      <style>
-        .dataTables_wrapper {
-          background: rgba(255, 255, 255, 0.3) !important;
-          backdrop-filter: blur(12px) !important;
-          -webkit-backdrop-filter: blur(12px) !important;
-          padding: 15px;
-          border-radius: 12px;
-          box-shadow: 0 8px 32px rgba(0, 0, 0, 0.05);
-          position: relative;
-          z-index: 1;
-        }
-
-        table.dataTable {
-          background: transparent !important;
-        }
-
-        table.dataTable tbody tr {
-          background-color: rgba(255, 255, 255, 0.2) !important;
-        }
-
-        table.dataTable tbody tr.odd {
-          background-color: rgba(255, 255, 255, 0.4) !important;
-        }
-
-        table.dataTable tbody tr:hover {
-          background-color: rgba(255, 255, 255, 0.6) !important;
-        }
-
-        table.dataTable tbody td,
-        table.dataTable thead th {
-          background-color: transparent !important;
-          border-color: rgba(0, 0, 0, 0.05) !important;
-        }
-
-        table.dataTable thead {
-          background: rgba(255, 255, 255, 0.5) !important;
-        }
-
-        table.dataTable tfoot {
-          background: rgba(248, 250, 252, 0.85) !important;
-          border-top: 2px solid #cbd5e1 !important;
-        }
-
-        table.dataTable tfoot th {
-          background-color: transparent !important;
-          border-color: rgba(0, 0, 0, 0.05) !important;
-        }
-
-        .dt-summary-box {
-          transition: all 0.2s ease-in-out;
-        }
-
-        .dt-summary-box:hover {
-          border-color: #94a3b8 !important;
-          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.08), 0 2px 4px -1px rgba(0, 0, 0, 0.04) !important;
-        }
-
-        @media (max-width: 767.98px) {
-          .dt-summary-box {
-            min-width: 100px !important;
-            font-size: 10px !important;
-            padding: 4px 6px !important;
-          }
-        }
-      </style>
-      <table class="display table table-hover table-bordered datatable table-striped" style="width:100%;">
-        <thead style="text-transform:uppercase;color:#444;font-size:small; background: rgba(255, 255, 255, 0.4);">
+    </div>
+    @include('cms::backend.layout.error')
+    <div class="tnt-kotak">
+      <div class="tnt-tab" role="group" aria-label="Status">
+        @foreach([
+          '' => ['Semua', 'semua', 'fa-list-ul', '#2563eb', 'Semua data, baik yang sudah terbit maupun masih draf. Yang ada di Sampah tidak termasuk.'],
+          'publish' => ['Terbit', 'publish', 'fa-check-circle', '#15803d', 'Data yang sudah tampil di website dan bisa dilihat pengunjung.'],
+          'draft' => ['Draf', 'draft', 'fa-pencil-square-o', '#a16207', 'Data yang masih disiapkan. Belum tampil di website.'],
+          'disematkan' => ['Disematkan', 'disematkan', 'fa-thumb-tack', '#c2410c', 'Data yang diutamakan. Aktifkan sematan di halaman edit.'],
+          'sampah' => ['Sampah', 'sampah', 'fa-trash-o', '#b42318', 'Data yang dihapus. Tidak tampil di website, tetapi masih bisa dipulihkan.'],
+        ] as $nilai => [$nama, $hitung, $ikon, $warna, $maksud])
+          <button type="button" data-status="{{ $nilai }}" data-maksud="{{ $maksud }}" aria-description="{{ $maksud }}" aria-pressed="{{ $nilai === '' ? 'true' : 'false' }}"><i class="fa {{ $ikon }}" style="color:{{ $warna }}" aria-hidden="true"></i> {{ $nama }}<b data-hitung="{{ $hitung }}">…</b></button>
+        @endforeach
+      </div>
+      <p class="pos-maksud tnt-redup" id="pos-maksud"></p>
+      @include('cms::backend.posts.filter')
+      <div class="bulkaction pos-massal" role="status">
+        <div>
+          <b><span id="bulk-selected-count">0</span> dipilih</b>
+          <select id="bulkAction" class="d-none" aria-hidden="true" tabindex="-1"><option value=""></option><option value="delete"></option><option value="draft"></option><option value="publish"></option></select>
+          <button type="button" id="applyAction" class="d-none" tabindex="-1"></button>
+          @if($boleh('update'))
+            <button type="button" class="tnt-tombol" data-massal="publish"><i class="fa fa-check-circle" aria-hidden="true"></i> <span>Terbitkan</span></button>
+            <button type="button" class="tnt-tombol" data-massal="draft"><i class="fa fa-pencil-square-o" aria-hidden="true"></i> <span>Jadikan draf</span></button>
+          @endif
+          @if($bolehHapus)<button type="button" class="tnt-tombol" data-massal="delete" style="color:#b42318"><i class="fa fa-trash-o" aria-hidden="true"></i> <span>Hapus</span></button>@endif
+          <button type="button" id="clearSelection" class="tnt-tautan">Batal pilih</button>
+        </div>
+      </div>
+      <table class="datatable pos-tabel" style="width:100%">
+        <thead>
           <tr>
-            <th style="width:10px;vertical-align: middle">
-              <div class="animated-checkbox">
-                <label>
-                  <input type="checkbox" id="select-all">
-                  <span class="label-text"></span>
-                </label>
-              </div>
+            <th style="width:18px">
+              <input type="checkbox" id="select-all" aria-label="Pilih semua di halaman ini">
             </th>
             @if(current_module()->web->sortable ?? false)
-              <th style="width:10px;vertical-align: middle" title="Tarik &amp; Lepas untuk mengubah urutan"><i
+              <th style="width:18px" title="Tarik &amp; Lepas untuk mengubah urutan"><i
                   class="fa fa-sort-amount-up"></i></th>
             @endif
             @if(isset(current_module()->datatable?->index_column) && current_module()->datatable?->index_column == true)
-              <th style="width:10px;vertical-align: middle">#</th>
+              <th style="width:18px">#</th>
             @endif
             @if(current_module()->form->thumbnail)
-              <th style="width:55px;vertical-align: middle;">Gambar</th>
+              <th style="width:52px">Gambar</th>
             @endif
             <th style="vertical-align: middle">{{current_module()->datatable->data_title}}</th>
             @if($parent = current_module()->form->post_parent)
@@ -347,15 +102,15 @@
             @endif
             @if((isset(current_module()->datatable?->timestamps) && current_module()->datatable?->timestamps) || !isset(current_module()->datatable?->timestamps))
 
-              <th style="width:60px;vertical-align: middle">Dibuat</th>
+              <th style="width:110px">Dibuat</th>
 
-              <th style="width:60px;vertical-align: middle">Diubah</th>
+              <th style="width:110px">Diubah</th>
             @endif
             @if(current_module()->web->detail)
-              <th style="width:30px;vertical-align: middle">Hits</th>
+              <th style="width:60px">Dilihat</th>
             @endif
-            <th style="width:30px;vertical-align: middle">Status</th>
-            <th style="width:40px;vertical-align: middle">Aksi</th>
+            <th style="width:90px">Status</th>
+            <th style="width:110px"><span class="sr-only">Aksi</span></th>
           </tr>
         </thead>
 
@@ -461,15 +216,8 @@
         @endif
 
       </table>
-
-
-
     </div>
-    <br>
-    <br>
-
   </div>
-  @include('cms::backend.posts.filter')
   @include('cms::backend.posts.datatable')
   @include('cms::backend.posts.delete_all_modal')
   @include('cms::backend.posts.restore_all_modal')
@@ -715,7 +463,38 @@
         var selectedPostIds = new Set();
         window.selectedPostIds = selectedPostIds;
 
+        // Keadaan tiap baris yang pernah tampil, supaya pilihan di halaman lain tetap dikenali
+        var keadaan = {};
+        function bisaDiproses(aksi) {
+          return Array.from(selectedPostIds).filter(function (id) {
+            var k = keadaan[id];
+            if (aksi === 'delete' || !k) return true;
+            return k.status !== aksi && !(aksi === 'publish' && k.tanpaJudul);
+          });
+        }
+        function perbaruiTombolMassal() {
+          var diSampah = $('#status').val() === 'sampah', total = selectedPostIds.size;
+          var teks = diSampah
+            ? { publish: 'Pulihkan & terbitkan', draft: 'Pulihkan ke draf', delete: 'Hapus permanen' }
+            : { publish: 'Terbitkan', draft: 'Jadikan draf', delete: 'Hapus' };
+          $('[data-massal]').each(function () {
+            var aksi = this.dataset.massal, bisa = bisaDiproses(aksi).length, alasan = '';
+            if (total && !bisa) {
+              var adaTanpaJudul = aksi === 'publish' && Array.from(selectedPostIds).some(function (id) { return keadaan[id] && keadaan[id].tanpaJudul && keadaan[id].status !== 'publish'; });
+              alasan = adaTanpaJudul ? 'Isi judulnya dulu sebelum diterbitkan' : (aksi === 'publish' ? 'Semua yang dipilih sudah terbit' : 'Semua yang dipilih sudah draf');
+            } else if (bisa < total) {
+              alasan = 'Hanya berlaku untuk ' + bisa + ' dari ' + total + ' data yang dipilih';
+            }
+            $(this).prop('disabled', !bisa).attr('title', alasan || null)
+              .find('span').text(teks[aksi] + (bisa && bisa < total ? ' (' + bisa + ')' : ''));
+          });
+        }
+
         function updateCheckboxUI() {
+          $('.dt-checkbox').each(function () {
+            keadaan[this.value] = { status: this.dataset.keadaan, tanpaJudul: 'tanpaJudul' in this.dataset };
+          });
+          perbaruiTombolMassal();
           var totalSelected = selectedPostIds.size;
           $('#bulk-selected-count').text(totalSelected);
 
@@ -731,9 +510,9 @@
             pageCheckboxes.each(function () {
               var val = $(this).val();
               if (selectedPostIds.has(val)) {
-                $(this).prop('checked', true);
+                $(this).prop('checked', true).closest('tr').addClass('dipilih');
               } else {
-                $(this).prop('checked', false);
+                $(this).prop('checked', false).closest('tr').removeClass('dipilih');
                 allChecked = false;
               }
             });
@@ -1077,8 +856,9 @@
 
         // Eksekusi Bulk Action (termasuk item dari page lain)
         $('#applyAction').click(function () {
-          var selectedIds = Array.from(selectedPostIds);
           var action = $('#bulkAction').val();
+          var selectedIds = bisaDiproses(action);
+          var dilewati = selectedPostIds.size - selectedIds.length;
 
           if (selectedIds.length === 0) {
             if (typeof swal === 'function') {
@@ -1098,26 +878,26 @@
             return;
           }
 
-          var actionLabel = action === 'delete' ? 'Hapus' : (action === 'draft' ? 'Jadikan Draft' : 'Publikasikan');
+          var diSampah = $('#status').val() === 'sampah';
+          var actionLabel = action === 'delete' ? (diSampah ? 'Hapus permanen' : 'Hapus') : ((diSampah ? 'Pulihkan dan ' : '') + (action === 'draft' ? 'jadikan draf' : 'terbitkan'));
+          actionLabel = actionLabel.charAt(0).toUpperCase() + actionLabel.slice(1);
 
           swal(
             {
               title: actionLabel + " " + selectedIds.length + " data terpilih?",
-              text: "Tindakan akan diterapkan pada " + selectedIds.length + " data yang dipilih (termasuk dari halaman lain).",
+              text: (action === 'delete' ? (diSampah ? "Data tidak bisa dikembalikan lagi. " : "Data dipindahkan ke Sampah dan masih bisa dipulihkan. ") : "") + (dilewati ? dilewati + " data lain yang dipilih dilewati karena tidak perlu diubah atau belum berjudul." : "Termasuk yang dipilih di halaman lain."),
               type: "warning",
               showCancelButton: true,
-              confirmButtonText: "Iya, Lakukan!",
-              cancelButtonText: "Tidak, Batalkan!",
+              confirmButtonText: "Ya, lanjutkan",
+              cancelButtonText: "Batal",
               closeOnConfirm: true,
-              closeOnCancel: false,
+              closeOnCancel: true,
             },
             function (isConfirm) {
               if (isConfirm) {
                 setTimeout(function () {
                   startBulkActionBatch(selectedIds, action);
                 }, 150);
-              } else {
-                swal("Dibatalkan", "Tindakan dibatalkan", "error");
               }
             }
           );
@@ -1140,7 +920,7 @@
             postData.user_id = $("#user_id").val();
             postData.from_date = $("#from_date").val();
             postData.to_date = $("#to_date").val();
-            postData.search = $("input[type=search]").val();
+            postData.search = $("#pos-cari").val();
             @if(current_module()->form->post_parent)
               postData.parent_id = $("#parent_id").val();
             @endif
@@ -1150,10 +930,11 @@
             @if(current_module()->form->tag)
               postData.tag_id = $("#tag_id").val();
             @endif
-            @if(config('modules.multisite_enabled') && is_main_domain())
-              postData.tenant_id = $("#tenant_id").val();
-            @endif
-                  }
+          }
+          // Website yang dipilih selalu dikirim: "semua data" berarti semua data di website itu
+          @if(config('modules.multisite_enabled') && is_main_domain())
+            postData.tenant_id = $("#tenant_id").val();
+          @endif
           return postData;
         }
 
@@ -1446,42 +1227,30 @@
       });
 
 
-      function toggleTrashRestoreButton() {
-        var isTrashedFilter = ($('#status').val() === 'sampah');
-        var $restoreBtn = $('#btn-restore-all-trigger');
-        if ($restoreBtn.length) {
-          $restoreBtn.toggleClass('d-none', !isTrashedFilter).toggleClass('d-inline-flex', isTrashedFilter);
-        }
-      }
-
-      window.filterStatusCard = function (status) {
-        @if(config('modules.multisite_enabled') && is_main_domain())
-          if ($('#tenant_id').length && !$('#tenant_id').val()) {
-            $('#filter-modal').modal('show');
-            if (typeof swal === 'function') {
-              swal("Perhatian", "Silakan pilih domain tenant terlebih dahulu pada filter!", "info");
-            }
-            return;
-          }
-        @endif
-        $('#status').val(status).trigger('change');
-        toggleTrashRestoreButton();
-      };
-
       $(document).ready(function () {
-        $(document).on('change', '#status, #tenant_id', toggleTrashRestoreButton);
-        toggleTrashRestoreButton();
+        $('.datatable').on('xhr.dt', function (e, settings, json) {
+          if (!json || !json.counts) return;
+          Object.keys(json.counts).forEach(function (k) {
+            $('[data-hitung="' + k + '"]').text(Number(json.counts[k]).toLocaleString('id-ID'));
+          });
+        });
 
-        $('.datatable').on('xhr.dt', function (e, settings, json, xhr) {
-          toggleTrashRestoreButton();
-          if (json && json.counts) {
-            $('#count-publish').text(json.counts.publish);
-            $('#count-draft').text(json.counts.draft);
-            $('#count-trash').text(json.counts.trash);
-            if ($('#count-category').length) {
-              $('#count-category').text(json.counts.category);
-            }
-          }
+        // Penjelasan tiap tab saat disorot; di layar sentuh tampil sebagai teks di bawah tab
+        $('[data-status]').tooltip({ title: function () { return this.dataset.maksud; }, trigger: 'hover', placement: 'bottom', container: 'body', boundary: 'window' })
+          .on('click', function () { $(this).tooltip('hide'); });
+
+        // Tindakan massal: tombol langsung, konfirmasinya tetap di #applyAction
+        $('[data-massal]').on('click', function () {
+          $('#bulkAction').val($(this).data('massal'));
+          $('#applyAction').trigger('click');
+        });
+        $('#modal-delete-all').on('show.bs.modal', function () {
+          var $web = $('#tenant_id');
+          if (!$web.length) return;
+          var nama = $web.val() ? $web.find('option:selected').text() : 'SEMUA website';
+          var $ket = $('#pos-cakupan');
+          if (!$ket.length) $ket = $('<div id="pos-cakupan" class="alert alert-danger py-2 px-3 mb-3"></div>').prependTo('#delete-all-form-view');
+          $ket.text('Berlaku untuk: ' + nama);
         });
 
         $('#guideModal').on('hidden.bs.modal', function () {
@@ -1505,7 +1274,7 @@
         var params = {
           _token: "{{ csrf_token() }}",
           type: "{{ get_post_type() }}",
-          search: $('input[type=search]').val() || '',
+          search: $('#pos-cari').val() || '',
           status: $('#status').val() || '',
           category_id: $('#category_id').val() || '',
           tag_id: $('#tag_id').val() || '',
@@ -1531,26 +1300,6 @@
         document.body.removeChild(form);
       };
 
-      // Counter effect
-      document.addEventListener('DOMContentLoaded', function () {
-        const counters = document.querySelectorAll('.counter-effect');
-        counters.forEach(counter => {
-          const updateCount = () => {
-            const target = +counter.getAttribute('data-target');
-            const count = +counter.innerText;
-            const speed = 20;
-            const inc = target / speed;
-
-            if (count < target) {
-              counter.innerText = Math.ceil(count + inc);
-              setTimeout(updateCount, 40);
-            } else {
-              counter.innerText = target;
-            }
-          };
-          updateCount();
-        });
-      });
     </script>
     {{datatable_asset('js')}}
     @include('cms::backend.layout.js')

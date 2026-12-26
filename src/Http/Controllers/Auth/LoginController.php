@@ -34,6 +34,7 @@ class LoginController extends Controller
         DB::table('one_time_tokens')->where('token', $token)->delete(); // Token hanya sekali pakai
 
         $request->session()->regenerate();
+        $request->session()->put('masuk_lewat_tautan', $user->id);
         $user->update([
             'last_login_at' => now(),
             'last_login_ip' => get_client_ip(),

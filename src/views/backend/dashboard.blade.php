@@ -1,4 +1,112 @@
 @extends('cms::backend.layout.app', ['title' => 'Dashboard'])
+@include('cms::backend.tenants.style')
+@push('styles')
+<style>
+    .dsb > * + * { margin-top: 20px; }
+    .dsb .tnt-atas { margin-bottom: 0; }
+    .dsb-kepala { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--tnt-garis); }
+    .dsb-kepala h2, .dsb-sub { margin: 0; font-size: 16px; font-weight: 700; }
+    .dsb-nama { display: flex; gap: 12px; align-items: center; min-width: 0; }
+    .dsb-nama > i { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: var(--l); color: var(--w); font-size: 17px; }
+    .dsb-saring { display: flex; flex-wrap: wrap; gap: 8px; }
+    .dsb-saring .tnt-isian { width: auto; max-width: 100%; }
+    .dsb-isi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; padding: 16px 20px 20px; }
+    .dsb { --w: #64748b; --l: #eef2f6; }
+    .dsb-w0 { --w: #2563eb; --l: #eaf1fe; }
+    .dsb-isi a { display: flex; gap: 14px; align-items: center; min-width: 0; padding: 14px 16px; border-radius: 10px; background: var(--l); color: var(--tnt-teks); text-decoration: none; transition: box-shadow .15s; }
+    .dsb-w1 { --w: #15803d; --l: #e7f6ec; }
+    .dsb-w2 { --w: #c2410c; --l: #fef0e6; }
+    .dsb-w3 { --w: #7c3aed; --l: #f2ecfe; }
+    .dsb-w4 { --w: #be185d; --l: #fdebf3; }
+    .dsb-w5 { --w: #0f766e; --l: #e3f6f4; }
+    .dsb-w6 { --w: #a16207; --l: #fdf5da; }
+    .dsb-w7 { --w: #0369a1; --l: #e4f4fd; }
+    .dsb-isi a:hover, .dsb-isi a:focus-visible { box-shadow: inset 0 0 0 2px var(--w); }
+    .dsb-isi i { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; background: var(--w); color: #fff; font-size: 19px; }
+    .dsb-isi span { min-width: 0; overflow-wrap: anywhere; }
+    .dsb-isi b { display: block; font-size: 22px; line-height: 1.25; }
+    .dsb-isi .tnt-redup { color: #475569; }
+    .dsb-polling { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; padding: 16px 20px 20px; }
+    .dsb-polling article { padding: 16px; border: 1px solid var(--tnt-garis); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
+    .dsb-polling article:hover { border-color: #94a3b8; box-shadow: 0 8px 22px rgba(15, 23, 42, .08); }
+    .dsb-polling h3 { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+    .dsb-polling h3 a { color: inherit; } .dsb-polling h3 a:hover { color: var(--tnt-utama); }
+    .dsb-polling p { margin: 4px 0 14px; } .dsb-polling p strong { color: var(--tnt-teks); }
+    .dsb-baru { list-style: none; margin: 0; padding: 8px; }
+    .dsb-baru li { position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr) minmax(0, 200px) 130px 76px 16px; gap: 4px 16px; align-items: center; padding: 11px 12px; border-radius: 10px; transition: background-color .15s; }
+    .dsb-baru li + li::before { content: ""; position: absolute; top: 0; left: 70px; right: 12px; border-top: 1px solid var(--tnt-garis); }
+    .dsb-ikon { display: flex; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 10px; background: var(--l); color: var(--w); font-size: 17px; transition: background-color .15s, color .15s; }
+    .dsb-baru .judul { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--tnt-teks); font-weight: 600; overflow-wrap: anywhere; text-decoration: none; }
+    .dsb-baru a.judul::after { content: ""; position: absolute; inset: 0; border-radius: 10px; }
+    .dsb-baru a.judul:focus-visible { outline: 0; }
+    .dsb-baru a.judul:focus-visible::after { box-shadow: inset 0 0 0 2px var(--w); }
+    .dsb-baru .siapa { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .dsb-baru .panah { color: var(--w); opacity: 0; transform: translateX(-6px); transition: opacity .15s, transform .15s; }
+    .dsb-baru li:hover, .dsb-baru li:focus-within { background: var(--l); }
+    .dsb-baru li:hover::before, .dsb-baru li:hover + li::before, .dsb-baru li:focus-within::before, .dsb-baru li:focus-within + li::before { border-color: transparent; }
+    .dsb-baru li:hover .dsb-ikon, .dsb-baru li:focus-within .dsb-ikon { background: var(--w); color: #fff; }
+    .dsb-baru li:hover .judul, .dsb-baru li:focus-within .judul { color: var(--w); }
+    .dsb-baru li:hover .tnt-redup { color: #475569; }
+    .dsb-baru li:hover .panah, .dsb-baru li:focus-within .panah { opacity: 1; transform: none; }
+    @media (prefers-reduced-motion: reduce) { .dsb-baru * , .dsb-baru li { transition: none !important; } }
+    @media (max-width: 991px) {
+        .dsb-baru li { grid-template-columns: 42px minmax(0, 1fr) auto; gap: 2px 12px; }
+        .dsb-baru .dsb-ikon { grid-row: 1 / span 2; align-self: start; }
+        .dsb-baru .siapa { grid-column: 2 / -1; grid-row: 2; max-width: 55%; }
+        .dsb-baru .kapan { grid-column: 2 / -1; grid-row: 2; justify-self: end; }
+        .dsb-baru .cap { grid-column: 3; grid-row: 1; align-self: start; }
+        .dsb-baru .panah { display: none; }
+    }
+    .dsb-angka { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--tnt-garis); }
+    .dsb-angka > div { padding: 18px 20px; border-left: 1px solid var(--tnt-garis); }
+    .dsb-angka > div:first-child { border-left: 0; }
+    .dsb-angka b { display: block; margin: 2px 0; font-size: 26px; line-height: 1.25; }
+    .dsb-naik { color: #17683a; font-weight: 600; } .dsb-turun { color: #a92019; font-weight: 600; }
+    .dsb-titik { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #cbd5e1; }
+    .dsb-titik.nyala { background: #22946a; }
+    .dsb-grafik { display: grid; grid-template-columns: minmax(0, 1fr) 320px; border-bottom: 1px solid var(--tnt-garis); }
+    .dsb-grafik > div { min-width: 0; padding: 18px 20px; }
+    .dsb-grafik > div + div { border-left: 1px solid var(--tnt-garis); }
+    .dsb-kanvas { position: relative; height: 300px; margin-top: 10px; }
+    .dsb-judul { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; justify-content: space-between; }
+    .dsb-legenda { display: flex; gap: 16px; font-size: 13px; }
+    .dsb-legenda span::before { content: ""; display: inline-block; width: 14px; height: 3px; margin-right: 6px; border-radius: 2px; background: var(--w); vertical-align: middle; }
+    .dsb-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 8px 0; }
+    .dsb-baris > :first-child { overflow-wrap: anywhere; }
+    .dsb-baris > .n { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+    .dsb-pita { grid-column: 1 / -1; height: 5px; border-radius: 0 4px 4px 0; background: #eef2f6; overflow: hidden; }
+    .dsb-pita i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: #2a78d6; }
+    .dsb-dua { columns: 2 340px; column-gap: 40px; }
+    .dsb-dua .dsb-baris { break-inside: avoid; }
+    .dsb-panel { padding: 8px 20px 16px; }
+    .dsb .tnt-tab button { flex: none; padding: 13px 12px 11px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--tnt-redup); font-weight: 600; cursor: pointer; white-space: nowrap; }
+    .dsb .tnt-tab button:hover { color: var(--tnt-teks); }
+    .dsb .tnt-tab button[aria-selected=true] { color: var(--tnt-teks); border-bottom-color: var(--tnt-utama); }
+    .dsb-gulung { overflow-x: auto; margin: 0 -20px -16px; }
+    .dsb-gulung .tnt-tabel th:first-child, .dsb-gulung .tnt-tabel td:first-child { padding-left: 20px; }
+    .dsb-gulung .tnt-tabel td { overflow-wrap: anywhere; }
+    .dsb-muat { min-height: 420px; display: flex; align-items: center; justify-content: center; }
+    .dsb-redup { opacity: .5; pointer-events: none; }
+    @media (max-width: 1199px) {
+        .dsb-angka { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--tnt-garis); }
+        .dsb-angka > div { grid-column: span 2; border: 0; background: #fff; }
+        .dsb-angka > div:nth-child(-n+2) { grid-column: span 3; }
+        .dsb-grafik { grid-template-columns: minmax(0, 1fr); }
+        .dsb-grafik > div + div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0 32px; border-left: 0; border-top: 1px solid var(--tnt-garis); }
+    }
+    @media (max-width: 575px) {
+        .dsb-angka { grid-template-columns: 1fr 1fr; }
+        .dsb-angka > div, .dsb-angka > div:nth-child(2) { grid-column: auto; padding: 14px 16px; }
+        .dsb-angka b { font-size: 21px; }
+        .dsb-angka > div:first-child { grid-column: 1 / -1; }
+        .dsb-isi { grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; }
+        .dsb-isi a { gap: 10px; padding: 12px 10px; }
+        .dsb-isi i { width: 36px; height: 36px; font-size: 16px; }
+        .dsb-kanvas { height: 230px; }
+        .dsb-saring, .dsb-saring .tnt-isian { width: 100%; }
+    }
+</style>
+@endpush
 @section('content')
   @if(is_main_domain() && auth()->user()->isAdmin() && ($cmsBaru = \Leazycms\Web\Support\CmsVersion::available()))
     <div class="alert alert-warning" role="status">
@@ -7,362 +115,151 @@
       <div class="mt-2">Cadangkan situs dan database dulu, lalu jalankan di server: <code>php artisan cms:update</code></div>
     </div>
   @endif
-  <div class="row">
-    <div class="col-lg-12 mb-3">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <h3 style="font-weight:normal; margin: 0;">
-          <i class="fa fa-dashboard"></i> Dashboard
-        </h3>
-
-        @auth
-          @php
-            $hour = date('H');
-            if ($hour < 11) {
-              $greeting = 'Selamat Pagi';
-              $icon = 'fa-sun-o text-warning';
-            } elseif ($hour < 15) {
-              $greeting = 'Selamat Siang';
-              $icon = 'fa-sun-o text-warning';
-            } elseif ($hour < 18) {
-              $greeting = 'Selamat Sore';
-              $icon = 'fa-cloud text-info';
-            } else {
-              $greeting = 'Selamat Malam';
-              $icon = 'fa-moon-o text-primary';
-            }
-            $loginAt = auth()->user()->last_login_at ? auth()->user()->last_login_at->timestamp : time();
-            $diffSeconds = max(0, time() - $loginAt);
-          @endphp
-          <style>
-            .dashboard-greeting {
-              font-size: 13px;
-              background: white;
-              color: #333;
-              padding: 8px 20px;
-              border-radius: 50px;
-              box-shadow: 0 2px 15px rgba(0, 0, 0, 0.05);
-              display: flex;
-              align-items: center;
-              gap: 12px;
-              border: 1px solid #eee;
-            }
-
-            .dashboard-greeting .separator {
-              opacity: 0.3;
-            }
-
-            @media (max-width: 768px) {
-              .dashboard-greeting {
-                border-radius: 15px;
-                padding: 15px;
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 8px;
-                width: 100%;
-              }
-
-              .dashboard-greeting .separator {
-                display: none;
-              }
-            }
-          </style>
-          <div class="dashboard-greeting">
-            <span><i class="fa {{ $icon }}"></i> {{ $greeting }}, <strong>{{ auth()->user()->name }}</strong>!</span>
-            <span class="separator">|</span>
-
-            <span title="Durasi sesi aktif" class="text-success">
-              <i class="fa fa-user-clock"></i> Sesi Aktif: <strong id="session-duration"
-                data-diff="{{ $diffSeconds }}">00:00:00</strong>
-            </span>
-            <span class="separator">|</span>
-            <span class="text-muted"><i class="fa fa-network-wired"></i> IP: {{ get_client_ip() ?? 'N/A' }}</span>
-          </div>
-        @endauth
+  @php
+    $saya = auth()->user();
+    $jam = (int) now()->format('G');
+    $sapa = $jam < 11 ? 'Selamat pagi' : ($jam < 15 ? 'Selamat siang' : ($jam < 18 ? 'Selamat sore' : 'Selamat malam'));
+    $angka = fn ($n) => number_format((float) $n, 0, ',', '.');
+    // Tiap modul memakai warna yang sama di kartu dan di daftar konten
+    $warna = collect($type)->pluck('name')->values()->flip()->map(fn ($i) => 'dsb-w' . $i % 8);
+    $bisaTambah = collect($type)->filter(fn ($m) => in_array('create', (array) $m->route) && Route::has($m->name . '.create') && ($saya->isAdmin() || !$saya->hasRole($m->name, 'create', true)));
+  @endphp
+  <div class="tnt dsb">
+    <div class="tnt-atas">
+      <div>
+        <h1>{{ $sapa }}, {{ $saya->name }}</h1>
+        <span class="tnt-redup">{{ now()->locale('id')->translatedFormat('l, j F Y') }}@if($saya->last_login_at). Terakhir masuk {{ $saya->last_login_at->locale('id')->diffForHumans() }}{{ $saya->last_login_ip ? ' dari ' . $saya->last_login_ip : '' }}@endif</span>
       </div>
-    </div>
-    <div class="col-lg-12">
-
-      <div class="row">
-        @php
-          $cardColors = [
-            ['bg' => 'linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%)'], // Blue
-            ['bg' => 'linear-gradient(135deg, #198754 0%, #146c43 100%)'], // Green
-            ['bg' => 'linear-gradient(135deg, #6f42c1 0%, #59359a 100%)'], // Purple
-            ['bg' => 'linear-gradient(135deg, #fd7e14 0%, #e85d04 100%)'], // Orange
-            ['bg' => 'linear-gradient(135deg, #d63384 0%, #a10b54 100%)'], // Pink
-            ['bg' => 'linear-gradient(135deg, #0dcaf0 0%, #087990 100%)'], // Cyan
-            ['bg' => 'linear-gradient(135deg, #dc3545 0%, #b02a37 100%)'], // Red
-            ['bg' => 'linear-gradient(135deg, #20c997 0%, #178a68 100%)'], // Teal
-            ['bg' => 'linear-gradient(135deg, #6610f2 0%, #520dc2 100%)'], // Indigo
-            ['bg' => 'linear-gradient(135deg, #d97706 0%, #b45309 100%)'], // Amber
-            ['bg' => 'linear-gradient(135deg, #495057 0%, #343a40 100%)'], // Dark Gray
-            ['bg' => 'linear-gradient(135deg, #e83e8c 0%, #c21a68 100%)'], // Hot Pink
-            ['bg' => 'linear-gradient(135deg, #087990 0%, #055160 100%)'], // Deep Cyan
-            ['bg' => 'linear-gradient(135deg, #b02a37 0%, #842029 100%)'], // Deep Red
-            ['bg' => 'linear-gradient(135deg, #146c43 0%, #0f5132 100%)'], // Deep Green
-            ['bg' => 'linear-gradient(135deg, #a0522d 0%, #8b4513 100%)'], // Saddle Brown
-            ['bg' => 'linear-gradient(135deg, #17a2b8 0%, #117a8b 100%)'], // Info Blue
-            ['bg' => 'linear-gradient(135deg, #d946ef 0%, #c026d3 100%)'], // Fuchsia
-            ['bg' => 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)'], // Light Blue
-            ['bg' => 'linear-gradient(135deg, #10b981 0%, #059669 100%)'], // Emerald Green
-          ];
-        @endphp
-        @foreach(collect($type ?? []) as $row)
-          @php
-            $color = $cardColors[$loop->index % count($cardColors)];
-          @endphp
-          <a wire:navigate href="{{Route::has($row->name) ? route($row->name) : null}}" title="Klik untuk selengkapnya"
-            class="pointer col-6 col-md-4 col-lg-3 mb-3">
-            <div
-              style="position: relative; overflow: hidden; background: {{ $color['bg'] }}; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; box-shadow: 0 4px 15px rgba(0,0,0,0.1); border: none; transition: all 0.2s;"
-              onmouseover="this.style.transform='translateY(-3px)'; this.style.boxShadow='0 8px 25px rgba(0,0,0,0.15)';"
-              onmouseout="this.style.transform='none'; this.style.boxShadow='0 4px 15px rgba(0,0,0,0.1)';">
-              <h4 class="counter-effect" data-target="{{$posts[$row->name] ?? '0'}}"
-                style="margin: 0; font-weight: bold; font-size: 26px; color: #ffffff; position: relative; z-index: 2;">0
-              </h4>
-              <p style="margin: 5px 0 0; font-size: 14px; color: rgba(255,255,255,0.85); position: relative; z-index: 2;">
-                {{$row->title}}
-              </p>
-
-              <i class="fa {{$row->icon}}"
-                style="position: absolute; right: -5px; bottom: -10px; font-size: 70px; color: rgba(255,255,255,0.2); z-index: 0; transform: rotate(-15deg);"></i>
+      <div class="tnt-aksi">
+        <a href="{{ url('/') }}" target="_blank" rel="noopener" class="tnt-tombol"><i class="fa fa-external-link" aria-hidden="true"></i> Lihat website</a>
+        @if($bisaTambah->isNotEmpty())
+          <div class="dropdown">
+            <button type="button" class="tnt-tombol tnt-tombol--utama" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fa fa-plus" aria-hidden="true"></i> Buat baru</button>
+            <div class="dropdown-menu dropdown-menu-right" style="max-height:60vh;overflow-y:auto">
+              @foreach($bisaTambah as $m)<a wire:navigate class="dropdown-item" href="{{ route($m->name . '.create') }}"><i class="fa {{ $m->icon }}" aria-hidden="true"></i> {{ $m->title }}</a>@endforeach
             </div>
-          </a>
-        @endforeach
+          </div>
+        @endif
       </div>
-
     </div>
-    @if(config('modules.view_stats'))
-      <div class="col-lg-12 mb-2">
-        @includeIf(config('modules.view_stats'))
-      </div>
+
+    @if(count($type))
+      <section class="tnt-kotak">
+        <div class="dsb-kepala">
+          <div class="dsb-nama dsb-w0"><i class="fa fa-th-large" aria-hidden="true"></i><h2>{{ $saya->isAdmin() ? 'Isi website' : 'Konten Anda' }}</h2></div>
+          @if($komentarTunggu)<a wire:navigate href="{{ route('comments', ['status' => 'draft']) }}" class="tnt-cap tnt-cap--suspended">{{ $angka($komentarTunggu) }} komentar belum ditampilkan</a>@endif
+        </div>
+        <div class="dsb-isi">
+          @foreach($type as $m)
+            <a wire:navigate class="{{ $warna[$m->name] }}" href="{{ Route::has($m->name) ? route($m->name) : route('panel.dashboard') }}"><i class="fa {{ $m->icon }}" aria-hidden="true"></i><span><b>{{ $angka($posts[$m->name] ?? 0) }}</b>{{ $m->title }}@if($draf[$m->name] ?? 0)<span class="tnt-redup d-block">{{ $angka($draf[$m->name]) }} draf</span>@endif</span></a>
+          @endforeach
+        </div>
+      </section>
     @endif
-    <div class="col-lg-12 mb-4">
-      <div class="card border-0 shadow-sm overflow-hidden"
-        style="border-radius: 14px; border: 1px solid #e2e8f0; background: #ffffff;">
-        <div class="card-header bg-white py-3 px-4 d-flex justify-content-between align-items-center flex-wrap gap-2"
-          style="border-bottom: 1px solid #f1f5f9;">
-          <div class="d-flex align-items-center gap-3">
-            <div class="d-inline-flex align-items-center justify-content-center rounded-circle"
-              style="width: 38px; height: 38px; background: rgba(13, 110, 253, 0.08); color: #0d6efd; font-size: 16px;">
-              <i class="fa fa-pencil-square-o"></i>
-            </div>
-            <div>
-              <h5 class="m-0 font-weight-bold" style="font-weight: 700; color: #0f172a; font-size: 15px;">5 Konten
-                Terakhir Dibuat</h5>
-              <small class="text-muted" style="font-size: 11px;">Aktivitas penulisan dan pembaruan konten terbaru oleh tim
-                editor.</small>
-            </div>
-          </div>
-          <div class="d-flex align-items-center gap-2">
-            <a href="{{ route('panel.dashboard') }}" class="btn btn-sm btn-light border text-secondary"
-              style="font-size: 11px; font-weight: 600; border-radius: 8px; padding: 5px 12px;" title="Refresh Data">
-              <i class="fa fa-refresh mr-1"></i> Refresh
-            </a>
-          </div>
+
+    @if(config('modules.view_stats'))
+      <div>@includeIf(config('modules.view_stats'))</div>
+    @endif
+
+    <section class="tnt-kotak" id="visitor-analytics-container" aria-label="Statistik pengunjung" aria-live="polite">
+      <div class="dsb-muat tnt-redup">Memuat statistik pengunjung…</div>
+    </section>
+
+    @if($polling->isNotEmpty())
+      <section class="tnt-kotak">
+        <div class="dsb-kepala"><div class="dsb-nama dsb-w2"><i class="fa fa-bar-chart" aria-hidden="true"></i><h2>Hasil polling</h2></div><a wire:navigate href="{{ route('polling') }}" class="tnt-tombol">Semua polling</a></div>
+        <div class="dsb-polling">
+          @foreach($polling as $p)
+            @php $suara = $p->options->sum('responses_count'); $akhir = $p->options->max('responses_max_created_at'); @endphp
+            <article>
+              <h3><a wire:navigate href="{{ route('polling.edit', $p->id) }}">{{ $p->title }}</a></h3>
+              <p class="tnt-redup">@if($suara)<strong>{{ $angka($suara) }}</strong> suara · terakhir {{ \Carbon\Carbon::parse($akhir)->locale('id')->diffForHumans() }}@else Belum ada suara @endif @if($p->relationLoaded('tenant') && $p->tenant)<br>{{ $p->tenant->domain }}@endif</p>
+              @include('cms::backend.polling.hasil')
+            </article>
+          @endforeach
         </div>
-        <div class="table-responsive">
-          <table class="table table-hover align-middle mb-0" style="font-size: 12px;">
-            <thead
-              style="background-color: #f8fafc; text-transform: uppercase; font-size: 11px; letter-spacing: 0.5px; color: #64748b;">
-              <tr>
-                <th style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0; width: 140px;">Waktu</th>
-                <th style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0; width: 130px;">Modul</th>
-                <th style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0;">Nama Data</th>
-                <th style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0; width: 100px; text-align: center;">Status
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              @forelse($latest as $row)
-                @php
-                  $modInfo = get_module($row->type);
-                  $icon = $modInfo->icon ?? 'fa-file-text-o';
-                @endphp
-                <tr style="transition: background-color 0.15s ease-in-out;">
-                  <td style="padding: 12px 16px; vertical-align: middle;">
-                    <span class="badge bg-light text-dark border"
-                      style="font-weight: 500; font-size: 11px; padding: 5px 8px; border-radius: 6px;"
-                      title="{{ $row->created_at->format('d M Y H:i') }}">
-                      <i class="fa fa-clock-o text-muted mr-1"></i> {{ $row->created_at->diffForHumans() }}
-                    </span>
-                  </td>
-                  <td style="padding: 12px 16px; vertical-align: middle;">
-                    <span class="d-inline-flex align-items-center gap-1 font-weight-bold"
-                      style="font-size: 11px; color: #334155; background: #f1f5f9; padding: 4px 10px; border-radius: 20px; border: 1px solid #e2e8f0;">
-                      <i class="fa {{ $icon }} text-primary mr-1"></i> {{ str($row->type)->headline() }}
-                    </span>
-                  </td>
-                  <td style="padding: 12px 16px; vertical-align: middle;">
-                    <span class="font-weight-bold text-decoration-none"
-                      style="font-weight: 600; color: #0f172a; text-decoration: none;"
-                      onmouseover="this.style.color='#0d6efd';" onmouseout="this.style.color='#0f172a';">
-                      {!! $row->title ?? '<i>Tidak Ada</i>' !!}
-                    </span>
-                    <br>
-                    @if(config('modules.multisite_enabled') && is_main_domain())
-                      <small class="text-muted"> <i class="fa fa-globe"></i> {{ $row->tenant?->domain ?? '-' }}</small> |
-                    @endif
-                    <small class="text-muted"><i class="fa fa-user"></i> {{ $row->user?->name ?? 'Admin' }}</small> <sup
-                      class="badge badge-default">({{ ucfirst($row->user->level) }})</sup></small>
-                  </td>
-                  <td style="padding: 12px 16px; vertical-align: middle; text-align: center;">
-                    @if($row->status == 'draft')
-                      <span class="badge"
-                        style="background-color: #fffbeb; color: #b45309; border: 1px solid #fde68a; padding: 5px 10px; border-radius: 20px; font-size: 10px; font-weight: 700;">
-                        <i class="fa fa-circle text-warning mr-1" style="font-size: 7px;"></i> Draft
-                      </span>
-                    @else
-                      <span class="badge"
-                        style="background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; padding: 5px 10px; border-radius: 20px; font-size: 10px; font-weight: 700;">
-                        <i class="fa fa-check-circle text-success mr-1"></i> Publish
-                      </span>
-                    @endif
-                  </td>
+      </section>
+    @endif
 
-                </tr>
-              @empty
-                <tr>
-                  <td colspan="6" class="text-center py-4 text-muted">
-                    <i class="fa fa-folder-open-o fa-2x mb-2 d-block opacity-50"></i>
-                    Belum ada konten yang dibuat.
-                  </td>
-                </tr>
-              @endforelse
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-
-
-    <div class="col-lg-12 mb-3">
-      <div id="visitor-analytics-container">
-        <div class="card border-0 shadow-sm p-4 text-center my-3"
-          style="border-radius: 12px; border: 1px solid #e2e8f0; background: #ffffff;">
-          <div class="py-4">
-            <div class="spinner-border text-primary mb-3" role="status" style="width: 2.2rem; height: 2.2rem;">
-              <span class="sr-only">Memuat statistik...</span>
-            </div>
-            <h6 class="font-weight-bold text-dark mb-1">Memuat Statistik Pengunjung...</h6>
-            <small class="text-muted">Sedang mengambil data analitik dan grafik pengunjung.</small>
-          </div>
-        </div>
-      </div>
-    </div>
+    <section class="tnt-kotak">
+      <div class="dsb-kepala"><div class="dsb-nama dsb-w3"><i class="fa fa-clock-o" aria-hidden="true"></i><h2>{{ $saya->isAdmin() ? 'Konten terbaru' : 'Konten terbaru Anda' }}</h2></div></div>
+      @if($latest->isEmpty())
+        <div class="tnt-kosong"><p class="mb-0">Belum ada konten.</p></div>
+      @else
+        <ul class="dsb-baru">
+          @foreach($latest as $row)
+            @php
+              $mod = get_module($row->type);
+              $ubah = $mod && Route::has($row->type . '.edit') && ($saya->isAdmin() || !$saya->hasRole($row->type, 'update', true));
+              $judul = trim(strip_tags((string) $row->title)) ?: 'Tanpa judul';
+              $asal = array_filter([$mod->title ?? Str::headline($row->type), $row->relationLoaded('tenant') ? $row->tenant?->domain : null]);
+            @endphp
+            <li class="{{ $warna[$row->type] ?? '' }}">
+              <span class="dsb-ikon"><i class="fa {{ $mod->icon ?? 'fa-file-text-o' }}" aria-hidden="true"></i></span>
+              <div>
+                @if($ubah)
+                  <a wire:navigate class="judul" href="{{ route($row->type . '.edit', $row->id) }}">{{ $judul }}</a>
+                @else
+                  <span class="judul">{{ $judul }}</span>
+                @endif
+                <span class="tnt-redup">{{ implode(' · ', $asal) }}</span>
+              </div>
+              <span class="siapa tnt-redup"><i class="fa fa-user-o" aria-hidden="true"></i> {{ $row->user?->name ?? 'Tidak diketahui' }}</span>
+              <span class="kapan tnt-redup" title="{{ $row->created_at?->locale('id')->translatedFormat('j F Y, H:i') }}">{{ $row->created_at?->locale('id')->diffForHumans() ?? '–' }}</span>
+              <span class="cap">
+                @if($row->status === 'publish')
+                  <span class="tnt-cap tnt-cap--active">Terbit</span>
+                @else
+                  <span class="tnt-cap {{ $row->status === 'draft' ? 'tnt-cap--suspended' : '' }}">{{ $row->status === 'draft' ? 'Draf' : Str::headline((string) $row->status) }}</span>
+                @endif
+              </span>
+              @if($ubah)<i class="fa fa-chevron-right panah" aria-hidden="true"></i>@endif
+            </li>
+          @endforeach
+        </ul>
+      @endif
+    </section>
   </div>
 
   @if(config('modules.multisite_enabled') && !is_main_domain())
     @include('cms::backend.tenants.notice-popup')
   @endif
 
-  @push('scripts')
-    <script>
-      document.addEventListener('DOMContentLoaded', function () {
-        const sessionEl = document.getElementById('session-duration');
-        if (sessionEl) {
-          let diff = parseInt(sessionEl.getAttribute('data-diff')) || 0;
-
-          const updateSessionTime = () => {
-            const h = String(Math.floor(diff / 3600)).padStart(2, '0');
-            const m = String(Math.floor((diff % 3600) / 60)).padStart(2, '0');
-            const s = String(diff % 60).padStart(2, '0');
-            sessionEl.innerHTML = `${h}:${m}:${s}`;
-          };
-          updateSessionTime();
-
-          setInterval(() => {
-            diff++;
-            updateSessionTime();
-          }, 1000);
-        }
-        const counters = document.querySelectorAll('.counter-effect');
-        counters.forEach(counter => {
-          const updateCount = () => {
-            const target = +counter.getAttribute('data-target');
-            const count = +counter.innerText;
-            const speed = 20;
-            const inc = target / speed;
-
-            if (count < target) {
-              counter.innerText = Math.ceil(count + inc);
-              setTimeout(updateCount, 40);
-            } else {
-              counter.innerText = target;
-            }
-          };
-          updateCount();
-        });
+  <script>
+    document.addEventListener('DOMContentLoaded', function () {
+      var wadah = document.getElementById('visitor-analytics-container');
+      if (!wadah || wadah.dataset.siap) return;
+      wadah.dataset.siap = '1';
+      var urutan = 0;
+      // Saringan tersimpan di alamat, jadi tetap sama saat halaman dimuat ulang
+      var muat = function (saring) {
+        var ke = ++urutan;
+        wadah.classList.add('dsb-redup');
+        $.ajax({ url: '{{ route('visitor.data') }}', data: saring, headers: { 'X-Requested-With': 'XMLHttpRequest' } }).done(function (html) {
+          if (ke === urutan) $(wadah).html(html);
+        }).fail(function () {
+          if (ke !== urutan) return;
+          wadah.innerHTML = '<div class="dsb-muat"><div class="text-center"><p>Statistik pengunjung gagal dimuat.</p><button type="button" class="tnt-tombol" data-muat>Coba lagi</button></div></div>';
+        }).always(function () { if (ke === urutan) wadah.classList.remove('dsb-redup'); });
+      };
+      var kini = function () { return location.search.replace(/^\?/, ''); };
+      wadah.addEventListener('change', function (e) {
+        var form = e.target.closest('#visitor-filter-form');
+        if (!form) return;
+        var saring = $(form).serialize();
+        history.replaceState(history.state, '', location.pathname + '?' + saring);
+        muat(saring);
       });
-
-      // AJAX Visitor Analytics Loader
-      window.loadVisitorAnalytics = function (params) {
-        var $container = $('#visitor-analytics-container');
-        var baseUrl = '{{ route("visitor.data") }}';
-        var queryString = typeof params === 'string'
-          ? params
-          : (window.location.search ? window.location.search.replace(/^\?/, '') : '');
-
-        var fetchUrl = baseUrl;
-        if (queryString) {
-          fetchUrl += (fetchUrl.indexOf('?') === -1 ? '?' : '&') + queryString;
-        }
-
-        $container.html(`
-                  <div class="card border-0 shadow-sm p-4 text-center my-3" style="border-radius: 12px; border: 1px solid #e2e8f0; background: #ffffff;">
-                    <div class="py-4">
-                      <div class="spinner-border text-primary mb-3" role="status" style="width: 2.2rem; height: 2.2rem;">
-                        <span class="sr-only">Memuat statistik...</span>
-                      </div>
-                      <h6 class="font-weight-bold text-dark mb-1">Memuat Statistik Pengunjung...</h6>
-                      <small class="text-muted">Sedang mengambil data analitik dan grafik pengunjung.</small>
-                    </div>
-                  </div>
-                `);
-
-        $.ajax({
-          url: fetchUrl,
-          type: 'GET',
-          headers: { 'X-Requested-With': 'XMLHttpRequest' },
-          success: function (html) {
-            $container.html(html);
-          },
-          error: function (xhr) {
-            $container.html(`
-                      <div class="alert alert-warning border text-center p-4 my-3" style="border-radius: 12px;">
-                        <i class="fa fa-exclamation-triangle fa-2x text-warning mb-2 d-block"></i>
-                        <strong>Gagal memuat statistik pengunjung.</strong><br>
-                        <small class="text-muted d-block mb-3">Terjadi kendala saat mengambil data analitik.</small>
-                        <button class="btn btn-sm btn-outline-primary" onclick="window.loadVisitorAnalytics()">
-                          <i class="fa fa-refresh mr-1"></i> Coba Lagi
-                        </button>
-                      </div>
-                    `);
-          }
-        });
-      };
-
-      window.handleVisitorFilterChange = function (form) {
-        var $form = $(form);
-        var formData = $form.serialize();
-        if (window.history && window.history.pushState) {
-          var newUrl = window.location.pathname + '?' + formData;
-          window.history.pushState({ path: newUrl }, '', newUrl);
-        }
-        window.loadVisitorAnalytics(formData);
-      };
-
-      window.handleVisitorFilterReset = function () {
-        if (window.history && window.history.pushState) {
-          window.history.pushState({ path: window.location.pathname }, '', window.location.pathname);
-        }
-        window.loadVisitorAnalytics('');
-      };
-
-      $(document).ready(function () {
-        window.loadVisitorAnalytics();
+      wadah.addEventListener('submit', function (e) { e.preventDefault(); });
+      wadah.addEventListener('click', function (e) {
+        if (e.target.closest('[data-muat]')) return muat(kini());
+        var tab = e.target.closest('[role=tab], [data-buka]');
+        if (!tab) return;
+        var nama = tab.dataset.tab || tab.dataset.buka;
+        wadah.querySelectorAll('[role=tab]').forEach(function (t) { t.setAttribute('aria-selected', t.dataset.tab === nama); });
+        wadah.querySelectorAll('[role=tabpanel]').forEach(function (p) { p.hidden = p.dataset.panel !== nama; });
       });
-    </script>
-  @endpush
+      muat(kini());
+    });
+  </script>
 @endsection

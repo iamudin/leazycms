@@ -18,13 +18,13 @@ class PluginUpdateCommand extends Command
 
         if (!File::exists($pluginPath)) {
             $this->error("Plugin [$slug] not found.");
-            return;
+            return self::FAILURE;
         }
         $extractPath = resource_path("plugins/$slug");
 
         if (File::isDirectory($extractPath . '/.git') ) {
             $this->warn("Update plugin tidak di izinkan (karena terdapat folder .git)");
-            return;
+            return self::FAILURE;
         }
 
         // Baca metadata plugin lokal
@@ -34,7 +34,7 @@ class PluginUpdateCommand extends Command
 
         if (!$repo) {
             $this->error("Plugin tidak bisa diupgrade karena 'repository' tidak di-set di plugin.json");
-            return;
+            return self::FAILURE;
         }
 
         // Ambil daftar tags dari GitHub pakai Http::get
@@ -45,14 +45,14 @@ class PluginUpdateCommand extends Command
 
         if (!$response->ok()) {
             $this->error("Gagal terhubung ke server GitHub.");
-            return;
+            return self::FAILURE;
         }
 
         $tags = $response->json();
 
         if (!$tags || !isset($tags[0]['name'])) {
             $this->error("Plugin tidak Valid atau tidak memiliki tag release.");
-            return;
+            return self::FAILURE;
         }
 
         $latestTag = $tags[0]['name'];
@@ -61,7 +61,7 @@ class PluginUpdateCommand extends Command
         // Bandingkan versi (hilangkan prefix v kalau ada)
         if (version_compare(ltrim($latestTag, 'v'), ltrim($localVersion, 'v'), '<=')) {
             $this->info("Plugin sudah versi terbaru (v{$localVersion}).");
-            return;
+            return self::SUCCESS;
         }
 
         $this->info("Update ditemukan: {$latestTag}");
@@ -85,7 +85,7 @@ class PluginUpdateCommand extends Command
 
         if (!$zipResponse->ok()) {
             $this->error("Gagal download file update.");
-            return;
+            return self::FAILURE;
         }
 
         File::put($zipPath, $zipResponse->body());
@@ -102,7 +102,7 @@ class PluginUpdateCommand extends Command
             $subDir = File::directories($tmpDir)[0] ?? null;
             if (!$subDir) {
                 $this->error("Struktur zip tidak valid.");
-                return;
+                return self::FAILURE;
             }
 
             // --- Pastikan folder resources/plugins/$slug ---
@@ -137,6 +137,7 @@ class PluginUpdateCommand extends Command
             // Artisan::call("migrate");
         } else {
             $this->error("Gagal extract zip update.");
+            return self::FAILURE;
         }
     }
 }

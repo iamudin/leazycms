@@ -1,74 +1,33 @@
 @extends('cms::backend.layout.app', ['title' => get_post_type('title_crud')])
+@include('cms::backend.posts.form-gaya')
 @section('content')
-    <form class="editorForm" action="{{URL::full()}}" method="post" enctype="multipart/form-data">
+    <form class="editorForm tnt pos frm" action="{{ URL::full() }}" method="post" enctype="multipart/form-data">
         @csrf
         @method('PUT')
-        <div class="row">
-            <div class="col-lg-12">
-                <h3 style="font-weight:normal">
-                    <i class="fa {{ $module->icon }}" aria-hidden="true"></i> {{ get_post_type('title_crud') }}
-                    <div class="btn-group pull-right">
-                        <a href="{{ route(get_post_type()) }}" class="btn btn-danger btn-sm" data-toggle="tooltip"
-                            title="Kembali Ke Index Data"> <i class="fa fa-undo" aria-hidden></i>
-                            Kembali</a>
-
-                    </div>
-                </h3>
-                <br>
-                @include('cms::backend.layout.error')
-                <!-- Mobile Status Toggle (Visible only on small screens) -->
-                <div class="d-block d-lg-none mb-3 mt-3">
-                    <div class="btn-group btn-group-toggle w-100" data-toggle="buttons">
-                        <label onclick="handleStatusSubmit(this)"
-                            class="btn btn-outline-success {{ (!$post || $post->status == 'publish') ? 'active' : '' }}">
-                            <input type="radio" name="status" value="publish" {{ (!$post || $post->status == 'publish') ? 'checked' : '' }} required>
-                            <i class="fa fa-globe"></i> Publikasikan
-                        </label>
-                        <label onclick="handleStatusSubmit(this)"
-                            class="btn btn-outline-secondary {{ ($post && $post->status == 'draft') ? 'active' : '' }}">
-                            <input type="radio" name="status" value="draft" {{ ($post && $post->status == 'draft') ? 'checked' : '' }} required>
-                            <i class="fa fa-archive"></i> Draft
-                        </label>
-                    </div>
-                </div>
-            </div>
-            <div class="col-lg-9">
-                <div class="form-group">
-                    @if($looping_data)
-                        <input type="hidden" name="title" value="{{ $post->title ?? '' }}">
-                        <div class="alert alert-primary py-2" style="border-left:4px solid #000;font-size:20px">
-                            {{ $post->title ?? '' }}
-                        </div>
+        @include('cms::backend.posts.form-kepala')
+        @include('cms::backend.layout.error')
+        <div class="frm-badan">
+            <div class="frm-utama">
+                <div class="title-box-container" id="title-box-container">
+                    @if($looping_data && $post->title)
+                        <input type="hidden" name="title" value="{{ $post->title }}">
+                        <span class="tnt-redup">{{ $module->datatable->data_title }}</span>
+                        <h3 class="font-weight-bold mb-0" id="post-title-heading" data-segar>{{ $post->title }}</h3>
                     @else
-                        <input data-toggle="tooltip" title="Masukkan {{ $module->datatable->data_title }}" required name="title"
-                            type="text" value="{{ $post->title ?? '' }}"
-                            placeholder="Masukkan {{ $module->datatable->data_title }}" class="form-control form-control-lg">
+                        <label class="soft-label" for="judul-menu">{{ $module->datatable->data_title }}</label>
+                        <input id="judul-menu" name="title" type="text" value="{{ $post->title ?? '' }}" placeholder="Contoh: Header" class="form-control">
                     @endif
-
                 </div>
+                <div class="editor-card">
                 @include('cms::backend.posts.list-menu')
+                </div>
 
             </div>
-            <div class="col-lg-3">
-                <div class="sticky-sidebar-content" style="position: -webkit-sticky; position: sticky; top: 65px; z-index: 10;">
-                <!-- Desktop Status Toggle (Visible only on large screens) -->
-                <div class="d-none d-lg-block mb-3">
-                    <div class="btn-group btn-group-toggle w-100" data-toggle="buttons">
-                        <label onclick="handleStatusSubmit(this)"
-                            class="btn btn-md btn-outline-success {{ (!$post || $post->status == 'publish') ? 'active' : '' }}">
-                            <input type="radio" name="status" value="publish" {{ (!$post || $post->status == 'publish') ? 'checked' : '' }} required>
-                            <i class="fa fa-globe"></i> Publikasikan
-                        </label>
-                        <label onclick="handleStatusSubmit(this)"
-                            class="btn btn-md  btn-outline-secondary {{ ($post && $post->status == 'draft') ? 'active' : '' }}">
-                            <input type="radio" name="status" value="draft" {{ ($post && $post->status == 'draft') ? 'checked' : '' }} required>
-                            <i class="fa fa-archive"></i> Draft
-                        </label>
-                    </div>
-                </div>
-                
+            <div class="frm-samping">
+                <div class="editor-sidebar-card">
                     @if ($module->form->category)
-                        <small for="">Kategori {{ $module->title }} </small><br>
+                        <div class="editor-sidebar-card-header"><i class="fa fa-map-marker" style="color:#a16207"></i> Posisi menu</div>
+                        <p class="tnt-redup">Template memakai nama kategori ini untuk menentukan letak menu. Tanpa kategori, yang dipakai <code>{{ $post->slug ?: 'nama menu' }}</code>.</p>
                         @php
                             $dbCategories = config('modules.multisite_enabled') ? (is_main_domain() ? $category->load('tenant') : $category->where('tenant_id', tenant()->id)) : $category;
                             $defaultCategories = config('modules.default_category.' . $post->type, []);
@@ -102,8 +61,8 @@
                                 @endif
                             </select>
                             <div class="input-group-append">
-                                <button type="button" class="btn btn-primary" data-toggle="modal" data-target="#addCategoryModal" title="Tambah Baru"><i class="fa fa-plus"></i></button>
-                                <a href="{{ route($post->type.'.category') }}" class="btn btn-info" title="Kelola Kategori"><i class="fa fa-cog"></i></a>
+                                <button type="button" class="btn btn-outline-secondary" data-toggle="modal" data-target="#addCategoryModal" title="Tambah Baru"><i class="fa fa-plus"></i></button>
+                                <a href="{{ route($post->type.'.category') }}" class="btn btn-outline-secondary" title="Kelola Kategori"><i class="fa fa-cog"></i></a>
                             </div>
                         </div>
 
@@ -542,31 +501,6 @@
         <script src="{{asset('backend/js/jquery.nestable.js')}}"></script>
         @include('cms::backend.layout.js')
         <script>
-            function handleStatusSubmit(btn) {
-                let $btn = $(btn);
-                // Set radio button to checked
-                $btn.find('input').prop('checked', true);
-                let val = $btn.find('input').val();
-
-                // Change icon to spinner
-                let $icon = $btn.find('i');
-                $icon.removeClass('fa-globe fa-archive').addClass('fa-spinner fa-spin');
-
-                // Change text safely without removing the input
-                // Get all text nodes and replace their content
-                $btn.contents().filter(function () {
-                    return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
-                }).each(function () {
-                    this.nodeValue = val === 'publish' ? ' Diproses...' : ' Menyimpan...';
-                });
-
-                // Disable other buttons
-                $btn.siblings('label').css('pointer-events', 'none').fadeTo(200, 0.5);
-
-                // Submit form
-                $('.editorForm').submit();
-            }
-
             $(document).ready(function() {
                 if ($.fn.select2) {
                     $('.select2-category').select2({
@@ -577,66 +511,8 @@
                 }
             });
 
-            $('.editorForm').on('submit', function (e) {
-                e.preventDefault();
-                let form = this;
-                let actionUrl = $(form).attr('action');
-                let formData = new FormData(form);
-                formData.append('_method', 'PUT');
-
-                $.ajax({
-                    url: actionUrl,
-                    method: 'POST',
-                    data: formData,
-                    processData: false,
-                    contentType: false,
-                    headers: {
-                        'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'),
-                        'Accept': 'application/json'
-                    },
-                    success: function (response) {
-                        notif('Berhasil menyimpan menu!', 'success');
-                        
-                        // Reset status buttons
-                        let val = $('input[name="status"]:checked').val();
-                        if (val) {
-                            let $btn = $('input[name="status"][value="' + val + '"]').parent();
-                            let $icon = $btn.find('i');
-                            $icon.removeClass('fa-spinner fa-spin').addClass(val === 'publish' ? 'fa-globe' : 'fa-archive');
-                            $btn.contents().filter(function () {
-                                return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
-                            }).each(function () {
-                                this.nodeValue = val === 'publish' ? ' Publikasikan' : ' Draft';
-                            });
-                            $btn.siblings('label').css('pointer-events', 'auto').fadeTo(200, 1);
-                        }
-                    },
-                    error: function (xhr) {
-                        let errors = xhr.responseJSON ? xhr.responseJSON.errors : null;
-                        if (errors) {
-                            let firstError = Object.values(errors)[0][0];
-                            notif(firstError, 'danger');
-                        } else {
-                            notif('Terjadi kesalahan!', 'danger');
-                        }
-
-                        // Reset status buttons
-                        let val = $('input[name="status"]:checked').val();
-                        if (val) {
-                            let $btn = $('input[name="status"][value="' + val + '"]').parent();
-                            let $icon = $btn.find('i');
-                            $icon.removeClass('fa-spinner fa-spin').addClass(val === 'publish' ? 'fa-globe' : 'fa-archive');
-                            $btn.contents().filter(function () {
-                                return this.nodeType === 3 && $.trim(this.nodeValue) !== '';
-                            }).each(function () {
-                                this.nodeValue = val === 'publish' ? ' Publikasikan' : ' Draft';
-                            });
-                            $btn.siblings('label').css('pointer-events', 'auto').fadeTo(200, 1);
-                        }
-                    }
-                });
-            });
         </script>
+        @include('cms::backend.posts.form-simpan')
     @endpush
     <div class="modal fade" id="addCategoryModal" tabindex="-1" role="dialog" aria-labelledby="addCategoryModalLabel" aria-hidden="true">
   <div class="modal-dialog" role="document">
@@ -686,7 +562,7 @@
                     
                     btn.attr('disabled', false).html('Simpan');
                 } else {
-                    alert('Gagal menambahkan kategori');
+                    notif('Gagal menambahkan kategori', 'danger');
                     btn.attr('disabled', false).html('Simpan');
                 }
             },
@@ -695,7 +571,7 @@
                 if(err.responseJSON && err.responseJSON.message) {
                     msg = err.responseJSON.message;
                 }
-                alert(msg);
+                notif(msg, 'danger');
                 btn.attr('disabled', false).html('Simpan');
             }
         });
