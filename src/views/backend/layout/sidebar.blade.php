@@ -525,10 +525,10 @@
                                 class="app-menu__icon fa fa-globe "></i>
                             <span class="app-menu__label">Tenants</span></a>
                     </li>
-                    <li title="Themes">
+                    <li title="Tema">
                         <a wire:navigate class="app-menu__item {{ active_item(['theme']) }}" href="{{ route('theme.index') }}"><i
                                 class="app-menu__icon fa fa-paint-brush "></i>
-                            <span class="app-menu__label">Themes</span></a>
+                            <span class="app-menu__label">Tema</span></a>
                     </li>
                 @endif
                 @if (!config('modules.multisite_enabled') || is_main_domain())

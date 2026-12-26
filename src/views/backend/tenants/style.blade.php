@@ -24,8 +24,12 @@
     .tnt .dropdown-item.bahaya, .tnt .dropdown-item.bahaya i { color: #b42318; }
     .tnt .dropdown-header { padding: 8px 10px 4px; font-size: 12px; color: var(--tnt-redup); }
 
+    .tnt-kepala { display: flex; gap: 14px; align-items: center; min-width: 0; }
+    .tnt-kepala > i { flex: none; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 12px; background: #eaf1fe; color: #2563eb; font-size: 20px; }
+    .tnt-kepala > div { min-width: 0; } .tnt-kepala--role > i { background: #fdf0d5; color: #b45309; }
     .tnt-tab { display: flex; gap: 4px; overflow-x: auto; padding: 0 12px; border-bottom: 1px solid var(--tnt-garis); }
     .tnt-tab a { flex: none; padding: 13px 12px 11px; border-bottom: 2px solid transparent; color: var(--tnt-redup); font-weight: 600; text-decoration: none; }
+    .tnt-tab a i { margin-right: 5px; font-size: 15px; }
     .tnt-tab a:hover { color: var(--tnt-teks); }
     .tnt-tab a.kini { color: var(--tnt-teks); border-bottom-color: var(--tnt-utama); }
     .tnt-tab b { margin-left: 5px; padding: 1px 7px; border-radius: 99px; background: #eef2f6; font-size: 12px; }
@@ -60,6 +64,8 @@
     .tnt-atur { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; }
     .tnt-nav { position: sticky; top: 70px; display: flex; flex-direction: column; gap: 2px; }
     .tnt-nav button { padding: 10px 12px; border: 0; border-radius: 8px; background: none; color: #3b475a; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+    .tnt-nav button i, .tnt-bagian h2 i { display: inline-block; width: 20px; margin-right: 8px; text-align: center; }
+    .tnt-nav button i { font-size: 15px; }
     .tnt-nav button:hover { background: rgba(15, 23, 42, .06); }
     .tnt-nav button.kini { background: #fff; color: var(--tnt-utama); box-shadow: 0 0 0 1px var(--tnt-garis); }
     .tnt-nav button.salah::after { content: "perlu dicek"; margin-left: 8px; color: #b42318; font-size: 12px; }

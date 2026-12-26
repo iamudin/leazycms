@@ -6,7 +6,7 @@
 @endphp
 <div class="tnt usr">
     <div class="tnt-atas">
-        <h1>Role dan hak akses</h1>
+        <div class="tnt-kepala tnt-kepala--role"><i class="fa fa-key" aria-hidden="true"></i><div><h1>Role dan hak akses</h1><div class="tnt-redup">Apa saja yang boleh dibuka tiap role</div></div></div>
         <button type="button" class="tnt-tombol tnt-tombol--utama" data-toggle="modal" data-target="#usr-tambah"><i class="fa fa-plus" aria-hidden="true"></i> Tambah role</button>
     </div>
     @include('cms::backend.users.nav', ['kini' => 'role'])
@@ -14,7 +14,7 @@
     <div class="usr-peran">
         <nav class="tnt-nav" aria-label="Pilih role">
             @foreach($daftar as $r)
-                <a wire:navigate href="{{ route('role', ['role' => $r]) }}" class="{{ $r === $pilih ? 'kini' : '' }}" @if($r === $pilih) aria-current="true" @endif>{{ Str::headline($r) }} <span class="tnt-redup">{{ $jumlah->get($r, 0) }} orang</span></a>
+                <a wire:navigate href="{{ route('role', ['role' => $r]) }}" class="{{ $r === $pilih ? 'kini' : '' }}" @if($r === $pilih) aria-current="true" @endif><span><i class="fa {{ $r === 'admin' ? 'fa-shield' : 'fa-user' }}" style="color:{{ ['#2563eb', '#0f766e', '#b45309', '#7c3aed', '#be185d', '#475569'][crc32($r) % 6] }}" aria-hidden="true"></i>{{ Str::headline($r) }}</span> <span class="tnt-redup">{{ $jumlah->get($r, 0) }} orang</span></a>
             @endforeach
         </nav>
 

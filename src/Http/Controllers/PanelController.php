@@ -1759,24 +1759,8 @@ if(!is_main_domain()){
             'versi' => $ambil('version'),
             'kategori' => $ambil('category'),
             'keterangan' => $ambil('description'),
-            'gambar' => ($gambar = $this->templateImage($folder)) ? route('appearance.preview_image', ['folder' => $folder, 'v' => filemtime($gambar)]) : null,
+            'gambar' => ($gambar = \Leazycms\Web\Support\TemplateInstaller::image($folder)) ? route('appearance.preview_image', ['folder' => $folder, 'v' => filemtime($gambar)]) : null,
         ];
-    }
-
-    /** Berkas preview.png, preview.jpg, atau preview.webp di folder template, bila benar-benar gambar. */
-    private function templateImage(string $folder): ?string
-    {
-        if (!\Leazycms\Web\Support\ArchiveGuard::isSafeName($folder)) {
-            return null;
-        }
-        foreach (['webp', 'png', 'jpg', 'jpeg'] as $ext) {
-            $berkas = resource_path('views/template/' . $folder . '/preview.' . $ext);
-            if (is_file($berkas) && !is_link($berkas) && in_array(@getimagesize($berkas)[2] ?? null, [IMAGETYPE_PNG, IMAGETYPE_JPEG, IMAGETYPE_WEBP], true)) {
-                return $berkas;
-            }
-        }
-
-        return null;
     }
 
     /** Folder template tidak terbuka untuk umum, jadi gambarnya disajikan lewat sini. */
@@ -1785,7 +1769,7 @@ if(!is_main_domain()){
         admin_only();
         // Tenant hanya boleh melihat gambar template yang dipakainya
         abort_unless(is_main_domain() || $folder === template(), 404);
-        abort_unless($berkas = $this->templateImage($folder), 404);
+        abort_unless($berkas = \Leazycms\Web\Support\TemplateInstaller::image($folder), 404);
 
         return response()->file($berkas, [
             'Content-Type' => image_type_to_mime_type(getimagesize($berkas)[2]),

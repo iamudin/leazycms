@@ -2,19 +2,26 @@
 
 namespace Leazycms\Web\Http\Controllers;
 
-use Closure;
-use ZipArchive;
-use Illuminate\Http\Request;
-use Leazycms\Web\Models\Theme;
-use Yajra\DataTables\DataTables;
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\File;
-use Illuminate\Routing\Controllers\Middleware;
+use Closure;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Leazycms\Web\Models\Theme;
+use Leazycms\Web\Support\SiteCategory;
+use Leazycms\Web\Support\TemplateInstaller;
+use RuntimeException;
 
+/** Tema yang ditawarkan saat membuat atau mengelola tenant. Hanya admin website utama. */
 class ThemeController extends Controller implements HasMiddleware
 {
+    private const NAMA_FOLDER = '/^[A-Za-z0-9][A-Za-z0-9._-]*$/D';
+
     public static function middleware(): array
     {
         return [
@@ -31,180 +38,176 @@ class ThemeController extends Controller implements HasMiddleware
         ];
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        return view('cms::backend.themes.index');
+        $teks = fn($k) => is_string($request->query($k)) ? trim($request->query($k)) : '';
+        $saring = [
+            'cari' => mb_substr($teks('cari'), 0, 100),
+            'kategori' => $teks('kategori'),
+            'status' => in_array($teks('status'), ['active', 'inactive'], true) ? $teks('status') : '',
+        ];
+        $semua = Theme::latest('id')->get()->each(fn($t) => $t->kategori = SiteCategory::current($t->category) ?: 'Universal');
+        $cocok = $semua
+            ->when($saring['kategori'] !== '', fn($s) => $s->where('kategori', $saring['kategori']))
+            ->when($saring['cari'] !== '', fn($s) => $s->filter(fn($t) => Str::contains(Str::lower($t->name . ' ' . $t->path . ' ' . $t->kategori . ' ' . $t->description), Str::lower($saring['cari']))));
+
+        return view('cms::backend.themes.index', [
+            'tema' => $cocok->when($saring['status'] !== '', fn($s) => $s->where('status', $saring['status']))->values(),
+            'jumlah' => ['' => $cocok->count(), 'active' => $cocok->where('status', 'active')->count(), 'inactive' => $cocok->where('status', '!=', 'active')->count()],
+            'kategori' => $semua->countBy('kategori')->sortKeys(),
+            'saring' => $saring,
+            'pakai' => $this->pemakai(),
+        ]);
     }
 
-    public function datatable()
+    /** Website yang memakai tiap folder template: [folder => [domain, ...]]. */
+    private function pemakai(): Collection
     {
-        $data = Theme::query()->with('tenants')->latest();
-        return DataTables::of($data)
-            ->addIndexColumn()
-            ->addColumn('action', function ($row) {
-                $btn = '<div class="btn-group">';
-                $btn .= '<a  wire:navigate href="' . route('theme.edit', $row->id) . '" class="btn btn-warning btn-sm " title="Edit"><i class="fa  fa-edit"></i></a>';
-                $btn .= '<button onclick="updateTheme(' . $row->id . ')" class="btn btn-info btn-sm " title="Update dari Git"><i class="fa fa-refresh"></i></button>';
-                $btn .= '<button onclick="deleteAlert(\'' . route('theme.destroy', $row->id) . '\')" class="btn btn-danger btn-sm " title="Hapus"><i class="fa fa-trash"></i></button>';
-                $btn .= '</div>';
-                return $btn;
-            })
-            ->addColumn('tenants', function ($row) {
-                return $row->tenants->count();
-            })
-            ->addColumn('status', function ($row) {
-                return $row->status == 'active' ? '<span class="badge badge-success">Aktif</span>' : '<span class="badge badge-danger">Nonaktif</span>';
-            })
-            ->addColumn('category', function ($row) {
-                return e(\Leazycms\Web\Support\SiteCategory::current($row->category) ?: 'Universal');
-            })
-            ->addColumn('preview', function ($row) {
-                if ($row->preview) {
-                    // Cek jika preview adalah URL absolut atau path media
-                    $url = filter_var($row->preview, FILTER_VALIDATE_URL) ? $row->preview : url($row->preview);
-                    return '<a href="' . $url . '" target="_blank"><img src="' . $url . '" style="height:35px; border-radius:4px; object-fit:cover;"></a>';
+        return DB::table('tenants')
+            ->leftJoin('options', fn($j) => $j->on('options.tenant_id', '=', 'tenants.id')->where('options.name', 'template'))
+            ->orderBy('tenants.domain')->get(['tenants.domain', 'tenants.theme', 'options.value'])
+            // Yang tampil di website adalah pilihan di options; kolom theme dipakai bila belum ada
+            ->flatMap(fn($t) => array_map(fn($f) => ['folder' => $f, 'domain' => $t->domain], array_unique(array_filter([$t->value, $t->theme]))))
+            ->groupBy('folder')->map(fn($s) => $s->pluck('domain')->unique()->values()->all());
+    }
+
+    public function tindak(Request $request)
+    {
+        $isi = $request->validate(['aksi' => ['required', Rule::in(['publish', 'draft', 'hapus'])], 'ids' => 'required|array|max:100', 'ids.*' => 'integer']);
+        $daftar = Theme::whereIn('id', $isi['ids'])->get();
+        abort_if($daftar->isEmpty(), 404, 'Tema tidak ditemukan. Mungkin sudah dihapus.');
+        $sebut = fn(Collection $s) => $s->count() === 1 ? 'Tema ' . $s->first()->name : $s->count() . ' tema';
+
+        if ($isi['aksi'] !== 'hapus') {
+            $aktif = $isi['aksi'] === 'publish';
+            $daftar->each->update(['status' => $aktif ? 'active' : 'inactive']);
+
+            return response()->json(['message' => $sebut($daftar) . ($aktif ? ' bisa dipilih untuk tenant.' : ' tidak ditawarkan lagi. Tenant yang memakainya tidak terpengaruh.')]);
+        }
+
+        $pakai = $this->pemakai();
+        $boleh = $daftar->reject(fn($t) => $pakai->has($t->path))->values();
+        abort_if($boleh->isEmpty(), 422, 'Tema ini masih dipakai website, jadi tidak bisa dihapus.');
+        $dipindah = 0;
+        foreach ($boleh as $tema) {
+            // Folder yang sudah ada sebelum didaftarkan (tanpa alamat Git) tidak ikut dipindahkan
+            if ($tema->git && preg_match(self::NAMA_FOLDER, $tema->path) && !TemplateInstaller::isManual($tema->path) && File::isDirectory(TemplateInstaller::path($tema->path))) {
+                try {
+                    TemplateInstaller::archive($tema->path);
+                } catch (RuntimeException $e) {
+                    abort(422, $e->getMessage());
                 }
-                return '-';
-            })
-            ->addColumn('demo_url', function ($row) {
-                if ($row->demo_url) {
-                    return '<a href="' . $row->demo_url . '" target="_blank" class="btn btn-sm btn-outline-info"><i class="fa fa-external-link"></i> Demo</a>';
+                $tautan = public_path('template/' . $tema->path . '/assets');
+                if (is_link($tautan)) {
+                    @unlink($tautan);
                 }
-                return '-';
-            })
-            ->rawColumns(['action', 'status', 'tenants', 'preview', 'demo_url', 'category'])
-            ->toJson();
+                $dipindah++;
+            }
+            $tema->delete();
+        }
+
+        return response()->json(['message' => $sebut($boleh) . ' dihapus dari daftar.' . ($dipindah ? ' Berkasnya dipindahkan ke cadangan di server.' : ' Folder templatenya tetap ada di server.')]);
     }
 
     public function create()
     {
-        return view('cms::backend.themes.form', ['theme' => null]);
-    }
-
-    public function store(Request $request)
-    {
-        $request->validate([
-            'name' => 'required|string|max:100',
-            'path' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/', 'not_regex:/\.\./', 'unique:themes,path'],
-            'git' => 'required|url',
-            'status' => 'required|in:active,inactive',
-            'preview' => 'nullable|string',
-            'demo_url' => 'nullable|url',
-            'category' => 'nullable|string',
-            'description' => 'nullable|string',
-        ]);
-
-        $theme = Theme::create($request->only((new Theme)->getFillable()));
-
-        $this->downloadFromGit($theme);
-
-        return to_route('theme.index')->with('success', 'Tema berhasil ditambah');
+        return view('cms::backend.themes.form', ['theme' => null, 'folder' => $this->folderBebas(), 'pakai' => []]);
     }
 
     public function edit(Theme $theme)
     {
-        return view('cms::backend.themes.form', compact('theme'));
+        return view('cms::backend.themes.form', ['theme' => $theme, 'folder' => [], 'pakai' => $this->pemakai()->get($theme->path, [])]);
+    }
+
+    /** Folder template di server yang belum terdaftar: [folder => keterangan dari theme.json]. */
+    private function folderBebas(): array
+    {
+        $akar = resource_path('views/template');
+        $terdaftar = Theme::pluck('path')->all();
+
+        return collect(File::isDirectory($akar) ? File::directories($akar) : [])->map(fn($f) => basename($f))
+            ->filter(fn($f) => preg_match(self::NAMA_FOLDER, $f) && !in_array($f, $terdaftar, true) && is_file($akar . '/' . $f . '/home.blade.php'))
+            ->mapWithKeys(function ($f) use ($akar) {
+                $isi = is_file($akar . '/' . $f . '/theme.json') ? json_decode((string) file_get_contents($akar . '/' . $f . '/theme.json'), true) : null;
+                $ambil = fn($k) => is_array($isi) && is_string($isi[$k] ?? null) ? trim($isi[$k]) : '';
+                $kategori = SiteCategory::current($ambil('category'));
+
+                return [$f => ['nama' => $ambil('name') ?: Str::headline($f), 'keterangan' => $ambil('description'), 'kategori' => isset(SiteCategory::ALL[$kategori]) ? $kategori : 'Universal']];
+            })->sortKeys()->all();
+    }
+
+    private function periksa(Request $request, array $tambahan = []): array
+    {
+        return $request->validate($tambahan + [
+            'name' => 'required|string|max:100',
+            'git' => 'nullable|url:http,https|max:255',
+            'status' => 'required|in:active,inactive',
+            'preview' => ['nullable', 'string', 'max:255', 'regex:~^(https?://|/(?!/))~i'],
+            'demo_url' => 'nullable|url:http,https|max:255',
+            'category' => ['required', 'string', 'max:100'],
+            'description' => 'nullable|string|max:1000',
+        ], [
+            'name.required' => 'Tulis nama temanya.',
+            'git.required_if' => 'Tulis alamat repository GitHub-nya.',
+            'git.url' => 'Alamat belum benar. Contoh: https://github.com/nama/repo',
+            'path.required' => 'Nama folder belum diisi.',
+            'path.regex' => 'Nama folder hanya boleh huruf, angka, titik, garis bawah, dan tanda hubung.',
+            'path.not_regex' => 'Nama folder tidak boleh memuat dua titik berurutan.',
+            'path.unique' => 'Folder ini sudah terdaftar sebagai tema.',
+            'preview.regex' => 'Pilih gambar dari Media atau tulis alamat yang diawali https://',
+            'demo_url.url' => 'Alamat demo harus diawali https://',
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $isi = $this->periksa($request, [
+            'sumber' => 'required|in:git,folder',
+            'path' => ['required', 'string', 'max:100', 'regex:' . self::NAMA_FOLDER, 'not_regex:/\.\./', 'unique:themes,path'],
+            'git' => 'nullable|required_if:sumber,git|url:http,https|max:255',
+        ]);
+        $tolak = fn(string $kolom, string $pesan) => response()->json(['message' => $pesan, 'errors' => [$kolom => [$pesan]]], 422);
+        $ada = file_exists(TemplateInstaller::path($isi['path']));
+
+        if ($isi['sumber'] === 'folder') {
+            if (!isset($this->folderBebas()[$isi['path']])) {
+                return $tolak('path', 'Folder ini tidak ada di server atau bukan template.');
+            }
+            $isi['git'] = null;
+        } else {
+            if ($ada) {
+                return $tolak('path', 'Folder ini sudah ada di server. Pakai nama lain, atau pilih "Sudah ada di server".');
+            }
+            try {
+                TemplateInstaller::install($isi['path'], $isi['git']);
+            } catch (RuntimeException $e) {
+                return $tolak('git', $e->getMessage());
+            }
+        }
+        unset($isi['sumber']);
+        Theme::create($isi);
+
+        return response()->json(['message' => 'Tema ' . $isi['name'] . ' ditambahkan.', 'tujuan' => route('theme.index')]);
     }
 
     public function update(Request $request, Theme $theme)
     {
-        $request->validate([
-            'name' => 'required|string|max:100',
-            'path' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9][A-Za-z0-9._-]*$/', 'not_regex:/\.\./', 'unique:themes,path,' . $theme->id],
-            'git' => 'required|url',
-            'status' => 'required|in:active,inactive',
-            'preview' => 'nullable|string',
-            'demo_url' => 'nullable|url',
-            'category' => 'nullable|string',
-            'description' => 'nullable|string',
-        ]);
+        // Nama folder tidak bisa diganti karena tenant mencari templatenya lewat nama itu
+        $theme->update($this->periksa($request));
 
-        $theme->update($request->only($theme->getFillable()));
-
-        return to_route('theme.index')->with('success', 'Tema berhasil diupdate');
-    }
-
-    public function destroy(Theme $theme)
-    {
-        $themePath = resource_path('views/template/' . $theme->path);
-        // Jangan pernah menghapus di luar folder views/template (path traversal / path kosong).
-        if (!$this->isSafeThemePath($theme->path)) {
-            $theme->delete();
-            return response()->json(['success' => 'Tema berhasil dihapus']);
-        }
-        if (File::exists($themePath)) {
-            File::deleteDirectory($themePath);
-        }
-        $theme->delete();
-        return response()->json(['success' => 'Tema berhasil dihapus']);
+        return response()->json(['message' => 'Tema ' . $theme->name . ' disimpan.', 'tujuan' => route('theme.index')]);
     }
 
     public function updateFromGit(Theme $theme)
     {
-        if ($this->downloadFromGit($theme)) {
-            return response()->json(['success' => 'Tema berhasil diperbarui dari Git']);
-        }
-        return response()->json(['error' => 'Gagal memperbarui tema'], 500);
-    }
-
-    private function isSafeThemePath($path): bool
-    {
-        return is_string($path) && preg_match('/^[A-Za-z0-9][A-Za-z0-9._-]*$/', $path) === 1 && !str_contains($path, '..');
-    }
-
-    private function downloadFromGit(Theme $theme)
-    {
-        if (!$this->isSafeThemePath($theme->path)) {
-            return false;
-        }
-        $themePath = resource_path('views/template/' . $theme->path);
-
-        // Buat folder template jika belum ada
-        if (!File::exists(resource_path('views/template'))) {
-            File::makeDirectory(resource_path('views/template'), 0755, true);
-        }
-
+        abort_unless($theme->git && preg_match(self::NAMA_FOLDER, $theme->path), 422, 'Tema ini belum punya alamat GitHub.');
         try {
-            // Contoh URL Git: https://github.com/user/repo
-            // Kita butuh zip: https://github.com/user/repo/archive/refs/heads/main.zip
-            $zipUrl = rtrim($theme->git, '/') . '/archive/refs/heads/main.zip';
-
-            $response = Http::get($zipUrl);
-            if ($response->failed()) {
-                // Coba master jika main gagal
-                $zipUrl = rtrim($theme->git, '/') . '/archive/refs/heads/master.zip';
-                $response = Http::get($zipUrl);
-            }
-
-            if ($response->successful()) {
-                $tempFile = tempnam(sys_get_temp_dir(), 'theme');
-                file_put_contents($tempFile, $response->body());
-
-                $zip = new ZipArchive;
-                if ($zip->open($tempFile) === TRUE) {
-                    $extractPath = sys_get_temp_dir() . '/extract_' . time();
-                    $zip->extractTo($extractPath);
-                    $zip->close();
-
-                    // Folder hasil extract biasanya repo-main atau repo-master
-                    $directories = File::directories($extractPath);
-                    if (count($directories) > 0) {
-                        $sourcePath = $directories[0];
-
-                        if (File::exists($themePath)) {
-                            File::deleteDirectory($themePath);
-                        }
-                        File::copyDirectory($sourcePath, $themePath);
-                        File::deleteDirectory($extractPath);
-                        unlink($tempFile);
-                        return true;
-                    }
-                }
-            }
-        } catch (\Exception $e) {
-            return false;
+            TemplateInstaller::install($theme->path, $theme->git);
+        } catch (RuntimeException $e) {
+            abort(422, $e->getMessage());
         }
+        $theme->touch();
 
-        return false;
+        return response()->json(['message' => 'Tema ' . $theme->name . ' diperbarui. Versi lama disimpan di cadangan server.']);
     }
 }

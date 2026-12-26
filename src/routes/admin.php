@@ -199,12 +199,11 @@ Route::controller(TagController::class)->group(function () {
 if (config('modules.multisite_enabled')) {
     Route::controller(ThemeController::class)->group(function () {
         Route::get('theme', 'index')->name('theme.index');
-        Route::post('theme', 'datatable')->name('theme.datatable');
+        Route::post('theme', 'tindak')->name('theme.tindak');
         Route::get('theme/create', 'create')->name('theme.create');
         Route::post('theme/create', 'store')->name('theme.store');
         Route::get('theme/{theme}/edit', 'edit')->name('theme.edit');
         Route::put('theme/{theme}/edit', 'update')->name('theme.update');
-        Route::delete('theme/{theme}/edit', 'destroy')->name('theme.destroy');
         Route::post('theme/{theme}/update-git', 'updateFromGit')->name('theme.update_git');
     });
 }

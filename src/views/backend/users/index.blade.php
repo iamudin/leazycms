@@ -7,15 +7,15 @@
 @endphp
 <div class="tnt usr">
     <div class="tnt-atas">
-        <h1>Pengguna</h1>
+        <div class="tnt-kepala"><i class="fa fa-users" aria-hidden="true"></i><div><h1>Pengguna</h1><div class="tnt-redup">Akun yang bisa masuk ke panel</div></div></div>
         <a wire:navigate href="{{ route('user.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Tambah pengguna</a>
     </div>
     @include('cms::backend.users.nav', ['kini' => 'user'])
 
     <div class="tnt-kotak">
         <nav class="tnt-tab" aria-label="Saring menurut status">
-            @foreach(['' => ['Semua', $jumlah->sum()], 'active' => ['Aktif', $jumlah->get('active', 0)], 'blocked' => ['Diblokir', $jumlah->get('blocked', 0)]] as $kunci => [$nama, $n])
-                <a wire:navigate href="{{ $alamat(['status' => $kunci]) }}" class="{{ $saring['status'] === $kunci ? 'kini' : '' }}">{{ $nama }}<b>{{ $n }}</b></a>
+            @foreach(['' => ['Semua', $jumlah->sum(), 'fa-users', '#2563eb', 'Semua akun, aktif maupun diblokir'], 'active' => ['Aktif', $jumlah->get('active', 0), 'fa-check-circle', '#15803d', 'Bisa masuk ke panel'], 'blocked' => ['Diblokir', $jumlah->get('blocked', 0), 'fa-ban', '#b42318', 'Tidak bisa masuk ke panel']] as $kunci => [$nama, $n, $ikon, $warna, $maksud])
+                <a wire:navigate href="{{ $alamat(['status' => $kunci]) }}" class="{{ $saring['status'] === $kunci ? 'kini' : '' }}" data-toggle="tooltip" data-trigger="hover" data-placement="bottom" title="{{ $maksud }}"><i class="fa {{ $ikon }}" style="color:{{ $warna }}" aria-hidden="true"></i>{{ $nama }}<b>{{ $n }}</b></a>
             @endforeach
         </nav>
         <form class="tnt-saring" method="get" action="{{ route('user') }}" id="usr-saring">

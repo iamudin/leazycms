@@ -3,15 +3,22 @@
 @php
     $protokol = request()->secure() ? 'https://' : 'http://';
     $alamatDaftar = fn (array $ganti) => route('tenant.index', array_filter(array_merge(request()->only(['status', 'kategori', 'cari', 'urut']), $ganti)));
+    $tab = [
+        '' => ['fa-globe', '#2563eb', 'Semua website tenant, apa pun statusnya'],
+        'active' => ['fa-check-circle', '#15803d', 'Website bisa dibuka pengunjung'],
+        'maintenance' => ['fa-wrench', '#0f766e', 'Pengunjung melihat halaman perbaikan'],
+        'suspended' => ['fa-pause-circle', '#b45309', 'Pengunjung melihat halaman ditangguhkan'],
+        'inactive' => ['fa-ban', '#b42318', 'Website tidak dilayani'],
+    ];
     $disaring = $cari !== '' || $kategori !== '' || $status !== '';
 @endphp
 @section('content')
 <div class="tnt" id="tnt-daftar">
     <div class="tnt-atas">
-        <div>
+        <div class="tnt-kepala"><i class="fa fa-globe" aria-hidden="true"></i><div>
             <h1>Tenant</h1>
             <div class="tnt-redup">{{ number_format($jumlah->sum(), 0, ',', '.') }} website, memakai {{ $ukuran($totalPakai) }} penyimpanan</div>
-        </div>
+        </div></div>
         <div class="tnt-aksi">
             <div class="dropdown">
                 <button type="button" class="tnt-tombol" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Pengaturan platform <i class="fa fa-angle-down" aria-hidden="true"></i></button>
@@ -28,10 +35,10 @@
 
     <div class="tnt-kotak">
         <nav class="tnt-tab" aria-label="Saring menurut status">
-            <a wire:navigate href="{{ $alamatDaftar(['status' => null]) }}" class="{{ $status === '' ? 'kini' : '' }}">Semua<b>{{ $jumlah->sum() }}</b></a>
+            <a wire:navigate href="{{ $alamatDaftar(['status' => null]) }}" class="{{ $status === '' ? 'kini' : '' }}" data-toggle="tooltip" data-trigger="hover" data-placement="bottom" title="{{ $tab[''][2] }}"><i class="fa {{ $tab[''][0] }}" style="color:{{ $tab[''][1] }}" aria-hidden="true"></i>Semua<b>{{ $jumlah->sum() }}</b></a>
             @foreach($daftarStatus as $kunci => $nama)
                 @if($jumlah->get($kunci) || $status === $kunci || $kunci === 'active')
-                    <a wire:navigate href="{{ $alamatDaftar(['status' => $kunci]) }}" class="{{ $status === $kunci ? 'kini' : '' }}">{{ $nama }}<b>{{ $jumlah->get($kunci, 0) }}</b></a>
+                    <a wire:navigate href="{{ $alamatDaftar(['status' => $kunci]) }}" class="{{ $status === $kunci ? 'kini' : '' }}" data-toggle="tooltip" data-trigger="hover" data-placement="bottom" title="{{ $tab[$kunci][2] }}"><i class="fa {{ $tab[$kunci][0] }}" style="color:{{ $tab[$kunci][1] }}" aria-hidden="true"></i>{{ $nama }}<b>{{ $jumlah->get($kunci, 0) }}</b></a>
                 @endif
             @endforeach
         </nav>

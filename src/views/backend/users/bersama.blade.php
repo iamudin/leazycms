@@ -24,6 +24,8 @@
     .usr-syarat li.ya::before { content: "✓"; }
     .usr-peran { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 20px; align-items: start; }
     .usr-peran .tnt-nav a { display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 8px; color: #3b475a; font-weight: 600; text-decoration: none; }
+    .usr-nav a i { margin-right: 6px; font-size: 15px; }
+    .usr-peran .tnt-nav a i, .usr-bagian h2 i { display: inline-block; width: 20px; margin-right: 8px; text-align: center; }
     .usr-peran .tnt-nav a:hover { background: rgba(15, 23, 42, .06); }
     .usr-peran .tnt-nav a.kini { background: #fff; color: var(--tnt-utama); box-shadow: 0 0 0 1px var(--tnt-garis); }
     .usr-izin th, .usr-izin td { text-align: center; }

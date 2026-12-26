@@ -19,6 +19,14 @@
         'fitur' => 'Modul & plugin',
         'seo' => $utama ? null : 'SEO',
     ]);
+    $ikon = [
+        'website' => ['fa-globe', '#2563eb', 'Nama, domain, kategori, dan status website'],
+        'tampilan' => ['fa-paint-brush', '#7c3aed', 'Template yang dipakai dan izin mengubahnya'],
+        'akun' => ['fa-user', '#0f766e', 'Akun untuk masuk ke panel tenant'],
+        'izin' => ['fa-sliders', '#b45309', 'Batas penyimpanan dan apa saja yang boleh dilakukan tenant'],
+        'fitur' => ['fa-puzzle-piece', '#be185d', 'Modul yang disembunyikan dan plugin yang boleh dipakai'],
+        'seo' => ['fa-search', '#15803d', 'Judul, deskripsi, dan kode dari Google'],
+    ];
     $izin = [
         ['allow_park_domain', 'Pasang domain sendiri', 'Tenant bisa menghubungkan domainnya lewat Setting → Domain.', '0', true],
         ['allow_backup', 'Backup mandiri', 'Tenant bisa membuat dan memulihkan backup websitenya sendiri. Satu backup sehari, tiga terbaru disimpan.', '0', !$utama],
@@ -32,10 +40,10 @@
 @section('content')
 <div class="tnt">
     <div class="tnt-atas">
-        <div>
+        <div class="tnt-kepala"><i class="fa fa-globe" aria-hidden="true"></i><div>
             <h1 id="page-title-text">{{ $tenant ? $tenant->name : 'Tambah tenant' }}</h1>
             @if($tenant)<a href="{{ (request()->secure() ? 'https://' : 'http://') . $tenant->domain }}" target="_blank" rel="noopener" class="tnt-alamat">{{ $tenant->domain }}</a>@endif
-        </div>
+        </div></div>
         <div class="tnt-aksi">
             @if($tenant && $tenant->id !== 1)<a wire:navigate href="{{ route('backup', ['tenant' => $tenant->id]) }}" class="tnt-tombol">Backup</a>@endif
             @if($tenant && $tenant->id !== 1)<a href="{{ route('tenant.login', $tenant->id) }}" target="_blank" class="tnt-tombol">Masuk ke panelnya</a>@endif
@@ -52,12 +60,12 @@
         <div class="tnt-atur">
             <nav class="tnt-nav" aria-label="Bagian pengaturan tenant">
                 @foreach($bagian as $kunci => $nama)
-                    <button type="button" data-ke="{{ $kunci }}" class="{{ $loop->first ? 'kini' : '' }}" @if($loop->first) aria-current="true" @endif>{{ $nama }}</button>
+                    <button type="button" data-ke="{{ $kunci }}" class="{{ $loop->first ? 'kini' : '' }}" @if($loop->first) aria-current="true" @endif data-toggle="tooltip" data-trigger="hover" data-placement="top" title="{{ $ikon[$kunci][2] }}"><i class="fa {{ $ikon[$kunci][0] }}" style="color:{{ $ikon[$kunci][1] }}" aria-hidden="true"></i>{{ $nama }}</button>
                 @endforeach
             </nav>
             <div class="tnt-kotak">
                 <section class="tnt-bagian kini" data-bagian="website">
-                    <h2>Website</h2>
+                    <h2><i class="fa {{ $ikon['website'][0] }}" style="color:{{ $ikon['website'][1] }}" aria-hidden="true"></i>Website</h2>
                     <div class="tnt-kolom">
                         <label for="tnt-name">Nama website</label>
                         <input id="tnt-name" class="tnt-isian" name="name" type="text" maxlength="100" value="{{ old('name', $tenant->name ?? '') }}" required>
@@ -97,7 +105,7 @@
                 </section>
 
                 <section class="tnt-bagian" data-bagian="tampilan">
-                    <h2>Tampilan</h2>
+                    <h2><i class="fa {{ $ikon['tampilan'][0] }}" style="color:{{ $ikon['tampilan'][1] }}" aria-hidden="true"></i>Tampilan</h2>
                     <div class="tnt-kolom">
                         <label for="theme-select">Template</label>
                         <div id="theme-select-wrapper">
@@ -131,7 +139,7 @@
 
                 @unless($utama)
                 <section class="tnt-bagian" data-bagian="akun">
-                    <h2>Akun admin</h2>
+                    <h2><i class="fa {{ $ikon['akun'][0] }}" style="color:{{ $ikon['akun'][1] }}" aria-hidden="true"></i>Akun admin</h2>
                     <div class="tnt-dua">
                         <div class="tnt-kolom"><label for="tnt-admin-name">Nama</label><input id="tnt-admin-name" class="tnt-isian" name="admin_name" type="text" maxlength="100" value="{{ old('admin_name', $admin->name ?? '') }}" required></div>
                         <div class="tnt-kolom"><label for="tnt-admin-email">Email</label><input id="tnt-admin-email" class="tnt-isian" name="admin_email" type="email" value="{{ old('admin_email', $admin->email ?? '') }}" required></div>
@@ -156,7 +164,7 @@
                 @endunless
 
                 <section class="tnt-bagian" data-bagian="izin">
-                    <h2>Kapasitas & izin</h2>
+                    <h2><i class="fa {{ $ikon['izin'][0] }}" style="color:{{ $ikon['izin'][1] }}" aria-hidden="true"></i>Kapasitas & izin</h2>
                     <div class="tnt-kolom">
                         <label for="tnt-disk">Batas penyimpanan (MB)</label>
                         <input id="tnt-disk" class="tnt-isian" name="disk_space" type="number" min="0" value="{{ old('disk_space', $tenant->disk_space ?? '') }}" style="max-width:220px">
@@ -171,7 +179,7 @@
                 </section>
 
                 <section class="tnt-bagian" data-bagian="fitur">
-                    <h2>Modul & plugin</h2>
+                    <h2><i class="fa {{ $ikon['fitur'][0] }}" style="color:{{ $ikon['fitur'][1] }}" aria-hidden="true"></i>Modul & plugin</h2>
                     <div class="tnt-kolom">
                         <span class="tnt-label">Sembunyikan modul</span>
                         <p class="tnt-redup mb-2">Yang dicentang tidak tampil di panel tenant.</p>
@@ -193,7 +201,7 @@
 
                 @unless($utama)
                 <section class="tnt-bagian" data-bagian="seo">
-                    <h2>SEO</h2>
+                    <h2><i class="fa {{ $ikon['seo'][0] }}" style="color:{{ $ikon['seo'][1] }}" aria-hidden="true"></i>SEO</h2>
                     @foreach([
                         ['Alamat website', 'site_url', 'text', ''],
                         ['Judul website', 'site_title', 'text', ''],

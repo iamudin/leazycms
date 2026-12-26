@@ -3,7 +3,7 @@
 @include('cms::backend.users.bersama')
 <div class="tnt usr">
     <div class="tnt-atas">
-        <h1>{{ $user ? $user->name : 'Tambah pengguna' }}</h1>
+        <div class="tnt-kepala"><i class="fa {{ $user ? 'fa-user' : 'fa-user-plus' }}" aria-hidden="true"></i><div><h1>{{ $user ? $user->name : 'Tambah pengguna' }}</h1></div></div>
         <a wire:navigate href="{{ route('user') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar pengguna</a>
     </div>
     @include('cms::backend.layout.error')
@@ -12,13 +12,13 @@
         @if($user) @method('PUT') @endif
         <div class="usr-kolom"><div>
         <section class="tnt-kotak usr-bagian">
-            <h2>Data pengguna</h2>
+            <h2><i class="fa fa-user" style="color:#2563eb" aria-hidden="true"></i>Data pengguna</h2>
             @include('cms::backend.users.profil')
         </section>
 
         </div><div>
         <section class="tnt-kotak usr-bagian">
-            <h2>Role</h2>
+            <h2><i class="fa fa-key" style="color:#b45309" aria-hidden="true"></i>Role</h2>
             <div class="tnt-kolom mb-0">
                 <div class="tnt-pilihan tnt-pilihan--dua" role="radiogroup" aria-label="Role">
                     @foreach($roles as $r)
@@ -30,14 +30,14 @@
         </section>
 
         <section class="tnt-kotak usr-bagian">
-            <h2>{{ $user ? 'Ganti password' : 'Password' }}</h2>
+            <h2><i class="fa fa-lock" style="color:#7c3aed" aria-hidden="true"></i>{{ $user ? 'Ganti password' : 'Password' }}</h2>
             @include('cms::backend.users.sandi', ['label' => $user ? 'Password baru' : 'Password', 'wajib' => !$user])
             @if($user)<p class="tnt-redup mb-0">Kosongkan bila tidak diganti.</p>@endif
         </section>
 
         @if($user)
             <section class="tnt-kotak usr-bagian">
-                <h2>Status</h2>
+                <h2><i class="fa fa-toggle-on" style="color:#15803d" aria-hidden="true"></i>Status</h2>
                 <div class="tnt-kolom mb-0"><div class="tnt-pilihan tnt-pilihan--dua" role="radiogroup" aria-label="Status">
                     <label class="tnt-pilih"><input type="radio" name="status" value="active" @checked($user->status === 'active')><span><b>Aktif</b><span class="tnt-redup">Bisa masuk ke panel.</span></span></label>
                     <label class="tnt-pilih"><input type="radio" name="status" value="blocked" @checked($user->status !== 'active')><span><b>Diblokir</b><span class="tnt-redup">Langsung keluar dan tidak bisa masuk.</span></span></label>
