@@ -3,6 +3,9 @@
     $angka = fn ($n) => number_format((float) $n, 0, ',', '.');
     $skema = request()->secure() ? 'https://' : 'http://';
     $namaPerangkat = ['mobile' => 'Ponsel', 'desktop' => 'Komputer', 'tablet' => 'Tablet'];
+    $ikonSistem = fn ($n) => ['Windows' => 'fab fa-windows', 'macOS' => 'fab fa-apple', 'iOS' => 'fab fa-apple', 'Android' => 'fab fa-android', 'Linux' => 'fab fa-linux', 'ChromeOS' => 'fab fa-chrome', 'Smart TV' => 'fa fa-tv'][$n] ?? 'fa fa-question-circle';
+    $ikonBrowser = fn ($n) => ['Chrome' => 'fab fa-chrome', 'Safari' => 'fab fa-safari', 'Firefox' => 'fab fa-firefox-browser', 'Edge' => 'fab fa-edge', 'Opera' => 'fab fa-opera', 'Yandex' => 'fab fa-yandex', 'Internet Explorer' => 'fab fa-internet-explorer', 'Facebook' => 'fab fa-facebook', 'Instagram' => 'fab fa-instagram', 'TikTok' => 'fab fa-tiktok', 'Lainnya' => 'fa fa-question-circle'][$n] ?? 'fa fa-globe';
+    $tercatat = ['Sistem operasi' => [$ikonSistem, $sistemSejak], 'Browser' => [$ikonBrowser, $browserSejak]];
     $tab = array_filter([
         'halaman' => ['Halaman terpopuler', null],
         'sumber' => ['Sumber kunjungan', null],
@@ -10,6 +13,7 @@
         'website' => $perDomain ? ['Per website', null] : null,
         'hilang' => ['Tidak ditemukan', $jumlahHilang],
         'online' => ['Sedang online', $jumlahOnline],
+        'bot' => ['Bot', $bot->sum()],
         'harian' => [$bulanan ? 'Per bulan' : 'Per hari', null],
     ]);
 @endphp
@@ -60,6 +64,7 @@
     <div><span class="tnt-redup">Halaman per pengunjung</span><b>{{ number_format($perOrang, 1, ',', '.') }}</b><span class="tnt-redup">Rata-rata yang dibuka</span></div>
     <div><span class="tnt-redup">Pengunjung hari ini</span><b>{{ $angka($hariIni) }}</b><span class="tnt-redup">Kemarin {{ $angka($kemarin) }}</span></div>
     <div><span class="tnt-redup"><span class="dsb-titik {{ $jumlahOnline ? 'nyala' : '' }}"></span>Sedang online</span><b>{{ $angka($jumlahOnline) }}</b><button type="button" class="tnt-tautan" data-buka="online">Lihat rinciannya</button></div>
+    <div><span class="tnt-redup"><i class="fas fa-robot mr-1" aria-hidden="true"></i>Kunjungan bot</span><b>{{ $angka($bot->sum()) }}</b><button type="button" class="tnt-tautan" data-buka="bot">Tidak ikut dihitung</button></div>
 </div>
 
 <div class="dsb-grafik">
@@ -71,17 +76,18 @@
         <div class="dsb-kanvas"><canvas id="pageChart" role="img" aria-label="Grafik tayangan dan pengunjung, {{ $judul }}. Angkanya ada di tab {{ $bulanan ? 'Per bulan' : 'Per hari' }}."></canvas></div>
     </div>
     <div>
-        @foreach(['Perangkat' => $perangkat, 'Negara' => $negara] as $nama => $daftar)
-            <div class="{{ $loop->first ? 'mb-3' : '' }}">
+        @foreach(['Perangkat' => $perangkat, 'Sistem operasi' => $sistem, 'Browser' => $browser, 'Negara' => $negara] as $nama => $daftar)
+            <div>
                 <h3 class="dsb-sub mb-1">{{ $nama }}</h3>
                 @php
                     $total = max(1, $nama === 'Negara' ? $orang : $daftar->sum('total'));
                 @endphp
-                @forelse($daftar as $r)
-                    <div class="dsb-baris"><span>{{ $nama === 'Perangkat' ? ($namaPerangkat[$r->nama] ?? Str::headline($r->nama)) : $r->nama }}</span><span class="n">{{ $angka(min(100, round($r->total / $total * 100))) }}%</span><span class="dsb-pita"><i style="width:{{ min(100, $r->total / $total * 100) }}%"></i></span></div>
+                @forelse($daftar->take(6) as $r)
+                    <div class="dsb-baris"><span>@if(isset($tercatat[$nama]))<i class="{{ $tercatat[$nama][0]($r->nama) }} fa-fw mr-1" aria-hidden="true"></i>@endif{{ $nama === 'Perangkat' ? ($namaPerangkat[$r->nama] ?? Str::headline($r->nama)) : $r->nama }}</span><span class="n">{{ $angka(min(100, round($r->total / $total * 100))) }}%</span><span class="dsb-pita"><i style="width:{{ min(100, $r->total / $total * 100) }}%"></i></span></div>
                 @empty
-                    <p class="tnt-redup mb-0">Belum ada data.</p>
+                    <p class="tnt-redup mb-0">{{ isset($tercatat[$nama]) ? 'Belum tercatat pada periode ini.' : 'Belum ada data.' }}</p>
                 @endforelse
+                @if(($tercatat[$nama][1] ?? null) && $daftar->isNotEmpty())<p class="tnt-redup mb-0 mt-1">Dicatat sejak {{ $tercatat[$nama][1] }}</p>@endif
             </div>
         @endforeach
     </div>
@@ -96,19 +102,42 @@
             @if($online->isEmpty())
                 <div class="tnt-kosong"><p class="mb-0">Tidak ada pengunjung dalam 5 menit terakhir.</p></div>
             @else
+                <div class="dsb-sedang">
+                    @foreach(['Browser' => [$browserOnline, $ikonBrowser], 'Sistem operasi' => [$sistemOnline, $ikonSistem]] as $nama => [$daftar, $ikon])
+                        <div class="dsb-sistem"><b class="judul">{{ $nama }}</b>@foreach($daftar as $r)<span title="{{ $angka($r->total) }} dari {{ $angka($jumlahOnline) }} pengunjung"><i class="{{ $ikon($r->nama) }}" aria-hidden="true"></i>{{ $r->nama }} <b>{{ round($r->total / $jumlahOnline * 100) ?: '<1' }}%</b></span>@endforeach</div>
+                    @endforeach
+                </div>
                 <div class="dsb-gulung"><table class="tnt-tabel">
-                    <thead><tr><th>Halaman yang dibuka</th><th>Lokasi</th><th>Perangkat</th><th>Datang dari</th><th>Terlihat</th></tr></thead>
+                    <thead><tr><th>Halaman yang dibuka</th><th>Lokasi</th><th>Perangkat</th><th>Browser dan sistem</th><th>Datang dari</th><th>Terlihat</th></tr></thead>
                     <tbody>
                     @foreach($online as $v)
                         <tr>
                             <td><div>{{ $v->current_page === '/' ? 'Beranda' : $v->current_page }}</div>@if($perDomain)<span class="tnt-redup">{{ $v->domain }}</span>@endif</td>
                             <td data-label="Lokasi"><div>{{ implode(', ', array_filter([$v->region, $v->country])) ?: 'Tidak diketahui' }}<div class="tnt-redup">{{ $v->ip }}</div></div></td>
                             <td data-label="Perangkat"><div title="{{ $v->user_agent }}">{{ $namaPerangkat[$v->device] ?? Str::headline((string) $v->device) }}</div></td>
+                            <td data-label="Browser dan sistem"><div>@php [$br, $os] = [\Leazycms\Web\Support\DeviceDetector::browser($v->user_agent), \Leazycms\Web\Support\DeviceDetector::os($v->user_agent)]; @endphp<i class="{{ $ikonBrowser($br) }} fa-fw mr-1" aria-hidden="true"></i>{{ $br }}<div class="tnt-redup"><i class="{{ $ikonSistem($os) }} fa-fw mr-1" aria-hidden="true"></i>{{ $os }}</div></div></td>
                             <td data-label="Datang dari"><div>{{ !$v->referrer ? 'Langsung' : (($asal = parse_url($v->referrer, PHP_URL_HOST) ?: $v->referrer) === $v->domain ? 'Halaman lain di website ini' : $asal) }}</div></td>
                             <td data-label="Terlihat"><div>{{ \Carbon\Carbon::parse($v->last_seen_at)->locale('id')->diffForHumans() }}</div></td>
                         </tr>
                     @endforeach
                     </tbody>
+                </table></div>
+            @endif
+        @elseif($k === 'bot')
+            <p class="tnt-redup mt-2 mb-1">Kunjungan otomatis dipisahkan supaya tayangan, pengunjung, dan yang sedang online lebih mendekati orang sungguhan. Bot hanya dihitung, tidak diblokir.@if($botSejak) Dipisahkan sejak {{ $botSejak }}; angka sebelum tanggal itu masih bercampur dengan bot.@endif</p>
+            <div class="dsb-dua">
+                @foreach(['dikenal' => ['Bot dikenal', 'Mesin pencari dan alat yang menyebut dirinya bot'], 'menyamar' => ['Diduga bot', 'Mengaku browser biasa, tetapi datang serempak atau tidak bertingkah seperti browser']] as $jenis => [$nama, $arti])
+                    <div class="dsb-baris"><span>{{ $nama }}<span class="tnt-redup d-block">{{ $arti }}</span></span><span class="n">{{ $angka($bot->get($jenis, 0)) }}</span><span class="dsb-pita"><i style="width:{{ $bot->get($jenis, 0) / max(1, $bot->sum()) * 100 }}%"></i></span></div>
+                @endforeach
+            </div>
+            @if($botOnline->isNotEmpty())
+                <h3 class="dsb-sub mt-3 mb-2">Diduga bot dalam 5 menit terakhir</h3>
+                <div class="dsb-gulung"><table class="tnt-tabel">
+                    <thead><tr><th>Mengaku sebagai</th><th>Website</th><th>Kunjungan</th><th>Alamat IP</th><th>Halaman berbeda</th><th>Terakhir</th></tr></thead>
+                    <tbody>@foreach($botOnline as $b)
+                        @php $os = \Leazycms\Web\Support\DeviceDetector::os($b->user_agent); @endphp
+                        <tr><td><div title="{{ $b->user_agent }}"><i class="{{ $ikonSistem($os) }} fa-fw mr-1" aria-hidden="true"></i>{{ preg_match('/(Chrome|Firefox|Version)\/(\d+)/', $b->user_agent, $m) ? ($m[1] === 'Version' ? 'Safari' : $m[1]) . ' ' . $m[2] . ' di ' : '' }}{{ $os }}</div></td><td data-label="Website"><div>{{ $b->domain }}</div></td><td data-label="Kunjungan"><div>{{ $angka($b->total) }}</div></td><td data-label="Alamat IP"><div>{{ $angka($b->ip) }}</div></td><td data-label="Halaman berbeda"><div>{{ $angka($b->halaman) }}</div></td><td data-label="Terakhir"><div>{{ \Carbon\Carbon::parse($b->terakhir)->locale('id')->diffForHumans() }}</div></td></tr>
+                    @endforeach</tbody>
                 </table></div>
             @endif
         @elseif($k === 'harian')

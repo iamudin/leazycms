@@ -188,7 +188,8 @@ class VisitorStatsController extends Controller
 
         $onlineQuery = DB::table('analytics_visitors')
             ->where('domain', $host)
-            ->where('last_seen_at', '>=', $now->copy()->subMinutes(5));
+            ->where('device', '!=', 'bot')
+            ->whereBetween('last_seen_at', [$now->copy()->subMinutes(5), $now->copy()->addMinutes(5)]);
 
         if ($tenantId) {
             $onlineQuery->where('tenant_id', $tenantId);
@@ -320,15 +321,7 @@ class VisitorStatsController extends Controller
 
     private function getBrowser($agent)
     {
-        if (preg_match('/Firefox/i', $agent))
-            return 'Firefox';
-        if (preg_match('/Chrome/i', $agent))
-            return 'Chrome';
-        if (preg_match('/Safari/i', $agent))
-            return 'Safari';
-        if (preg_match('/Edge/i', $agent))
-            return 'Edge';
-        return 'Unknown';
+        return \Leazycms\Web\Support\DeviceDetector::browser($agent);
     }
 
     private function getDevice($agent)
@@ -342,17 +335,7 @@ class VisitorStatsController extends Controller
 
     private function getOS($agent)
     {
-        if (preg_match('/Windows/i', $agent))
-            return 'Windows';
-        if (preg_match('/Mac/i', $agent))
-            return 'MacOS';
-        if (preg_match('/Linux/i', $agent))
-            return 'Linux';
-        if (preg_match('/Android/i', $agent))
-            return 'Android';
-        if (preg_match('/iPhone|iPad/i', $agent))
-            return 'iOS';
-        return 'Unknown';
+        return \Leazycms\Web\Support\DeviceDetector::os($agent);
     }
 
 }

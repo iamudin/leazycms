@@ -10,10 +10,13 @@
     .dsb-nama > i { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: var(--l); color: var(--w); font-size: 17px; }
     .dsb-saring { display: flex; flex-wrap: wrap; gap: 8px; }
     .dsb-saring .tnt-isian { width: auto; max-width: 100%; }
-    .dsb-isi { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; padding: 16px 20px 20px; }
+    .dsb-ringkas { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding: 14px 20px; }
+    .dsb-ringkas h2 { margin: 0; font-size: 16px; font-weight: 700; }
+    .dsb-isi { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
+    .dsb-ringkas.sebaris .dsb-isi { flex: 1 1 480px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
     .dsb { --w: #64748b; --l: #eef2f6; }
     .dsb-w0 { --w: #2563eb; --l: #eaf1fe; }
-    .dsb-isi a { display: flex; gap: 14px; align-items: center; min-width: 0; padding: 14px 16px; border-radius: 10px; background: var(--l); color: var(--tnt-teks); text-decoration: none; transition: box-shadow .15s; }
+    .dsb-isi a { display: flex; gap: 11px; align-items: center; min-width: 0; padding: 9px 12px 9px 9px; border-radius: 10px; background: var(--l); color: var(--tnt-teks); text-decoration: none; transition: box-shadow .15s; }
     .dsb-w1 { --w: #15803d; --l: #e7f6ec; }
     .dsb-w2 { --w: #c2410c; --l: #fef0e6; }
     .dsb-w3 { --w: #7c3aed; --l: #f2ecfe; }
@@ -22,10 +25,10 @@
     .dsb-w6 { --w: #a16207; --l: #fdf5da; }
     .dsb-w7 { --w: #0369a1; --l: #e4f4fd; }
     .dsb-isi a:hover, .dsb-isi a:focus-visible { box-shadow: inset 0 0 0 2px var(--w); }
-    .dsb-isi i { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 10px; background: var(--w); color: #fff; font-size: 19px; }
-    .dsb-isi span { min-width: 0; overflow-wrap: anywhere; }
-    .dsb-isi b { display: block; font-size: 22px; line-height: 1.25; }
-    .dsb-isi .tnt-redup { color: #475569; }
+    .dsb-isi i { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; background: var(--w); color: #fff; font-size: 16px; }
+    .dsb-isi .nama { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
+    .dsb-isi b { margin-right: 3px; font-size: 19px; }
+    .dsb-isi .draf { flex: none; padding: 2px 9px; border-radius: 99px; background: rgba(255, 255, 255, .8); color: var(--w); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
     .dsb-polling { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; padding: 16px 20px 20px; }
     .dsb-polling article { padding: 16px; border: 1px solid var(--tnt-garis); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
     .dsb-polling article:hover { border-color: #94a3b8; box-shadow: 0 8px 22px rgba(15, 23, 42, .08); }
@@ -57,16 +60,16 @@
         .dsb-baru .cap { grid-column: 3; grid-row: 1; align-self: start; }
         .dsb-baru .panah { display: none; }
     }
-    .dsb-angka { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--tnt-garis); }
+    .dsb-angka { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--tnt-garis); }
     .dsb-angka > div { padding: 18px 20px; border-left: 1px solid var(--tnt-garis); }
     .dsb-angka > div:first-child { border-left: 0; }
     .dsb-angka b { display: block; margin: 2px 0; font-size: 26px; line-height: 1.25; }
     .dsb-naik { color: #17683a; font-weight: 600; } .dsb-turun { color: #a92019; font-weight: 600; }
     .dsb-titik { display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; background: #cbd5e1; }
     .dsb-titik.nyala { background: #22946a; }
-    .dsb-grafik { display: grid; grid-template-columns: minmax(0, 1fr) 320px; border-bottom: 1px solid var(--tnt-garis); }
+    .dsb-grafik { border-bottom: 1px solid var(--tnt-garis); }
     .dsb-grafik > div { min-width: 0; padding: 18px 20px; }
-    .dsb-grafik > div + div { border-left: 1px solid var(--tnt-garis); }
+    .dsb-grafik > div + div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 20px 36px; border-top: 1px solid var(--tnt-garis); }
     .dsb-kanvas { position: relative; height: 300px; margin-top: 10px; }
     .dsb-judul { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; justify-content: space-between; }
     .dsb-legenda { display: flex; gap: 16px; font-size: 13px; }
@@ -74,6 +77,7 @@
     .dsb-baris { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 8px 0; }
     .dsb-baris > :first-child { overflow-wrap: anywhere; }
     .dsb-baris > .n { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+.dsb-sedang{display:flex;flex-wrap:wrap;gap:10px 36px;padding:14px 0}.dsb-sistem{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dsb-sistem .judul{margin-right:2px;font-size:13px}.dsb-sistem span{padding:5px 11px;border:1px solid #e3e8ef;border-radius:99px;background:#fff;color:#3b475a;font-size:13px;transition:border-color .15s}.dsb-sistem span:hover{border-color:#2a78d6}.dsb-sistem i{margin-right:6px;color:#526076}
     .dsb-pita { grid-column: 1 / -1; height: 5px; border-radius: 0 4px 4px 0; background: #eef2f6; overflow: hidden; }
     .dsb-pita i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: #2a78d6; }
     .dsb-dua { columns: 2 340px; column-gap: 40px; }
@@ -90,18 +94,13 @@
     @media (max-width: 1199px) {
         .dsb-angka { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--tnt-garis); }
         .dsb-angka > div { grid-column: span 2; border: 0; background: #fff; }
-        .dsb-angka > div:nth-child(-n+2) { grid-column: span 3; }
-        .dsb-grafik { grid-template-columns: minmax(0, 1fr); }
-        .dsb-grafik > div + div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 0 32px; border-left: 0; border-top: 1px solid var(--tnt-garis); }
     }
     @media (max-width: 575px) {
         .dsb-angka { grid-template-columns: 1fr 1fr; }
-        .dsb-angka > div, .dsb-angka > div:nth-child(2) { grid-column: auto; padding: 14px 16px; }
+        .dsb-angka > div { grid-column: auto; padding: 14px 16px; }
         .dsb-angka b { font-size: 21px; }
-        .dsb-angka > div:first-child { grid-column: 1 / -1; }
-        .dsb-isi { grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; }
-        .dsb-isi a { gap: 10px; padding: 12px 10px; }
-        .dsb-isi i { width: 36px; height: 36px; font-size: 16px; }
+        .dsb-ringkas { padding: 14px; }
+        .dsb-ringkas .dsb-isi, .dsb-ringkas.sebaris .dsb-isi { flex-basis: 100%; grid-template-columns: minmax(0, 1fr); gap: 8px; }
         .dsb-kanvas { height: 230px; }
         .dsb-saring, .dsb-saring .tnt-isian { width: 100%; }
     }
@@ -145,14 +144,18 @@
 
     @if(count($type))
       <section class="tnt-kotak">
-        <div class="dsb-kepala">
-          <div class="dsb-nama dsb-w0"><i class="fa fa-th-large" aria-hidden="true"></i><h2>{{ $saya->isAdmin() ? 'Isi website' : 'Konten Anda' }}</h2></div>
+        <div class="dsb-ringkas {{ count($type) <= 4 ? 'sebaris' : '' }}">
+          <div class="dsb-nama dsb-w0"><i class="fa fa-th-large" aria-hidden="true"></i><div><h2>{{ $saya->isAdmin() ? 'Isi website' : 'Konten Anda' }}</h2><span class="tnt-redup">{{ $angka(collect($type)->sum(fn ($m) => $posts[$m->name] ?? 0)) }} konten</span></div></div>
           @if($komentarTunggu)<a wire:navigate href="{{ route('comments', ['status' => 'draft']) }}" class="tnt-cap tnt-cap--suspended">{{ $angka($komentarTunggu) }} komentar belum ditampilkan</a>@endif
-        </div>
-        <div class="dsb-isi">
-          @foreach($type as $m)
-            <a wire:navigate class="{{ $warna[$m->name] }}" href="{{ Route::has($m->name) ? route($m->name) : route('panel.dashboard') }}"><i class="fa {{ $m->icon }}" aria-hidden="true"></i><span><b>{{ $angka($posts[$m->name] ?? 0) }}</b>{{ $m->title }}@if($draf[$m->name] ?? 0)<span class="tnt-redup d-block">{{ $angka($draf[$m->name]) }} draf</span>@endif</span></a>
-          @endforeach
+          <div class="dsb-isi">
+            @foreach($type as $m)
+              <a wire:navigate class="{{ $warna[$m->name] }}" href="{{ Route::has($m->name) ? route($m->name) : route('panel.dashboard') }}">
+                <i class="fa {{ $m->icon }}" aria-hidden="true"></i>
+                <span class="nama"><b>{{ $angka($posts[$m->name] ?? 0) }}</b> {{ $m->title }}</span>
+                @if($draf[$m->name] ?? 0)<span class="draf">{{ $angka($draf[$m->name]) }} draf</span>@endif
+              </a>
+            @endforeach
+          </div>
         </div>
       </section>
     @endif

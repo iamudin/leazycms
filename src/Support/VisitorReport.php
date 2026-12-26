@@ -127,6 +127,12 @@ class VisitorReport
             'bulanan' => $this->bulanan,
             'perangkat' => $this->teratas('device'),
             'negara' => $this->teratas('country', false, 6),
+            'sistem' => $this->teratas('os', false, 20),
+            'browser' => $this->teratas('browser', false, 20),
+            'browserSejak' => $this->sejak('browser'),
+            'sistemSejak' => $this->sejak('os'),
+            'bot' => $this->teratas('bot')->pluck('total', 'nama'),
+            'botSejak' => $this->sejak('bot'),
             'halaman' => $this->judulHalaman($this->teratas('page_view', $perDomain), $perDomain),
             'sumber' => $this->sumber(),
             'kata' => $this->teratas('search'),
@@ -211,14 +217,34 @@ class VisitorReport
 
     private function online(): array
     {
-        $kueri = DB::table('analytics_visitors')->where('last_seen_at', '>=', now()->subMinutes(5))
+        // Batas atas perlu: catatan sebelum zona waktu diganti bisa bertanggal masa depan
+        $kueri = DB::table('analytics_visitors')->whereBetween('last_seen_at', [now()->subMinutes(5), now()->addMinutes(5)])
             ->when($this->tenant, fn ($q) => $q->where('tenant_id', $this->tenant))
             ->when($this->domain !== '', fn ($q) => $q->where('domain', $this->domain));
 
+        $rombongan = (clone $kueri)->where('device', 'bot')->select('domain', 'user_agent')->selectRaw('COUNT(*) as total, COUNT(DISTINCT ip) as ip, COUNT(DISTINCT current_page) as halaman, MAX(last_seen_at) as terakhir')
+            ->groupBy('domain', 'user_agent')->orderByDesc('total')->limit(self::BARIS)->get();
+        $kueri->where('device', '!=', 'bot');
+        $agen = (clone $kueri)->select('user_agent')->selectRaw('COUNT(*) as total')->groupBy('user_agent')->get();
+        $bagi = fn (callable $nama) => $agen->groupBy(fn ($r) => $nama($r->user_agent))
+            ->map(fn ($r, $n) => (object) ['nama' => (string) $n, 'total' => (int) $r->sum('total')])->sortByDesc('total')->values();
+
         return [
-            'jumlahOnline' => (clone $kueri)->count(),
+            'jumlahOnline' => (int) $agen->sum('total'),
+            'sistemOnline' => $bagi([DeviceDetector::class, 'os']),
+            'browserOnline' => $bagi([DeviceDetector::class, 'browser']),
+            'botOnline' => $rombongan,
             'online' => $kueri->select('domain', 'current_page', 'device', 'referrer', 'ip', 'last_seen_at', 'user_agent', 'country', 'region')->orderByDesc('last_seen_at')->limit(50)->get(),
         ];
+    }
+
+    /** Tanggal pertama jenis data ini dicatat, bila rentang yang dilihat dimulai sebelum itu. */
+    private function sejak(string $jenis): ?string
+    {
+        $awal = $this->harian()->when($this->domain !== '', fn ($q) => $q->where('domain', $this->domain))->where('type', $jenis)->min('date');
+        $awal = $awal ? CarbonImmutable::parse($awal)->startOfDay() : null;
+
+        return $awal && $awal > $this->mulai && $awal > $this->tercatat ? $awal->locale('id')->translatedFormat('j M Y') : null;
     }
 
     /** Bulan dan tahun yang punya data, dari yang terbaru. */

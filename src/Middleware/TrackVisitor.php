@@ -26,6 +26,7 @@ class TrackVisitor
                     'referer' => $request->headers->get('referer'),
                     'is_post' => $request->isMethod('post'),
                     'is_ajax' => $request->ajax(),
+                    'bot' => \Leazycms\Web\Support\BotDetector::fromRequest($request),
                 ];
 
                 $hash = md5(
@@ -43,12 +44,15 @@ class TrackVisitor
                     Cache::put($cacheKey, true, now()->addMinutes(3));
 
                     dispatch(function () use ($data) {
-                        if ($post = config('modules.data')) {
+                        $analytics = app(AnalyticsService::class);
+                        $data['bot'] = $analytics->botKind($data);
+                        // Jumlah dibaca hanya dari pengunjung sungguhan
+                        if (!$data['bot'] && $post = config('modules.data')) {
                             $post->timestamps = false;
                             $post->increment('visited');
                         }
                         $this->cleanupVisitors();
-                        app(AnalyticsService::class)->track($data);
+                        $analytics->track($data);
                     })->afterResponse();
 
                 }
@@ -68,7 +72,8 @@ class TrackVisitor
         }
 
         $query = DB::table('analytics_visitors')
-            ->where('last_seen_at', '<', now()->subMinutes(5));
+            // Catatan bertanggal masa depan tersisa saat zona waktu situs diganti
+            ->where(fn ($q) => $q->where('last_seen_at', '<', now()->subMinutes(5))->orWhere('last_seen_at', '>', now()->addMinutes(5)));
 
         if (app()->has('tenant')) {
             $query->where('tenant_id', tenant()->id);

@@ -116,6 +116,7 @@ Route::controller(BackupController::class)->prefix('backup')->name('backup')->gr
     Route::post('periksa', 'periksa')->middleware('throttle:20,1')->name('.periksa');
     Route::post('pulihkan', 'pulihkan')->middleware('throttle:10,1')->name('.pulihkan');
 });
+Route::get('cari-cepat', \Leazycms\Web\Http\Controllers\PanelSearchController::class)->middleware('throttle:120,1')->name('panel.search');
 Route::controller(PanelController::class)->group(function () {
     Route::get('dashboard', 'index')->name('panel.dashboard');
     Route::get('logs', 'logs')->name('panel.logs');

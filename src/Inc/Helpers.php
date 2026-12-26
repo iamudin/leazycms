@@ -1186,9 +1186,12 @@ if (!function_exists('isNotInSession')) {
             return;
         }
         if ($user && md5(md5($request->session()->id())) != $user?->active_session) {
+            // Dihentikan di sini supaya halaman admin tidak ikut diproses tanpa pengguna. Sesi di perangkat yang sah tidak disentuh.
+            $pesan = 'Sesi Anda sudah berakhir atau akun ini dipakai masuk di perangkat lain. Silakan masuk lagi.';
             \Illuminate\Support\Facades\Auth::logout();
-            $user->update(['active_session' => null]);
-            return to_route('login')->with('error', 'Session is expired or another user was logged your account!')->send();
+            throw new \Illuminate\Http\Exceptions\HttpResponseException($request->expectsJson()
+                ? response()->json(['message' => $pesan], 401)
+                : to_route('login')->with('error', $pesan));
         }
     }
 }

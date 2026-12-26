@@ -421,6 +421,8 @@ class CmsServiceProvider extends ServiceProvider
 
         Carbon::setLocale('ID');
         date_default_timezone_set(config('modules.timezone'));
+        // Jadwal dan formulir membaca app.timezone, yang di config/app.php bisa tertulis tetap UTC
+        config(['app.timezone' => config('modules.timezone')]);
         if (config('log-viewer.route_path')) {
             config(['log-viewer.timezone' => config('modules.timezone')]);
         }

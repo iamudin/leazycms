@@ -5,17 +5,38 @@ namespace Leazycms\Web\Services;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
 use Carbon\Carbon;
+use Leazycms\Web\Support\BotDetector;
 use Leazycms\Web\Support\DeviceDetector;
 
 class AnalyticsService
 {
+    /** Kolomnya bisa hanya 191 huruf; nama browser sering baru disebut di ujung. */
+    private const UA = 185;
+
+    /** Jenis bot, atau null untuk pengunjung biasa. Kunjungan kedua dengan sesi yang sama selalu dianggap orang. */
+    public function botKind(array $data): ?string
+    {
+        if (!empty($data['bot'])) {
+            return $data['bot'];
+        }
+        if (BotDetector::known($data['user_agent'])) {
+            return BotDetector::KNOWN;
+        }
+        if ($data['is_ajax'] || $data['is_post'] || $data['referer'] || trim($data['path'], '/') === '') {
+            return null;
+        }
+        $kembali = DB::table('analytics_visitors')->where('domain', $data['domain'])->where('visitor_key', $this->resolveVisitorKey($data))->exists();
+
+        return !$kembali && BotDetector::inSwarm($data['domain'], (string) str($data['user_agent'])->limit(self::UA)) ? BotDetector::DISGUISED : null;
+    }
 
     public function track(array $data)
     {
 
-        if ($this->shouldIgnore($data)) {
+        if ($data['is_ajax'] || $data['is_post']) {
             return;
         }
+        $bot = $this->botKind($data);
 
         $domain = $data['domain'];
         $tenantId = app()->has('tenant') ? tenant()->id : null;
@@ -24,15 +45,20 @@ class AnalyticsService
         $ip = $data['ip'];
         $date = $now->toDateString();
 
+        if ($bot === BotDetector::KNOWN) {
+            $this->incrementDaily($domain, $tenantId, $date, 'bot', $bot);
+            return;
+        }
+
         $page = str('/' . ltrim($data['path'], '/'))->limit(150);
 
         $device = DeviceDetector::detect($data['user_agent']);
-        $user_agent = str($data['user_agent'])->limit(150);
+        $user_agent = str($data['user_agent'])->limit(self::UA);
         $referrer = $this->extractReferrerHost($data['referer']);
 
         $visitorKey = $this->resolveVisitorKey($data);
 
-        DB::transaction(function () use ($ip, $domain, $tenantId, $data, $now, $date, $page, $device, $referrer, $visitorKey, $user_agent) {
+        DB::transaction(function () use ($ip, $domain, $tenantId, $data, $now, $date, $page, $device, $referrer, $visitorKey, $user_agent, $bot) {
 
             $visitorResult = $this->upsertVisitor(
                 ip: $ip,
@@ -41,12 +67,17 @@ class AnalyticsService
                 visitorKey: $visitorKey,
                 sessionId: $data['session_id'],
                 currentPage: $page,
-                device: $device,
+                device: $bot ? 'bot' : $device,
                 user_agent: $user_agent,
                 referrer: $referrer,
                 now: $now,
                 today: $date
             );
+
+            if ($bot) {
+                $this->incrementDaily($domain, $tenantId, $date, 'bot', $bot);
+                return;
+            }
 
             $this->incrementDaily($domain, $tenantId, $date, 'page_view', $page);
 
@@ -67,6 +98,8 @@ class AnalyticsService
             if (!empty($visitorResult['is_new_daily'])) {
 
                 $this->incrementDaily($domain, $tenantId, $date, 'unique_total', 'site');
+                $this->incrementDaily($domain, $tenantId, $date, 'os', DeviceDetector::os($data['user_agent']));
+                $this->incrementDaily($domain, $tenantId, $date, 'browser', DeviceDetector::browser($data['user_agent']));
 
                 if (!empty($visitorResult['country'])) {
                     $this->incrementDaily($domain, $tenantId, $date, 'country', $visitorResult['country']);
@@ -97,7 +130,7 @@ class AnalyticsService
                 $ip = get_client_ip() ?? '0.0.0.0';
             }
 
-            if (str_contains($ua, 'bot') || str_contains($ua, 'crawler') || str_contains($ua, 'spider')) {
+            if (BotDetector::known($ua)) {
                 return;
             }
 
@@ -116,25 +149,6 @@ class AnalyticsService
         } catch (\Throwable $e) {
             // Fail silently
         }
-    }
-
-    protected function shouldIgnore($data): bool
-    {
-
-        if ($data['is_ajax'])
-            return true;
-
-        if ($data['is_post'])
-            return true;
-
-        $ua = strtolower($data['user_agent']);
-
-        if (str_contains($ua, 'bot') || str_contains($ua, 'crawler')) {
-            return true;
-        }
-
-        return false;
-
     }
 
     protected function resolveVisitorKey($data): string
@@ -182,14 +196,16 @@ class AnalyticsService
             ->first();
 
         $dailyKey = "daily_visitor_{$domain}_{$today}_{$visitorKey}";
+        $isBot = $device === 'bot';
         $isNewDaily = !Cache::has($dailyKey);
-        if ($isNewDaily) {
+        if ($isNewDaily && !$isBot) {
             Cache::put($dailyKey, true, now()->endOfDay());
         }
 
         if (!$visitor) {
 
-            $location = get_ip_info($ip);
+            // Lokasi dicari lewat layanan luar; tidak perlu untuk ribuan IP bot
+            $location = $isBot ? [] : get_ip_info($ip);
             $country = $location['country'] ?? null;
             $region = $location['region'] ?? null;
             $city = $location['city'] ?? null;
@@ -225,7 +241,7 @@ class AnalyticsService
             ];
         }
 
-        if ($visitor->last_seen_date !== $today) {
+        if ($visitor->last_seen_date !== $today || $visitor->device === 'bot') {
             $isNewDaily = true;
         }
 
@@ -233,7 +249,7 @@ class AnalyticsService
         $region = $visitor->region ?? null;
         $city = $visitor->city ?? null;
 
-        if (empty($country) && $ip) {
+        if (empty($country) && $ip && !$isBot) {
             $location = get_ip_info($ip);
             $country = $location['country'] ?? null;
             $region = $location['region'] ?? null;
