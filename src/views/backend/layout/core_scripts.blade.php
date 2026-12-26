@@ -60,6 +60,18 @@
 <!-- Essential javascripts for application to work-->
 <script src="{{ url('backend/js/popper.min.js') }}"></script>
 <script src="{{ url('backend/js/bootstrap.min.js') }}"></script>
+{{-- Tooltip ditaruh di body: di dalam deretan tab yang bisa digeser, tempatnya terdesak ke atas tab lalu menutupi klik. --}}
+<style>.tooltip { pointer-events: none !important; }</style>
+<script>
+    (function ($) {
+        if (!$ || !$.fn.tooltip || !$.fn.tooltip.Constructor || !$.fn.tooltip.Constructor.Default) return;
+        $.extend($.fn.tooltip.Constructor.Default, { container: 'body', boundary: 'window' });
+        if (window.__tooltipSiap) return;
+        window.__tooltipSiap = true;
+        $(document).on('click', '[data-toggle="tooltip"]', function () { $(this).tooltip('hide'); });
+        document.addEventListener('livewire:navigating', function () { $('.tooltip').remove(); });
+    })(window.jQuery);
+</script>
 {{-- main.js dibaca langsung dari package agar selalu sama versinya dengan view admin.
      Salinan lama di public/ (belum vendor:publish) mengikat handler sidebar secara
      langsung; di mode SPA file ini dimuat di <head> sebelum sidebar ada, sehingga
