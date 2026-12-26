@@ -390,6 +390,12 @@
 
         var navTarget = null;
         var SPA_MARKER = 'CmsSpa.pageEnd';
+        var FRONT_MARKER = /<script\s[^>]*data-spa-mode="front"/;
+
+        /* Halaman depan dan panel admin memakai CSS yang berbeda, jadi tidak boleh saling menggantikan lewat SPA. */
+        function sameLayout(html) {
+            return html.indexOf(SPA_MARKER) > -1 && FRONT_MARKER.test(html) === front;
+        }
 
         function leaveTo(dest) {
             if (dest === window.location.href) window.location.replace(dest);
@@ -429,11 +435,10 @@
                     log('navigate gagal, pindah halaman biasa:', dest, err);
                     leaveTo(dest);
                 });
-                if (!front) return result;
                 return result.then(function (resp) {
                     if (!navTarget || !samePage(navTarget, requested)) return resp;
                     return resp.clone().text().then(function (html) {
-                        if (html.indexOf(SPA_MARKER) > -1) return resp;
+                        if (sameLayout(html)) return resp;
                         var dest = navTarget.href;
                         navTarget = null;
                         log('tujuan bukan halaman SPA (status ' + resp.status + '), pindah halaman biasa:', dest);

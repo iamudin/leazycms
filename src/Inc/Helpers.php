@@ -1124,39 +1124,12 @@ if (!function_exists('latest_theme_version')) {
     }
 }
 if (!function_exists('latest_version')) {
-    function latest_version($packageName = 'leazycms/web', $maxRetries = 1, $retryDelay = 1)
+    /** Versi stabil terbaru di Packagist. Untuk CMS sendiri dibaca dari cache, tidak menahan halaman. */
+    function latest_version($packageName = 'leazycms/web')
     {
-        $url = "https://repo.packagist.org/p2/{$packageName}.json";
-        $retryCount = 0;
-
-        while ($retryCount < $maxRetries) {
-            try {
-                // Make a request to the Packagist API
-                $response = Http::get($url);
-
-                // Check if the request was successful
-                if ($response->successful()) {
-                    $packageData = $response->json();
-
-                    // Ensure package data and version are available
-                    if (isset($packageData['packages'][$packageName][0]['version'])) {
-                        $latestVersion = $packageData['packages'][$packageName][0]['version'];
-                        return $latestVersion;
-                    } else {
-                        return null;
-                    }
-                } else {
-                }
-            } catch (\Exception $e) {
-            }
-
-            // Increment retry count and wait before retrying
-            $retryCount++;
-            // sleep($retryDelay);
-        }
-
-        // Return null if all retries fail
-        return null;
+        return $packageName === \Leazycms\Web\Support\CmsVersion::PACKAGE
+            ? \Leazycms\Web\Support\CmsVersion::latest()
+            : \Leazycms\Web\Support\CmsVersion::fetch($packageName);
     }
 }
 
@@ -1186,6 +1159,10 @@ if (!function_exists('current_cms_version')) {
 
     function current_cms_version($key = 'version')
     {
+        if ($key === 'version') {
+            return \Leazycms\Web\Support\CmsVersion::current();
+        }
+
         return json_decode(file_get_contents(__DIR__ . '/../version'), true)[$key] ?? null;
     }
 }
@@ -2858,6 +2835,10 @@ if (!function_exists('cms_update_checker')) {
 
         $latest = latest_version(); // misalnya versi terbaru dari repo / config
 
+        if ($current && !$latest) {
+            return "Versi terbaru belum diketahui (terpasang: $current)";
+        }
+
         if ($current && version_compare($current, $latest, '<')) {
             $status = "Perlu update (current: $current, latest: $latest)";
         } elseif ($current && version_compare($current, $latest, '=')) {
@@ -3615,7 +3596,7 @@ if (!function_exists('get_client_ip')) {
 
     function get_client_ip()
     {
-        return request()->header('CF-Connecting-IP') ?? request()->getClientIp();
+        return \Leazycms\Web\Support\ClientIp::of(request());
     }
 }
 

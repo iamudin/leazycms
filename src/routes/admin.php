@@ -2,6 +2,7 @@
 use Illuminate\Support\Facades\Route;
 use Leazycms\Web\Http\Controllers\CategoryController;
 use Leazycms\Web\Http\Controllers\MediaManagerController;
+use Leazycms\Web\Http\Controllers\NotificationController;
 use Leazycms\Web\Http\Controllers\PanelController;
 use Leazycms\Web\Http\Controllers\PollingController;
 use Leazycms\Web\Http\Controllers\PostController;
@@ -21,6 +22,11 @@ Route::controller(MediaManagerController::class)->prefix('media-manager')->name(
 
 Route::post('files/upload_image_summernote', [PostController::class, 'uploadImageSummernote'])->name('upload_image_summernote');
 Route::post('files/upload_file_summernote', [PostController::class, 'uploadFileSummernote'])->name('upload_file_summernote');
+Route::controller(NotificationController::class)->prefix('notifications')->name('notifications.')->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('read-all', 'markAll')->name('read_all');
+    Route::post('{notification}/read', 'mark')->name('read');
+});
 Route::match(['get', 'post', 'delete'], 'comments/{comment?}', [PanelController::class, 'comments'])->name('comments');
 Route::get('comments-get/{post?}', [PanelController::class, 'get_comments'])->name('comments.get');
 Route::get('global-media-list', [PanelController::class, 'globalMediaList'])->name('global.media.list');

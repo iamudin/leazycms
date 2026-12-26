@@ -549,13 +549,22 @@
             </li>
             @if (is_main_domain())
                 <li class="sidebar-list-header sidebar-footer-info">
-                    <span class="sidebar-header-label">
-                        <small>Build by: </small><b class="text-white">Leazycms</b><sup
-                            class="">{{ current_cms_version() }}</sup>
+                    <span class="sidebar-header-label w-100">
+                        <small>Build by: </small><b class="text-danger">LeazyCMS</b>
+                        @if (auth()->user()->isAdmin())
+                            <small>{{ current_cms_version() }}</small>
+                        @endif
                         <a target="_blank" href="https://leazycms.web.id/docs" class="pull-right">
                             <i class="fa fa-book"></i> Docs</a>
                     </span>
                 </li>
+                @if (auth()->user()->isAdmin() && ($cmsBaru = \Leazycms\Web\Support\CmsVersion::available()))
+                    <li class="sidebar-footer-info">
+                        <a wire:navigate class="app-menu__item" href="{{ route('panel.dashboard') }}">
+                            <i class="app-menu__icon fa fa-arrow-circle-up text-warning"></i>
+                            <span class="app-menu__label text-warning">Update {{ $cmsBaru }} tersedia</span></a>
+                    </li>
+                @endif
             @endif
         </ul>
     </aside>

@@ -5,7 +5,7 @@ use Leazycms\Web\Models\User;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Leazycms\Web\Models\OneTimeToken;
-use Illuminate\Cache\RateLimiter;
+use Leazycms\Web\Support\LoginGuard;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -30,12 +30,13 @@ class LoginController extends Controller
         }
 
         Auth::login($user);
+        LoginGuard::rememberDevice($user);
         DB::table('one_time_tokens')->where('token', $token)->delete(); // Token hanya sekali pakai
 
         $request->session()->regenerate();
         $user->update([
             'last_login_at' => now(),
-            'last_login_ip' => $request->ip(),
+            'last_login_ip' => get_client_ip(),
             'active_session' => md5(md5($request->session()->id())),
         ]);
 
@@ -49,7 +50,10 @@ class LoginController extends Controller
         if (Auth::check()) {
             if (Auth::user()->level != 'admin' && !in_array(Auth::user()->level, (new UserController)->all_role()->toArray())) {
                 Auth::logout();
-                return redirect(admin_path())->with('error', 'Peran Akun tidak tidak valid');
+                return redirect(admin_path())->with('error', 'Peran akun tidak valid.');
+            }
+            if ($request->ajax()) {
+                return response()->json(['status' => 'success', 'redirect' => route('panel.dashboard')]);
             }
             return to_route('panel.dashboard');
         }
@@ -74,6 +78,11 @@ class LoginController extends Controller
             }
         }
 
+        // Captcha dan token baru untuk halaman yang sudah terbuka, supaya tidak perlu dimuat ulang
+        if ($request->ajax()) {
+            return response()->json(['status' => 'ready'] + $this->freshForm())->header('Cache-Control', 'no-store');
+        }
+
         $data = null;
         $data['title'] = get_option('site_title');
         $data['description'] = get_option('site_description');
@@ -85,10 +94,29 @@ class LoginController extends Controller
         // Minimize output for performance
         $compressedOutput = preg_replace('/\s+/', ' ', $viewContent);
 
-        return response($compressedOutput);
+        return response($this->scrambleScript($compressedOutput));
     }
 
-    public function loginSubmit(Request $request, RateLimiter $limiter)
+    /**
+     * Acak isi <script data-acak> dengan kunci baru di setiap kunjungan, supaya kodenya tidak terbaca di sumber halaman.
+     * Ini hanya menyulitkan pembaca; keamanan login tetap dijaga di server (CSRF, captcha, batas percobaan).
+     */
+    private function scrambleScript(string $html): string
+    {
+        return preg_replace_callback('#<script data-acak>(.*?)</script>#s', function ($match) {
+            $code = trim(preg_replace('#/\*.*?\*/#s', '', $match[1]));
+            $key = random_bytes(24);
+            $scrambled = $code ^ str_repeat($key, intdiv(strlen($code), 24) + 1);
+            // "/" diganti supaya tidak pernah terbentuk "//" atau "</" di dalam halaman
+            $encode = fn (string $bytes) => strtr(base64_encode($bytes), '/', '_');
+
+            return '<script>(function(a,b){var d=function(s){return Uint8Array.from(atob(s.replace(/_/g,"\x2f")),function(c){return c.charCodeAt(0)})},k=d(b);'
+                . 'Function(new TextDecoder().decode(d(a).map(function(v,i){return v^k[i%k.length]})))()})("'
+                . $encode($scrambled) . '","' . $encode($key) . '");</script>';
+        }, $html) ?? $html;
+    }
+
+    public function loginSubmit(Request $request)
     {
         // Jika multisite aktif dan request submit login ke tenant secara langsung (bukan main domain)
         if (config('modules.multisite_enabled') && !is_main_domain()) {
@@ -113,29 +141,21 @@ class LoginController extends Controller
             }
         }
 
-        // Throttle login attempts
-        $limiterKey = $request->ip() . '|' . mb_strtolower((string) $request->username);
-        // Limiter tambahan per IP agar tidak bisa menebak banyak username berbeda (password spraying).
-        $ipLimiterKey = 'login_ip|' . $request->ip();
-        $maxLoginAttempts = (int) (get_option('time_limit_login') ?: 5);
-        if ($limiter->tooManyAttempts($limiterKey, $maxLoginAttempts) || $limiter->tooManyAttempts($ipLimiterKey, max(20, $maxLoginAttempts * 4))) {
-            if ($request->ajax())
-                return response()->json(['status' => 'error', 'message' => 'Terlalu banyak percobaan login. Silakan coba lagi nanti.']);
-            return back()->with('error', 'Terlalu banyak percobaan login. Silakan coba lagi nanti.');
-        }
-
         $request->validate([
-            'username' => 'required',
-            'password' => 'required',
-            'captcha' => 'required',
+            'username' => 'required|string|max:255',
+            'password' => 'required|string|max:1000',
+            'captcha' => 'required|string',
         ]);
+
+        $guard = new LoginGuard($request, $request->username);
+        if ($seconds = $guard->wait()) {
+            return $this->mustWait($request, $seconds);
+        }
 
         if (!captcha_check($request->captcha)) {
             $request->session()->regenerateToken();
 
-            if ($request->ajax())
-                return response()->json(['status' => 'error', 'message' => 'Captcha tidak valid!']);
-            return back()->with('error', 'Captcha tidak valid!');
+            return $this->failed($request, 'Kode keamanan tidak cocok. Silakan ketik kode yang baru.', 'captcha');
         }
 
         if (Auth::attempt(array_merge(['username' => $request->username, 'password' => $request->password, 'host' => $request->getHost()], config('modules.multisite_enabled') ? ['tenant_id' => tenant()->id ?? null] : []), $request->remember ?? false)) {
@@ -143,8 +163,8 @@ class LoginController extends Controller
             $user = Auth::user();
 
             if ($user->status === 'active') {
-                $limiter->clear($limiterKey);
-                $ip = e($request->ip());
+                $guard->succeeded($user);
+                $ip = e(get_client_ip());
                 $email = e($request->input('email', $request->username));
                 $url = e($request->fullUrl());
                 $userAgent = e($request->userAgent());
@@ -171,7 +191,7 @@ class LoginController extends Controller
                 })->afterResponse();
                 $user->update([
                     'last_login_at' => now(),
-                    'last_login_ip' => $request->ip(),
+                    'last_login_ip' => get_client_ip(),
                     'active_session' => md5(md5($request->session()->id())),
                 ]);
 
@@ -188,13 +208,11 @@ class LoginController extends Controller
             $request->session()->invalidate();
             $request->session()->regenerateToken();
             Log::channel('daily')->critical('Gagal login untuk username: ' . $request->username . ' dari IP: ' . get_client_ip() . ' ' . $request->headers->get('User-Agent'));
-            if ($request->ajax())
-                return response()->json(['status' => 'error', 'message' => 'Akun telah diblokir!']);
-            return back()->with('error', 'Akun telah diblokir!');
+
+            return $this->failed($request, 'Akun ini diblokir. Hubungi pengelola situs.');
         }
 
-        $limiter->hit($limiterKey);
-        $limiter->hit($ipLimiterKey, 600);
+        $guard->failed();
         $request->session()->regenerateToken();
         Log::channel('daily')->critical('Gagal login untuk username: ' . $request->username . ' dari IP: ' . get_client_ip() . ' ' . $request->headers->get('User-Agent'));
         $ip = get_client_ip();
@@ -222,9 +240,37 @@ class LoginController extends Controller
 
             sendTelegramBotMessage($message);
         })->afterResponse();
-        if ($request->ajax())
-            return response()->json(['status' => 'error', 'message' => 'Akun tidak ditemukan!']);
-        return back()->with('error', 'Akun tidak ditemukan!');
+
+        // Percobaan yang mencapai batas langsung menampilkan hitung mundurnya
+        if ($seconds = $guard->wait()) {
+            return $this->mustWait($request, $seconds);
+        }
+
+        return $this->failed($request, 'Nama pengguna atau kata sandi salah.', 'password');
+    }
+
+    private function mustWait(Request $request, int $seconds)
+    {
+        $wait = $seconds > 90 ? ceil($seconds / 60) . ' menit' : $seconds . ' detik';
+
+        return $this->failed($request, "Terlalu banyak percobaan masuk. Coba lagi dalam {$wait}.", null, ['wait' => $seconds]);
+    }
+
+    /** Jawaban login gagal. Lewat AJAX, token dan captcha pengganti ikut dikirim supaya halaman tidak dimuat ulang. */
+    private function failed(Request $request, string $message, ?string $field = null, array $extra = [])
+    {
+        if ($request->ajax()) {
+            return response()->json(['status' => 'error', 'message' => $message, 'field' => $field] + $extra + $this->freshForm());
+        }
+
+        return back()->withInput($request->only('username'))->with('error', $message);
+    }
+
+    private function freshForm(): array
+    {
+        session()->forget(['captcha_token', 'captcha_code']);
+
+        return ['token' => csrf_token(), 'captcha' => captcha_src()];
     }
 
     public function logout(Request $request)

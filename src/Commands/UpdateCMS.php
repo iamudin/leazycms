@@ -2,7 +2,7 @@
 namespace Leazycms\Web\Commands;
 use Illuminate\Console\Command;
 use Symfony\Component\Process\Process;
-use Illuminate\Support\Facades\Http;
+use Leazycms\Web\Support\CmsVersion;
 
 class UpdateCMS extends Command
 {
@@ -61,24 +61,7 @@ class UpdateCMS extends Command
 
     protected function getLatestPackagistVersion($package)
     {
-        try {
-            $response = Http::get("https://repo.packagist.org/p2/{$package}.json");
-
-            if ($response->ok()) {
-                $data = $response->json();
-                $versions = $data['packages'][$package] ?? [];
-
-                $stableVersions = collect($versions)
-                    ->filter(fn($v) => !str_contains($v['version'], 'dev') && !str_contains($v['version'], 'RC'))
-                    ->pluck('version');
-
-                return $stableVersions->first(); // Ambil versi paling baru yang stabil
-            }
-        } catch (\Exception $e) {
-            $this->error("Gagal mengambil versi dari Packagist: " . $e->getMessage());
-        }
-
-        return null;
+        return CmsVersion::fetch($package);
     }
 
     protected function runComposerUpdate($package)

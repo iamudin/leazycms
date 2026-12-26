@@ -1,5 +1,12 @@
 @extends('cms::backend.layout.app', ['title' => 'Dashboard'])
 @section('content')
+  @if(is_main_domain() && auth()->user()->isAdmin() && ($cmsBaru = \Leazycms\Web\Support\CmsVersion::available()))
+    <div class="alert alert-warning" role="status">
+      <strong><i class="fa fa-arrow-circle-up"></i> LeazyCMS {{ $cmsBaru }} sudah tersedia.</strong>
+      Situs ini masih memakai {{ current_cms_version() }}. Sebaiknya segera diperbarui agar mendapat perbaikan bug dan keamanan terbaru.
+      <div class="mt-2">Cadangkan situs dan database dulu, lalu jalankan di server: <code>php artisan cms:update</code></div>
+    </div>
+  @endif
   <div class="row">
     <div class="col-lg-12 mb-3">
       <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">

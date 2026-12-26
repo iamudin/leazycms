@@ -1,6 +1,9 @@
 <?php
 namespace Leazycms\Web\Models;
 
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -47,47 +50,58 @@ class Notification extends Model
         return $query;
     }
 
-    function get_unread_notifications(){
+    /** Pemberitahuan yang boleh dilihat pengguna ini: miliknya sendiri, ditambah yang umum bila ia admin. */
+    public function scopeVisibleTo($query, User $user)
+    {
+        return $query->where(function ($q) use ($user) {
+            $q->where('user_id', $user->id);
+            if ($user->isAdmin()) {
+                $q->orWhere(fn ($sub) => $sub->whereNull('user_id')->forCurrentTenant());
+            }
+        });
+    }
+
+    function get_unread_notifications()
+    {
+        return $this->visibleNotifications(false);
+    }
+
+    function get_read_notifications()
+    {
+        return $this->visibleNotifications(true);
+    }
+
+    private function visibleNotifications(bool $read)
+    {
         $user = auth()->user();
-        if (!$user) {
-            return collect();
-        }
 
-        if ($user->isAdmin()) {
-            return self::where('is_read', false)
-                ->where(function ($q) use ($user) {
-                    $q->where(function ($sub) {
-                        $sub->whereNull('user_id')->forCurrentTenant();
-                    })->orWhere('user_id', $user->id);
-                })
-                ->latest()
-                ->get();
-        }
+        return $user ? self::visibleTo($user)->where('is_read', $read)->latest()->get() : collect();
+    }
 
-        return self::whereBelongsTo($user)->where('is_read', false)->latest()->get();
+    /** Tujuannya halaman di panel ini, jadi bisa dibuka lewat navigasi SPA. Halaman di luar panel memakai layout lain. */
+    public function opensInPanel(): bool
+    {
+        $url = parse_url((string) $this->url);
+        $path = trim($url['path'] ?? '', '/') . '/';
+
+        return isset($url['path']) && strcasecmp($url['host'] ?? request()->getHost(), request()->getHost()) === 0
+            && str_starts_with($path, admin_path() . '/');
+    }
+
+    /** Tujuannya halaman panel yang sudah tidak ada, misalnya modul milik template lain yang tidak aktif. */
+    public function targetMissing(): bool
+    {
+        if (!$this->opensInPanel()) {
+            return false;
+        }
+        try {
+            return app('router')->getRoutes()->match(Request::create($this->url))->isFallback;
+        } catch (NotFoundHttpException|MethodNotAllowedHttpException) {
+            return true;
+        }
     }
 
     function mark_as_read(){
         $this->update(['is_read'=>true]);
-    }
-
-    function get_read_notifications(){
-        $user = auth()->user();
-        if (!$user) {
-            return collect();
-        }
-
-        if ($user->isAdmin()) {
-            return self::where('is_read', true)
-                ->where(function ($q) use ($user) {
-                    $q->where(function ($sub) {
-                        $sub->whereNull('user_id')->forCurrentTenant();
-                    })->orWhere('user_id', $user->id);
-                })
-                ->latest()
-                ->get();
-        }
-
-        return self::whereBelongsTo($user)->where('is_read', true)->latest()->get();
     }
 }
