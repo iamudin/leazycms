@@ -26,6 +26,11 @@
     .set-gambar .media-preview-wrapper { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
     .set-gambar .media-preview-wrapper img { max-width: 160px; height: 60px; object-fit: contain; border-radius: 6px; }
     .set-tiga { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 16px; }
+    .set-perhal { display: grid; grid-template-columns: minmax(200px, 250px) minmax(0, 1fr); gap: 0 24px; } @media (max-width: 767px) { .set-perhal { grid-template-columns: minmax(0, 1fr); } }
+    .set-modul { display: flex; flex-wrap: wrap; gap: 8px; }
+    .set-modul a { display: inline-flex; gap: 7px; align-items: center; padding: 6px 6px 6px 11px; border: 1px solid var(--tnt-garis); border-radius: 999px; background: #fff; color: var(--tnt-teks); font-size: 13px; text-decoration: none; transition: border-color .15s, background-color .15s; }
+    .set-modul a:hover { border-color: #94a3b8; background: #f5f8ff; } .set-modul i { color: var(--tnt-redup); }
+    .set-modul b { min-width: 26px; padding: 1px 7px; border-radius: 999px; background: #eef2f6; color: #475569; text-align: center; } .set-modul b.sendiri { background: #dbeafe; color: #1e40af; }
     .set-hasil { max-width: 620px; margin-bottom: 20px; padding: 16px; border: 1px solid var(--tnt-garis); border-radius: 12px; font-family: Arial, sans-serif; }
     .set-hasil div { overflow-wrap: anywhere; }
     .set-hasil .j { margin: 3px 0; color: #1a0dab; font-size: 19px; line-height: 1.3; }

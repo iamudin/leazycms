@@ -848,7 +848,7 @@ class WebController extends Controller
     {
         $modul = current_module();
         config(['modules.page_name' => $modul->title]);
-        $perPage = $modul->web->post_perpage ?? get_option('post_perpage') ?? 10;
+        $perPage = per_halaman($modul->name);
         $data = array(
             'index' => $modul->web->auto_query ? $post->index($modul->name, $perPage) : [],
             'module' => $modul,
@@ -873,7 +873,7 @@ class WebController extends Controller
 
         $post = Post::selectedColumn()->with(['user', 'category'])->whereHas('tags', function ($query) use ($slug) {
             $query->where('slug', $slug)->whereStatus('publish');
-        })->published()->latest('created_at')->paginate(get_option('post_perpage'));
+        })->published()->latest('created_at')->paginate(per_halaman());
 
         $data = array(
             'index' => $post,
@@ -1084,7 +1084,7 @@ class WebController extends Controller
         config(['modules.page_name' => $modul->title . ' di kategori ' . $category->name]);
         $category->timestamps = false;
         $category->increment('visited');
-        $perPage = $modul->web?->post_perpage ?? get_option('post_perpage');
+        $perPage = per_halaman($modul->name);
         $data = array(
             'index' => query()->index_by_category($modul->name, $slug, $perPage),
             'category' => $category,
@@ -1129,7 +1129,7 @@ class WebController extends Controller
                     ->orWhere('description', 'like', "%{$query}%");
             })
             ->latest()
-            ->paginate(get_option('post_perpage'));
+            ->paginate(per_halaman());
 
         $data = array(
             'keyword' => ucwords($query),
@@ -1172,7 +1172,7 @@ class WebController extends Controller
             return app(\Leazycms\Web\Http\Controllers\NotFoundController::class)->error404();
         }
 
-        $perPage = $module->web?->post_perpage ?? get_option('post_perpage');
+        $perPage = per_halaman($module->name);
 
         if ($year && !$month && !$date) {
             $periode = $year;

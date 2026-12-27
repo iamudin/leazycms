@@ -938,7 +938,7 @@ class Post extends BaseModel
                     $query->where('tags.slug', $tag)->where('tags.status', 'publish');
                 })
                 ->latest()
-                ->paginate(get_option('post_perpage'));
+                ->paginate(per_halaman($type));
         }
 
         $limitKey = $limit ? "limit:{$limit}" : 'all';
@@ -1022,7 +1022,7 @@ class Post extends BaseModel
                 ->published()
                 ->where('parent_id', $id)
                 ->latest('created_at')
-                ->paginate(get_option('post_perpage'));
+                ->paginate(per_halaman($type));
         }
 
         $cacheKey = self::getCurrentHost() . ":posts:{$type}:child:{$id}";

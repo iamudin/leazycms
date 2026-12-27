@@ -84,18 +84,23 @@ class LoginController extends Controller
             return response()->json(['status' => 'ready'] + $this->freshForm())->header('Cache-Control', 'no-store');
         }
 
-        $data = null;
-        $data['title'] = get_option('site_title');
-        $data['description'] = get_option('site_description');
-        $data['loginsubmit'] = url(admin_path());
-        $data['logo'] = (get_option('logo_title') && get_option('logo_description') && get_option('logo_image')) ? url('logo.webp') : (get_option('logo') && media_exists(get_option('logo')) ? get_option('logo') : noimage());
-
-        $viewContent = view('cms::auth.login', ['data' => $data])->render();
+        $viewContent = view('cms::auth.login', ['data' => self::identitas()])->render();
 
         // Minimize output for performance
         $compressedOutput = preg_replace('/\s+/', ' ', $viewContent);
 
         return response($this->scrambleScript($compressedOutput));
+    }
+
+    /** Nama, keterangan, dan logo yang tampil di halaman login. */
+    public static function identitas(): array
+    {
+        return [
+            'title' => get_option('site_title'),
+            'description' => get_option('site_description'),
+            'loginsubmit' => url(admin_path()),
+            'logo' => (get_option('logo_title') && get_option('logo_description') && get_option('logo_image')) ? url('logo.webp') : (get_option('logo') && media_exists(get_option('logo')) ? get_option('logo') : noimage()),
+        ];
     }
 
     /**

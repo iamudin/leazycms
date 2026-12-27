@@ -16,12 +16,14 @@
         'umum' => ['Umum', 'fa-id-card-o', '#2563eb', 'Nama, logo, dan identitas website'],
         'seo' => ['Pencarian Google', 'fa-search', '#15803d', 'Cara website tampil di mesin pencari'],
         'fitur' => ['Tampilan dan fitur', 'fa-magic', '#7c3aed', 'Tombol dan fitur yang dilihat pengunjung'],
+        'login' => !($multi && env('LOGIN_FORM_REDIRECT_TO')) ? ['Halaman login', 'fa-sign-in', '#be185d', 'Tata letak, latar, dan warna halaman masuk'] : null,
         'pwa' => ['Aplikasi HP', 'fa-mobile', '#c2570c', 'Tampilan saat website dipasang di layar HP'],
         'domain' => $parkir ? ['Domain', 'fa-globe', '#0f766e', 'Pakai domain Anda sendiri'] : null,
         'keamanan' => $utama ? ['Keamanan', 'fa-shield', '#b42318', 'Batas akses, penyaring, dan alamat login'] : null,
         'sistem' => $utama ? ['Sistem', 'fa-server', '#475569', 'Mode kerja, zona waktu, dan kecepatan'] : null,
         'cache' => $utama && !$multi ? ['Cache', 'fa-flash', '#b45309', 'Simpanan sementara supaya website lebih cepat'] : null,
     ]);
+    $berhalaman = collect(get_module())->filter(fn ($m) => $m->public && $m->web->index && Route::has($m->name));
     $pintasan = ['right_click' => 'Klik kanan', 'ctrl_u' => 'Ctrl+U (lihat kode sumber)', 'ctrl_s' => 'Ctrl+S (simpan halaman)', 'ctrl_p' => 'Ctrl+P (cetak)', 'ctrl_r' => 'Ctrl+R (muat ulang)', 'ctrl_f5' => 'F5 (muat ulang)'];
 @endphp
 @include('cms::backend.setting.gaya')
@@ -45,7 +47,15 @@
                     @include('cms::backend.setting.isian', ['nama' => 'site_url', 'label' => 'Alamat website', 'awal' => get_option('site_url') ?: request()->getHttpHost()])
                 </div>
                 @include('cms::backend.setting.isian', ['nama' => 'site_description', 'label' => 'Deskripsi singkat', 'jenis' => 'panjang', 'contoh' => 'Satu atau dua kalimat tentang website ini'])
-                <div class="tnt-dua">@include('cms::backend.setting.isian', ['nama' => 'post_perpage', 'label' => 'Jumlah konten per halaman', 'jenis' => 'number', 'akhiran' => 'konten', 'contoh' => '10'])</div>
+                <div class="set-perhal">
+                    @include('cms::backend.setting.isian', ['nama' => 'post_perpage', 'label' => 'Jumlah konten per halaman', 'jenis' => 'number', 'akhiran' => 'konten', 'contoh' => '10', 'awal' => get_option('post_perpage:umum') ?? '', 'bantuan' => 'Dipakai modul yang tidak diatur sendiri, serta halaman pencarian dan tag.'])
+                    @if($berhalaman->isNotEmpty())
+                        <div class="tnt-kolom"><span class="tnt-label">Per modul</span>
+                            <div class="set-modul">@foreach($berhalaman as $m)<a wire:navigate href="{{ route($m->name) }}" title="{{ per_halaman_modul($m->name) ? 'Diatur sendiri' : 'Mengikuti Setting' }}"><i class="fa {{ $m->icon }}" aria-hidden="true"></i>{{ $m->title }}<b class="{{ per_halaman_modul($m->name) ? 'sendiri' : '' }}">{{ per_halaman($m->name) }}</b></a>@endforeach</div>
+                            <p class="tnt-redup">Klik modulnya, lalu ubah lewat tombol <b>per halaman</b> di kanan atas.</p>
+                        </div>
+                    @endif
+                </div>
                 <h3><i class="fa fa-image" style="color:#2563eb" aria-hidden="true"></i>Gambar</h3>
                 <div class="set-tiga">
                     @include('cms::backend.setting.gambar', ['nama' => 'logo', 'label' => 'Logo', 'bantuan' => 'PNG atau WebP berlatar transparan paling bagus.', 'kini' => $gambar('logo')])
@@ -84,6 +94,10 @@
                     @if($utama)@include('cms::backend.setting.saklar', ['nama' => 'footer_brand_status', 'label' => 'Tulisan pembuat di bagian bawah', 'bantuan' => 'Menampilkan keterangan platform di footer website.', 'aktif' => $ya('footer_brand_status', 'Y')])@endif
                 </div>
             </section>
+
+            @if(isset($bagian['login']))
+            <section class="tnt-bagian" id="set-login"><h2>{{ $bagian['login'][0] }}</h2><p class="tnt-redup">{{ $bagian['login'][3] }}</p>@include('cms::backend.setting.login')</section>
+            @endif
 
             <section class="tnt-bagian" id="set-pwa"><h2>{{ $bagian['pwa'][0] }}</h2><p class="tnt-redup">{{ $bagian['pwa'][3] }}</p>
                 <div class="tnt-dua">

@@ -128,7 +128,7 @@ window.addEventListener('DOMContentLoaded', function () {
             emptyTable: 'Tidak ada data yang cocok.',
             paginate: { previous: 'Sebelumnya', next: 'Berikutnya' }
         },
-        pageLength: 20,
+        pageLength: 10,
         displayStart: posAwal.mulai,
         processing: true,
         serverSide: true,

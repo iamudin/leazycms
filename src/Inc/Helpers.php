@@ -3327,7 +3327,7 @@ if (!function_exists('load_default_module')) {
 if (!function_exists('paginate')) {
     function paginate($items, $perpage = false)
     {
-        $perPage = get_option('post_perpage') ? ($perpage ? $perpage : 10) : 10;
+        $perPage = (int) $perpage ?: per_halaman();
         $page = request()->page ?: (\Illuminate\Pagination\Paginator::resolveCurrentPage() ?: 1);
         $items = $items instanceof \Illuminate\Support\Collection ? $items : \Illuminate\Support\Collection::make($items);
         return new \Illuminate\Pagination\LengthAwarePaginator($items->forPage($page, $perPage), $items->count(), $perPage, $page, ['path' => URL::current()]);

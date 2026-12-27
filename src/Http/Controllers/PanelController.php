@@ -6,6 +6,7 @@ use ZipArchive;
 use Carbon\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
+use Leazycms\Web\Support\LoginTheme;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Option;
 use Leazycms\FLC\Models\Comment;
@@ -687,6 +688,7 @@ if(!is_main_domain()){
             ['Logo', 'logo', 'file'],
             ['Favicon (Gambar PNG/JPG rasio 1:1 maks 2mb)', 'favicon', 'file'],
             ['Preview', 'preview', 'file'],
+            ['Gambar Halaman Login', 'login_image', 'file'],
         );
         $data['pwa'] = array(
             ['Nama Aplikasi', 'pwa_name', 'text'],
@@ -735,6 +737,7 @@ if(!is_main_domain()){
                 : back()->with('danger', $pesan);
 
             // Diperiksa sebelum ada yang disimpan
+            $login = $request->validate(LoginTheme::aturan(), [], ['login_greeting' => 'judul sambutan', 'login_message' => 'kalimat sambutan']);
             $pathBaru = null;
             if (is_main_domain() && !app()->routesAreCached() && ($request->ajax() || $request->has('admin_path'))) {
                 if (!$request->admin_path) {
@@ -856,6 +859,10 @@ if(!is_main_domain()){
             }
             $allowSearchEngine = $request->has('allow_search_engine') ? 'Y' : 'N';
             $option->updateOrCreate(['name' => 'allow_search_engine'], ['value' => $allowSearchEngine, 'autoload' => 1]);
+
+            foreach ($login as $key => $value) {
+                $option->updateOrCreate(['name' => $key], ['value' => strip_tags((string) $value), 'autoload' => 1]);
+            }
 
             foreach ($data['site_attribute'] as $row) {
                 $key = $row[1];
@@ -1239,6 +1246,45 @@ if(!is_main_domain()){
             }
         }
         return view('cms::backend.setting', $data);
+    }
+
+    /** Jumlah konten per halaman untuk satu modul. Dikosongkan berarti kembali mengikuti Setting. */
+    public function jumlahPerHalaman(Request $request, Option $option)
+    {
+        admin_only();
+        $data = $request->validate([
+            'modul' => ['required', 'string', 'max:100', function ($isian, $nilai, $gagal) {
+                $m = get_module($nilai);
+                $m && $m->public && $m->web->index || $gagal('Modul ini tidak punya halaman daftar di website.');
+            }],
+            'jumlah' => ['nullable', 'integer', 'between:1,100'],
+        ], ['jumlah.*' => 'Isi dengan angka 1 sampai 100, atau kosongkan.']);
+        $nama = 'post_perpage_' . $data['modul'];
+        if ($data['jumlah'] ?? null) {
+            $option->updateOrCreate(['name' => $nama], ['value' => (int) $data['jumlah'], 'autoload' => 1]);
+        } else {
+            $option->where('name', $nama)->delete();
+        }
+        if (config('modules.multisite_enabled')) {
+            is_main_domain() && Cache::forget('tenant:master:' . parse_url(config('app.url'), PHP_URL_HOST) . ':options');
+            Cache::forget('tenant:' . tenant()->domain . ':options');
+        }
+        // get_option masih memegang nilai lama selama permintaan ini
+        $ikut = (int) (get_module($data['modul'])->web->post_perpage ?? 0) ?: (int) get_option('post_perpage:umum') ?: 10;
+
+        return response()->json(['message' => 'Jumlah per halaman disimpan.', 'jumlah' => (int) ($data['jumlah'] ?? 0) ?: $ikut, 'sendiri' => !empty($data['jumlah'])]);
+    }
+
+    /** Halaman login dengan pilihan yang belum disimpan, untuk bingkai pratinjau di Pengaturan. */
+    public function pratinjauLogin(Request $request)
+    {
+        admin_only();
+        $tema = LoginTheme::dari(function ($nama) use ($request) {
+            // Hanya media website ini; selain itu dianggap tanpa gambar
+            return $nama === 'login_image' && !preg_match('#^/?media/[\w.-]+$#', (string) $request->query($nama)) ? '' : $request->query($nama);
+        });
+
+        return response()->view('cms::auth.login', ['data' => \Leazycms\Web\Http\Controllers\Auth\LoginController::identitas(), 'tema' => $tema, 'contoh' => true])->header('Cache-Control', 'no-store');
     }
 
     /**

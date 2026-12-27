@@ -11,10 +11,46 @@ if (!function_exists('default_menu')) {
         return ['berita','menu','banner','page'];
     }
 }
+if (!function_exists('per_halaman_modul')) {
+    /**
+     * Jumlah konten per halaman yang khusus untuk satu modul: pilihan admin, lalu bawaan template (web.post_perpage).
+     * Tanpa nama, dipakai modul yang sedang dibuka pengunjung. null berarti modul itu mengikuti Setting.
+     */
+    function per_halaman_modul(?string $modul = null): ?int
+    {
+        if ($modul === null) {
+            if (!function_exists('get_post_type') || app()->runningInConsole() && !app()->runningUnitTests() || request()->segment(1) === admin_path()) {
+                return null;
+            }
+            $modul = get_post_type();
+        }
+        if (!is_string($modul) || $modul === '' || !($m = get_module($modul))) {
+            return null;
+        }
+        $n = (int) (get_option('post_perpage_' . $modul) ?: ($m->web->post_perpage ?? 0));
+
+        return $n > 0 ? $n : null;
+    }
+}
+if (!function_exists('per_halaman')) {
+    /** Jumlah konten per halaman sebuah modul; bila tidak diatur sendiri, memakai angka umum di Setting. */
+    function per_halaman(?string $modul = null): int
+    {
+        return per_halaman_modul($modul) ?? ((int) get_option('post_perpage:umum') ?: 10);
+    }
+}
 if (!function_exists('get_option')) {
     function get_option($key, $default = null)
     {
         static $options = null;
+
+        // Di halaman sebuah modul, template yang membaca post_perpage otomatis mendapat angka modul itu
+        if ($key === 'post_perpage' && ($khusus = per_halaman_modul())) {
+            return $khusus;
+        }
+        if ($key === 'post_perpage:umum') {
+            $key = 'post_perpage';
+        }
 
         // 1. Ambil dari database / runtime config
         if (!config('modules.multisite_enabled')) {

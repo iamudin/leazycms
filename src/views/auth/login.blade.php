@@ -1,11 +1,16 @@
 {{-- Seluruh spasi dan baris baru diringkas saat dikirim (LoginController::loginForm), jadi JavaScript di sini
      harus memakai titik koma dan tidak boleh memakai komentar "//". Isi <script data-acak> diacak otomatis
-     oleh LoginController::scrambleScript; ubah kodenya langsung di sini. --}}
+     oleh LoginController::scrambleScript; ubah kodenya langsung di sini.
+     Tata letak dan latar dipilih di Pengaturan (LoginTheme); $contoh berarti pratinjau yang tidak bisa dipakai masuk. --}}
 @php
     $siteTitle = $data['title'] ?: config('app.name');
     $flash = session('error') ?: ($errors->any() ? $errors->first() : null);
     $hasLogo = !empty($data['logo']) && $data['logo'] !== noimage();
     $info = session('info') ?: session('success');
+    $tema = $tema ?? \Leazycms\Web\Support\LoginTheme::tersimpan();
+    $contoh = $contoh ?? false;
+    $foto = $tema->gambar();
+    $berpanel = in_array($tema->layout, ['kiri', 'kanan', 'bingkai'], true);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
@@ -19,16 +24,16 @@
     <meta property="og:site_name" content="{{ $siteTitle }}">
     <meta property="og:image" content="{{ url($data['logo'] ?? noimage()) }}">
     <style>
-        :root { --aksen: #2563eb; --aksen-gelap: #1d4ed8; --teks: #1e293b; --redup: #64748b; --garis: #cbd5e1; --bahaya: #dc2626; }
+        :root { {!! $tema->gaya() !!} --teks: #1e293b; --redup: #5b6b82; --garis: #cbd5e1; --bahaya: #dc2626; }
         *, *::before, *::after { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; background: #f0f2f5; color: var(--teks); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+        body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 32px 16px; background: var(--latar); color: var(--teks); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
         main { width: 100%; max-width: 380px; }
         .merek { text-align: center; margin-bottom: 24px; }
         .merek img { display: block; height: 64px; max-width: 240px; object-fit: contain; margin: 0 auto 14px; }
-        .inisial { display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 14px; background: var(--aksen); color: #fff; font-size: 27px; font-weight: 700; }
+        .inisial { display: flex; align-items: center; justify-content: center; width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 14px; background: var(--aksen); color: var(--aksen-tinta); font-size: 27px; font-weight: 700; }
         .inisial[hidden] { display: none; }
-        .merek h1 { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
-        .merek p { margin: 4px 0 0; color: var(--redup); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .merek h1 { margin: 0; font-size: 21px; line-height: 1.3; font-weight: 650; color: var(--tinta); overflow-wrap: anywhere; }
+        .merek p { margin: 4px 0 0; color: var(--tinta-redup); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
         .kartu { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 28px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px rgba(15, 23, 42, .06); }
         .pesan { margin: 0 0 16px; padding: 11px 14px; border-radius: 8px; border-left: 4px solid var(--bahaya); background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, .12); font-size: 14px; }
         .pesan[hidden] { display: none; }
@@ -38,7 +43,7 @@
         .isian { margin-bottom: 18px; }
         .isian > label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 600; }
         input[type=text], input[type=password] { width: 100%; height: 44px; padding: 0 12px; border: 1px solid var(--garis); border-radius: 8px; background: #fff; color: var(--teks); font: inherit; font-size: 16px; transition: border-color .15s, box-shadow .15s; }
-        input[type=text]:focus, input[type=password]:focus { outline: none; border-color: var(--aksen); box-shadow: 0 0 0 3px rgba(37, 99, 235, .18); }
+        input[type=text]:focus, input[type=password]:focus { outline: none; border-color: var(--aksen); box-shadow: 0 0 0 3px var(--aksen-cincin); }
         input[aria-invalid=true] { border-color: var(--bahaya); }
         .sandi { position: relative; }
         .sandi input { padding-right: 48px; }
@@ -54,25 +59,100 @@
         .kaki { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; }
         .ingat { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
         .ingat input { width: 17px; height: 17px; margin: 0; accent-color: var(--aksen); }
-        .masuk { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 116px; height: 44px; padding: 0 22px; border: 0; border-radius: 8px; background: var(--aksen); color: #fff; font: inherit; font-weight: 600; cursor: pointer; transition: background .15s; }
+        .masuk { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 116px; height: 44px; padding: 0 22px; border: 0; border-radius: 8px; background: var(--aksen); color: var(--aksen-tinta); box-shadow: inset 0 0 0 1px rgba(15, 23, 42, .1); font: inherit; font-weight: 600; cursor: pointer; transition: background .15s, transform .15s; }
         .masuk:hover { background: var(--aksen-gelap); }
         .masuk[disabled] { opacity: .75; cursor: default; }
-        .masuk[data-sibuk]::before { content: ""; width: 15px; height: 15px; border: 2px solid rgba(255, 255, 255, .45); border-top-color: #fff; border-radius: 50%; animation: putar .7s linear infinite; }
+        .masuk[data-sibuk]::before { content: ""; width: 15px; height: 15px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: putar .7s linear infinite; }
         .ikon:focus-visible, .masuk:focus-visible, a:focus-visible { outline: 2px solid var(--aksen); outline-offset: 2px; }
-        .bawah { margin-top: 20px; display: flex; justify-content: space-between; gap: 16px; font-size: 13px; color: var(--redup); }
-        .bawah a { color: var(--redup); text-decoration: none; }
+        .bawah { margin-top: 20px; display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; font-size: 13px; color: var(--tinta-redup); }
+        .bawah a { color: inherit; text-decoration: none; }
         .bawah span a { font-weight: 600; }
         ::placeholder { color: #94a3b8; opacity: 1; }
-        .bawah a:hover { color: var(--aksen); text-decoration: underline; }
+        .bawah a:hover { color: var(--tinta); text-decoration: underline; }
         .pesan--goyang { animation: goyang .5s ease-in-out; background: #fef2f2; }
         @keyframes goyang { 0%, 100% { transform: translateX(0); } 15%, 55% { transform: translateX(-9px); } 35%, 75% { transform: translateX(9px); } 90% { transform: translateX(-4px); } }
         @keyframes putar { to { transform: rotate(360deg); } }
+        @if(!$tema->sederhana())
+        .seni { position: fixed; inset: 0; overflow: hidden; background: linear-gradient(140deg, var(--aksen), var(--kedua)); }
+        .seni i, .seni__foto { position: absolute; inset: 0; }
+        .seni--polos { background: var(--latar); }
+        .seni__foto { width: 100%; height: 100%; object-fit: cover; }
+        .seni__foto.buram { inset: -40px; width: calc(100% + 80px); height: calc(100% + 80px); max-width: none; filter: blur(var(--buram)); }
+        .seni__warna { background: var(--selubung); opacity: var(--pekat); }
+        .seni--pola .seni__motif { background: radial-gradient(circle at 100% 0, transparent 0 180px, rgba(255, 255, 255, .1) 181px 182px, transparent 183px 260px, rgba(255, 255, 255, .08) 261px 262px, transparent 263px 340px, rgba(255, 255, 255, .06) 341px 342px, transparent 343px), radial-gradient(circle at 0 100%, rgba(255, 255, 255, .09) 0 170px, transparent 171px 230px, rgba(255, 255, 255, .06) 231px 232px, transparent 233px), radial-gradient(rgba(255, 255, 255, .16) 1.4px, transparent 1.8px) 0 0 / 24px 24px; }
+        .seni--aurora { background: var(--kedua); }
+        .seni--aurora .awan { inset: auto; width: 70%; height: 80%; border-radius: 50%; background: radial-gradient(closest-side, var(--aksen), transparent); opacity: .85; animation: hanyut 16s ease-in-out infinite alternate; }
+        .seni--aurora .awan:nth-of-type(1) { top: -25%; left: -15%; }
+        .seni--aurora .awan:nth-of-type(2) { right: -20%; bottom: -30%; background: radial-gradient(closest-side, var(--tengah), transparent); animation-duration: 21s; animation-direction: alternate-reverse; }
+        .seni--aurora .awan:nth-of-type(3) { top: 25%; left: 35%; width: 45%; height: 50%; background: radial-gradient(closest-side, var(--terang), transparent); opacity: .5; animation-duration: 26s; }
+        @keyframes hanyut { to { transform: translate(9%, 11%) scale(1.14); } }
+        .sapa { position: absolute; right: 0; bottom: 0; left: 0; padding: 110px 48px 48px; color: var(--tinta); }
+        .sapa--bayang { background: linear-gradient(transparent, rgba(8, 15, 30, .62) 84px, rgba(8, 15, 30, .8)); }
+        .sapa b { display: block; max-width: 15em; font-size: clamp(26px, 3vw, 40px); line-height: 1.18; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; overflow-wrap: anywhere; }
+        .sapa span { display: block; max-width: 34em; margin-top: 12px; font-size: 16px; line-height: 1.6; overflow-wrap: anywhere; }
+        main { position: relative; --tinta: #1e293b; --tinta-redup: #5b6b82; animation: muncul .45s ease-out both; }
+        main .kartu { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+        main .pesan { background: #f8fafc; box-shadow: none; }
+        main .pesan--goyang { background: #fef2f2; }
+        @keyframes muncul { from { opacity: 0; transform: translateY(14px); } }
+        @endif
+        @if(!$tema->sederhana() && in_array($tema->layout, ['tengah', 'kaca', 'spanduk'], true))
+        main { max-width: 420px; padding: 32px 30px 24px; border-radius: 18px; background: #fff; box-shadow: 0 24px 60px rgba(8, 15, 30, .28); }
+        @endif
+        @if($tema->layout === 'kaca')
+        main { --tinta: #fff; --tinta-redup: rgba(255, 255, 255, .88); color: #fff; border: 1px solid rgba(255, 255, 255, .28); background: rgba(8, 15, 30, {{ $tema->background === 'polos' || $tema->perluBayangan() ? '.64' : '.36' }}); -webkit-backdrop-filter: blur(18px) saturate(140%); backdrop-filter: blur(18px) saturate(140%); }
+        main input[type=text], main input[type=password] { border-color: transparent; background: rgba(255, 255, 255, .95); }
+        main .kode .ikon, main .kode .ikon:hover { color: #fff; }
+        main .pesan { background: #fff; color: var(--teks); }
+        main .masuk { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3); }
+        main :is(a, .masuk, .kode .ikon):focus-visible { outline-color: #fff; }
+        @elseif($tema->layout === 'spanduk')
+        body { background: var(--aksen-lembut); }
+        .seni { position: absolute; inset: 0 0 auto; height: 46vh; min-height: 300px; border-radius: 0 0 50% 50% / 0 0 56px 56px; }
+        main { margin-top: 48px; padding-top: 62px; }
+        .merek img, .merek .inisial { position: absolute; top: -44px; left: 50%; width: 88px; height: 88px; max-width: none; margin: 0; border: 5px solid #fff; border-radius: 24px; background-color: #fff; box-shadow: 0 8px 22px rgba(8, 15, 30, .18); transform: translateX(-50%); }
+        .merek img { padding: 8px; } .merek .inisial { background-color: var(--aksen); font-size: 34px; }
+        @elseif(in_array($tema->layout, ['kiri', 'kanan'], true))
+        body { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(420px, 1fr); align-items: center; justify-items: center; gap: 0; padding: 0; background: #fff; }
+        .seni { position: sticky; top: 0; align-self: stretch; justify-self: stretch; height: 100vh; }
+        main { max-width: 440px; padding: 40px 30px; }
+        .merek { text-align: left; } .merek img, .merek .inisial { margin-left: 0; object-position: left center; }
+        @if($tema->layout === 'kanan') body { grid-template-columns: minmax(420px, 1fr) minmax(0, 1.25fr); } .seni { order: 2; } @endif
+        @elseif($tema->layout === 'bingkai')
+        body { background: radial-gradient(circle at 12% 8%, var(--aksen-lembut), transparent 55%), radial-gradient(circle at 90% 95%, var(--aksen-lembut), transparent 50%), #e9eef5; }
+        .bingkai { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); width: 100%; max-width: 980px; min-height: 600px; overflow: hidden; border-radius: 22px; background: #fff; box-shadow: 0 24px 60px rgba(8, 15, 30, .16); animation: muncul .45s ease-out both; }
+        .seni { position: relative; inset: auto; } .sapa { padding: 100px 36px 36px; } .sapa b { font-size: 28px; }
+        main { align-self: center; max-width: none; padding: 40px 38px; animation: none; }
+        .merek { text-align: left; } .merek img, .merek .inisial { margin-left: 0; object-position: left center; }
+        @endif
+        @if($berpanel)
+        @media (max-width: 860px) {
+            body { display: flex; flex-direction: column; justify-content: flex-start; padding: 0; background: #fff; }
+            .bingkai { display: block; min-height: 0; border-radius: 0; box-shadow: none; }
+            .seni { position: relative; top: auto; order: 0; flex: none; width: 100%; height: 210px; }
+            .sapa { padding: 60px 22px 42px; } .sapa--bayang { background: linear-gradient(transparent, rgba(8, 15, 30, .64) 50px, rgba(8, 15, 30, .8)); }
+            .sapa b { font-size: 24px; } .sapa span { display: none; }
+            main { max-width: 460px; margin: -22px auto 0; padding: 26px 20px 30px; border-radius: 22px 22px 0 0; background: #fff; }
+            .bingkai main { max-width: none; }
+        }
+        @endif
+        @if($contoh) main { pointer-events: none; } @endif
+        @if(!$tema->sederhana()) @media (max-width: 400px) { main { padding-right: 18px !important; padding-left: 18px !important; } main .kode { gap: 0; } main .kode input { padding: 0 8px; } main .kode img { width: 104px !important; } } @endif
         @media (max-width: 400px) { .kartu { padding: 22px 18px; } .kode img { width: 112px; } }
-        @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .pesan--goyang { animation: none; } .masuk[data-sibuk]::before { animation-duration: 2s; } }
+        @media (prefers-reduced-motion: reduce) { * { transition: none !important; } .pesan--goyang, main, .bingkai, .seni .awan { animation: none !important; } .masuk[data-sibuk]::before { animation-duration: 2s; } }
     </style>
 </head>
 <body>
-<main>
+@if($tema->layout === 'bingkai')<div class="bingkai">@endif
+@if(!$tema->sederhana())
+<div class="seni seni--{{ $tema->background }}" @if(!$berpanel) aria-hidden="true" @endif>
+    @if($tema->background === 'pola')<i class="seni__motif"></i>@endif
+    @if($tema->background === 'aurora')<i class="awan"></i><i class="awan"></i><i class="awan"></i>@endif
+    @if($foto)<img class="no-lazy seni__foto {{ $tema->blur ? 'buram' : '' }}" src="{{ $foto }}" alt="" onerror="this.remove()"><i class="seni__warna"></i>@endif
+    @if($berpanel)<div class="sapa {{ $tema->perluBayangan() ? 'sapa--bayang' : '' }}"><b>{{ $tema->greeting ?: 'Selamat datang' }}</b><span>{{ $tema->message ?: 'Masuk untuk mengelola ' . $siteTitle . '.' }}</span></div>@endif
+</div>
+@endif
+<main @if($contoh) inert @endif>
     <div class="merek">
         @if($hasLogo)
             <img src="{{ $data['logo'] }}" alt="" onerror="this.style.display='none';this.nextElementSibling.hidden=false;">
@@ -96,7 +176,7 @@
         @csrf
         <div class="isian">
             <label for="username">Nama pengguna</label>
-            <input type="text" id="username" name="username" value="{{ old('username') }}" placeholder="Masukkan nama pengguna" required autofocus
+            <input type="text" id="username" name="username" value="{{ old('username') }}" placeholder="Masukkan nama pengguna" required @if(!$contoh) autofocus @endif
                 autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false">
         </div>
         <div class="isian">
@@ -112,7 +192,7 @@
         <div class="isian">
             <label for="captcha">Kode keamanan</label>
             <div class="kode">
-                <img id="gambar-kode" src="{{ captcha_src() }}" width="130" height="44" alt="Gambar kode keamanan">
+                <img id="gambar-kode" class="no-lazy" src="{{ $contoh ? 'data:image/svg+xml,' . rawurlencode('<svg xmlns="http://www.w3.org/2000/svg" width="130" height="44"><text x="65" y="30" text-anchor="middle" font-family="monospace" font-size="24" letter-spacing="5" fill="#c0392b">a7k2m</text></svg>') : captcha_src() }}" width="130" height="44" alt="Gambar kode keamanan">
                 <button type="button" class="ikon" id="ganti-kode" aria-label="Ganti gambar kode" title="Ganti gambar kode">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.300 6.300M20 4v7h-7"/></svg>
                 </button>
@@ -130,6 +210,8 @@
         <span>Dibangun dengan <a href="https://leazycms.web.id" target="_blank" rel="noopener">LeazyCMS</a></span>
     </div>
 </main>
+@if($tema->layout === 'bingkai')</div>@endif
+@if(!$contoh)
 <script data-acak>
 (function () {
     var ambil = function (id) { return document.getElementById(id); };
@@ -248,5 +330,6 @@
     });
 })();
 </script>
+@endif
 </body>
 </html>

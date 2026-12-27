@@ -1,5 +1,5 @@
 {{-- Satu gambar. $nama, $label, $bantuan, $terima, dan $kini (alamat gambar sekarang atau null). --}}
-<div class="tnt-kolom set-gambar">
+<div class="tnt-kolom set-gambar" data-gambar="{{ $nama }}">
     <span class="tnt-label">{{ $label }}</span>
     <div class="set-bingkai">
         @if($kini)

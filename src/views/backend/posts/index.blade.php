@@ -20,6 +20,7 @@
       <div class="tnt-aksi">
         @if($module->web->index)<a href="{{ url($module->name) }}" target="_blank" rel="noopener" class="tnt-tombol"><i class="fa fa-external-link" aria-hidden="true"></i> Lihat di web</a>@endif
         @if($module->form->category && ($saya->isAdmin() || !$saya->hasRole('category' . $module->name, 'index', true)))<a wire:navigate href="{{ route($tipe . '.category') }}" class="tnt-tombol"><i class="fa fa-folder-o" aria-hidden="true"></i> Kategori</a>@endif
+        @if($saya->isAdmin() && $module->public && $module->web->index)@include('cms::backend.posts.per-halaman')@endif
         <div class="dropdown">
           <button type="button" class="tnt-tombol tnt-tombol--ikon" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Tindakan lain"><i class="fa fa-ellipsis-h" aria-hidden="true"></i></button>
           <div class="dropdown-menu dropdown-menu-right">

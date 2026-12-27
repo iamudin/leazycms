@@ -132,6 +132,8 @@ Route::controller(PanelController::class)->group(function () {
     Route::match(['get', 'post'], 'cache', 'cache')->name('cache-manager');
     Route::match(['get', 'post'], 'appearance/editor', 'editorTemplate')->name('appearance.editor');
     Route::match(['get', 'put'], 'setting', 'setting')->name('setting');
+    Route::post('jumlah-per-halaman', 'jumlahPerHalaman')->name('modul.per_halaman');
+    Route::get('setting/pratinjau-login', 'pratinjauLogin')->name('setting.pratinjau_login');
     Route::post('setting/verify-domain', 'verifyDomain')->name('setting.verify_domain');
     Route::match(['get', 'post'], 'option/{slug}', 'option')->name('option');
     Route::match(['get', 'post'], 'menu-target', 'menu_target')->name('menu-target');
