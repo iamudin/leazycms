@@ -22,7 +22,7 @@
         <i class="fa fa-line-chart" aria-hidden="true"></i>
         <div>
             <h2>Statistik pengunjung</h2>
-            <span class="tnt-redup">{{ $rentang }}</span>
+            <span class="tnt-redup">{{ $rentang }}@if($dihitung) · <span title="Rincian diperbarui otomatis tiap 10 menit. Pengunjung hari ini dan yang sedang online selalu terbaru.">rincian per pukul {{ $dihitung->format('H.i') }}</span>@endif</span>
         </div>
     </div>
     <form class="dsb-saring" id="visitor-filter-form">

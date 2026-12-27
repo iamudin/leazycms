@@ -6,12 +6,17 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /** Ringkasan statistik pengunjung untuk dashboard: satu rentang waktu, dibandingkan dengan rentang sebelumnya. */
 class VisitorReport
 {
     private const BARIS = 10;
+    /** Rincian yang dihitung lebih lama dari ini (detik) disimpan; website kecil selalu dihitung langsung. */
+    public static float $batasLambat = 0.4;
+    /** Umur simpanan (detik) sebelum dihitung ulang di belakang layar. */
+    private const SEGAR = 600;
 
     private CarbonImmutable $mulai;
     private CarbonImmutable $akhir;
@@ -35,8 +40,7 @@ class VisitorReport
         $this->semuaDomain = $this->harian()->distinct()->orderBy('domain')->pluck('domain')->all();
         $domain = $request->input('domain');
         $this->domain = is_string($domain) && in_array($domain, $this->semuaDomain, true) ? $domain : '';
-        $awal = $this->harian()->when($this->domain !== '', fn ($q) => $q->where('domain', $this->domain))->min('date');
-        $this->tercatat = $awal ? CarbonImmutable::parse($awal)->startOfDay() : null;
+        $this->tercatat = $this->pertama();
         $periode = $request->input('periode');
         $this->aturPeriode(is_string($periode) ? $periode : '');
     }
@@ -78,9 +82,25 @@ class VisitorReport
         return DB::table('analytics_daily')->when($this->tenant, fn ($q) => $q->where('tenant_id', $this->tenant));
     }
 
+    /** @return array<int,string> */
+    private function cakupan(): array
+    {
+        return $this->domain !== '' ? [$this->domain] : $this->semuaDomain;
+    }
+
+    /** Tanggal paling awal. Baris pertama tiap domain diambil langsung dari indeks; MIN() menelusuri seluruh riwayat. */
+    private function pertama(?string $jenis = null): ?CarbonImmutable
+    {
+        $awal = collect($this->cakupan())->map(fn ($d) => $this->harian()->where('domain', $d)
+            ->when($jenis, fn ($q) => $q->where('type', $jenis))->orderBy('date')->value('date'))->filter()->min();
+
+        return $awal ? CarbonImmutable::parse($awal)->startOfDay() : null;
+    }
+
     private function saring(?CarbonImmutable $dari = null, ?CarbonImmutable $sampai = null): Builder
     {
-        return $this->harian()->when($this->domain !== '', fn ($q) => $q->where('domain', $this->domain))
+        // Domain selalu disebut, karena indeksnya berawal dari domain; tanpa itu seluruh riwayat ikut dibaca
+        return $this->harian()->whereIn('domain', $this->cakupan())
             ->whereBetween('date', [($dari ?? $this->mulai)->toDateString(), ($sampai ?? $this->akhir)->toDateString()]);
     }
 
@@ -99,13 +119,8 @@ class VisitorReport
 
     public function data(): array
     {
-        $kini = $this->jumlah($this->saring());
-        $lalu = $this->jumlah($this->saring($this->dulu, $this->duluAkhir));
         $hari = CarbonImmutable::today();
         $duaHari = $this->saring($hari->subDay(), $hari)->where('type', 'unique_total')->selectRaw('date, SUM(count) as n')->groupBy('date')->get()->mapWithKeys(fn ($r) => [substr((string) $r->date, 0, 10) => (int) $r->n]);
-        $perDomain = $this->domain === '' && count($this->semuaDomain) > 1;
-        $tayang = $kini->get('page_view', 0);
-        $orang = $kini->get('unique_total', 0);
 
         return [
             'periode' => $this->periode,
@@ -115,16 +130,65 @@ class VisitorReport
             'pilihanBulan' => $this->pilihanBulan(),
             'domain' => $this->domain,
             'domains' => $this->semuaDomain,
-            'perDomain' => $perDomain,
+            'perDomain' => $this->perDomain(),
+            'hariIni' => $duaHari->get($hari->toDateString(), 0),
+            'kemarin' => $duaHari->get($hari->subDay()->toDateString(), 0),
+            'bulanan' => $this->bulanan,
+        ] + $this->rincianTersimpan() + $this->online();
+    }
+
+    private function perDomain(): bool
+    {
+        return $this->domain === '' && count($this->semuaDomain) > 1;
+    }
+
+    /** Simpanan yang sudah lama tetap langsung ditampilkan, lalu diperbarui setelah halaman terkirim. */
+    private function rincianTersimpan(): array
+    {
+        $kunci = 'statistik_rincian_' . md5(json_encode([config('database.default'), $this->tenant, $this->domain, $this->periode, CarbonImmutable::today()->toDateString()]));
+        $simpanan = Cache::get($kunci);
+        // Disimpan sebagai teks, karena cache bisa diatur menolak objek
+        $isi = is_string($simpanan) ? @unserialize($simpanan, ['allowed_classes' => [Collection::class, \stdClass::class]]) : null;
+        if (!is_array($isi) || !isset($isi['pada'], $isi['rincian'])) {
+            return $this->hitung($kunci) + ['dihitung' => null];
+        }
+        // Rentang yang sudah lewat tidak berubah lagi
+        if ($this->akhir->isToday() && now()->timestamp - $isi['pada'] > self::SEGAR && Cache::add($kunci . '_antre', 1, 120)) {
+            app()->terminating(fn () => rescue(fn () => $this->hitung($kunci)));
+        }
+
+        return $isi['rincian'] + ['dihitung' => CarbonImmutable::createFromTimestamp($isi['pada'], config('app.timezone'))];
+    }
+
+    private function hitung(string $kunci): array
+    {
+        $pada = now()->timestamp;
+        $mulai = microtime(true);
+        $rincian = $this->rincian();
+        if (microtime(true) - $mulai >= self::$batasLambat) {
+            Cache::put($kunci, serialize(['pada' => $pada, 'rincian' => $rincian]), now()->endOfDay());
+        } else {
+            Cache::forget($kunci);
+        }
+
+        return $rincian;
+    }
+
+    private function rincian(): array
+    {
+        $kini = $this->jumlah($this->saring());
+        $lalu = $this->jumlah($this->saring($this->dulu, $this->duluAkhir));
+        $perDomain = $this->perDomain();
+        $tayang = $kini->get('page_view', 0);
+        $orang = $kini->get('unique_total', 0);
+
+        return [
             'tayang' => $tayang,
             'orang' => $orang,
             'ubahTayang' => $this->ubah($tayang, $lalu->get('page_view', 0)),
             'ubahOrang' => $this->ubah($orang, $lalu->get('unique_total', 0)),
             'perOrang' => $orang ? $tayang / $orang : 0,
-            'hariIni' => $duaHari->get($hari->toDateString(), 0),
-            'kemarin' => $duaHari->get($hari->subDay()->toDateString(), 0),
             'deret' => $this->deret(),
-            'bulanan' => $this->bulanan,
             'perangkat' => $this->teratas('device'),
             'negara' => $this->teratas('country', false, 6),
             'sistem' => $this->teratas('os', false, 20),
@@ -139,7 +203,7 @@ class VisitorReport
             'hilang' => $this->teratas('404', $perDomain),
             'jumlahHilang' => $kini->get('404', 0),
             'website' => $perDomain ? $this->website() : collect(),
-        ] + $this->online();
+        ];
     }
 
     /** Perubahan dalam persen; kosong bila periode sebelumnya belum tercatat penuh. */
@@ -189,7 +253,7 @@ class VisitorReport
     /** Website asal pengunjung. Perpindahan antarhalaman di website sendiri bukan sumber kunjungan. */
     private function sumber(): Collection
     {
-        $sendiri = collect($this->domain !== '' ? [$this->domain] : $this->semuaDomain)->map(fn ($d) => preg_replace('/^www\./', '', $d))->unique();
+        $sendiri = collect($this->cakupan())->map(fn ($d) => preg_replace('/^www\./', '', $d))->unique();
         $kueri = $this->saring()->where('type', 'referrer');
         foreach ($sendiri->take(30) as $d) {
             foreach (["{$d}/", "{$d}:", "www.{$d}/"] as $awal) {
@@ -241,8 +305,7 @@ class VisitorReport
     /** Tanggal pertama jenis data ini dicatat, bila rentang yang dilihat dimulai sebelum itu. */
     private function sejak(string $jenis): ?string
     {
-        $awal = $this->harian()->when($this->domain !== '', fn ($q) => $q->where('domain', $this->domain))->where('type', $jenis)->min('date');
-        $awal = $awal ? CarbonImmutable::parse($awal)->startOfDay() : null;
+        $awal = $this->pertama($jenis);
 
         return $awal && $awal > $this->mulai && $awal > $this->tercatat ? $awal->locale('id')->translatedFormat('j M Y') : null;
     }

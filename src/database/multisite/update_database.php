@@ -39,6 +39,8 @@ return new class extends Migration {
             }
         }
 
+        \Leazycms\Web\Support\AnalyticsIndex::pasang();
+
         Schema::table('options', function (Blueprint $table) {
             $table->dropUnique('options_name_unique');
             $table->unique(['tenant_id', 'name']);
