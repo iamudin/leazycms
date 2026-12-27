@@ -16,6 +16,9 @@ class BackupStore
 {
     public const POLA = '/^backup-(?<isi>penuh|tenant)-(?<host>[a-z0-9.-]+)-(?<waktu>\d{8}-\d{6})-[a-z0-9]{4}\.zip$/';
 
+    /** Cron memeriksa setiap 30 menit, jadi sesudah ini tidak ada pemeriksaan lagi sampai tanggalnya berganti. */
+    public const JAM_TERAKHIR = '23:30';
+
     private const BAWAAN = ['otomatis' => false, 'jam' => '01:30', 'harian' => 7, 'kode' => true, 'drive' => true, 'kunci' => null, 'kunci_disimpan' => false];
 
     public function dir(string $sub = ''): string
@@ -171,7 +174,7 @@ class BackupStore
         $hari = now()->toDateString();
 
         return $atur['otomatis']
-            && now()->format('H:i') >= $atur['jam']
+            && now()->format('H:i') >= min($atur['jam'], self::JAM_TERAKHIR)
             && ($k['otomatis_tanggal'] ?? '') !== $hari
             && (($k['coba_tanggal'] ?? '') !== $hari || ($k['coba'] ?? 0) < 3);
     }

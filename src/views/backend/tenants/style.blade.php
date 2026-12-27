@@ -26,7 +26,10 @@
 
     .tnt-kepala { display: flex; gap: 14px; align-items: center; min-width: 0; }
     .tnt-kepala > i { flex: none; display: flex; align-items: center; justify-content: center; width: 46px; height: 46px; border-radius: 12px; background: #eaf1fe; color: #2563eb; font-size: 20px; }
-    .tnt-kepala > div { min-width: 0; } .tnt-kepala--role > i { background: #fdf0d5; color: #b45309; }
+    .tnt-kartu { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    .tnt-kartu > i { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; font-size: 16px; }
+    .tnt-kotak > .tnt-kartu { margin: 0; padding: 16px; border-bottom: 1px solid var(--tnt-garis); font-size: 17px; font-weight: 700; }
+    .tnt-kepala > div { min-width: 0; } .tnt-kepala--role > i { background: #fdf0d5; color: #b45309; } .tnt-kepala--backup > i { background: #dff4ef; color: #0f766e; }
     .tnt-tab { display: flex; gap: 4px; overflow-x: auto; padding: 0 12px; border-bottom: 1px solid var(--tnt-garis); }
     .tnt-tab a { flex: none; padding: 13px 12px 11px; border-bottom: 2px solid transparent; color: var(--tnt-redup); font-weight: 600; text-decoration: none; }
     .tnt-tab a i { margin-right: 5px; font-size: 15px; }

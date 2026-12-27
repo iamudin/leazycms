@@ -4,6 +4,8 @@ namespace Leazycms\Web\Services;
 
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Leazycms\Web\Support\Backup\BackupStore;
+use Leazycms\Web\Support\Backup\MediaPool;
 
 class GoogleDriveService
 {
@@ -11,6 +13,11 @@ class GoogleDriveService
     protected ?string $clientSecret;
     protected ?string $refreshToken;
     protected ?string $folderId;
+    private const BERKAS = 'https://www.googleapis.com/drive/v3/files';
+    private const JENIS_FOLDER = 'application/vnd.google-apps.folder';
+
+    /** Folder buatan CMS; null bila belum dicari, false bila tidak bisa dipakai. */
+    private string|false|null $folderSendiri = null;
 
     public function __construct()
     {
@@ -92,13 +99,14 @@ class GoogleDriveService
         if (!$token || !is_file($filePath)) {
             return false;
         }
+        $folder = $this->folderId ?: $this->folderSendiri($token);
         $ukuran = filesize($filePath);
         $fh = fopen($filePath, 'rb');
 
         try {
             $mulai = Http::withToken($token)
                 ->withHeaders(['X-Upload-Content-Type' => 'application/zip', 'X-Upload-Content-Length' => (string) $ukuran])
-                ->post('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size', ['name' => $fileName] + ($this->folderId ? ['parents' => [$this->folderId]] : []));
+                ->post('https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id,size', ['name' => $fileName] + ($folder ? ['parents' => [$folder]] : []));
             $alamat = $mulai->header('Location');
             if (!$mulai->successful() || !$alamat) {
                 Log::error('Google Drive upload ditolak: ' . $mulai->body());
@@ -145,6 +153,61 @@ class GoogleDriveService
         }
 
         return false;
+    }
+
+    public static function namaFolder(): string
+    {
+        return 'LeazyCMS Backup - ' . app(BackupStore::class)->host();
+    }
+
+    /**
+     * Folder khusus website ini, dibuat bila belum ada. Dikenali dari penandanya, jadi boleh diganti nama atau dipindahkan.
+     * Bila Google menolak, backup tetap dikirim tanpa folder karena yang terpenting salinannya sampai.
+     */
+    private function folderSendiri(string $token): ?string
+    {
+        if ($this->folderSendiri !== null) {
+            return $this->folderSendiri ?: null;
+        }
+        $this->folderSendiri = false;
+        $host = app(BackupStore::class)->host();
+        try {
+            $cari = Http::withToken($token)->get(self::BERKAS, [
+                'q' => "mimeType = '" . self::JENIS_FOLDER . "' and trashed = false and appProperties has { key='leazycms_backup' and value='{$host}' }",
+                'fields' => 'files(id)', 'spaces' => 'drive', 'orderBy' => 'createdTime', 'pageSize' => 1,
+            ]);
+            // Pencarian yang gagal tidak sama dengan belum ada; jangan sampai foldernya dibuat dobel
+            if (!$cari->successful()) {
+                Log::error('Google Drive folder tidak bisa dicari: ' . $cari->body());
+
+                return null;
+            }
+            if (!$id = $cari->json('files.0.id')) {
+                $buat = Http::withToken($token)->post(self::BERKAS . '?fields=id', ['name' => self::namaFolder(), 'mimeType' => self::JENIS_FOLDER, 'appProperties' => ['leazycms_backup' => $host]]);
+                if (!$id = $buat->successful() ? $buat->json('id') : null) {
+                    Log::error('Google Drive folder tidak bisa dibuat: ' . $buat->body());
+
+                    return null;
+                }
+            }
+            $this->folderSendiri = (string) $id;
+            $this->pindahkanLama($token, $this->folderSendiri, $host);
+        } catch (\Throwable $e) {
+            Log::error('Google Drive folder error: ' . $e->getMessage());
+        }
+
+        return $this->folderSendiri ?: null;
+    }
+
+    /** Backup yang dulu dikirim ke halaman utama Drive ikut masuk folder. Yang sudah dipindahkan pemiliknya ke tempat lain dibiarkan. */
+    private function pindahkanLama(string $token, string $folder, string $host): void
+    {
+        $lama = Http::withToken($token)->get(self::BERKAS, ['q' => "name contains '.zip' and trashed = false and 'root' in parents", 'fields' => 'files(id, name)', 'spaces' => 'drive', 'pageSize' => 1000]);
+        foreach ($lama->json('files') ?? [] as $f) {
+            if ((preg_match(BackupStore::POLA, $f['name'], $m) || preg_match(MediaPool::POLA, $f['name'], $m)) && $m['host'] === $host) {
+                Http::withToken($token)->patch(self::BERKAS . "/{$f['id']}?" . http_build_query(['addParents' => $folder, 'removeParents' => 'root', 'fields' => 'id']));
+            }
+        }
     }
 
     /**

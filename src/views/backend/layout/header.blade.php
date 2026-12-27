@@ -44,7 +44,7 @@
     .hd .app-nav__item:hover, .hd .app-nav__item:focus, .hd .show > .app-nav__item { background-color: var(--sidebar-hover-bg, rgba(255, 255, 255, .15)); color: inherit; }
     .hd .app-nav__item:focus-visible, .hd .app-sidebar__toggle:focus-visible { outline: 2px solid var(--theme-primary, #0d6efd); outline-offset: -2px; }
     .hd .notif-lonceng .badge { position: absolute; top: 2px; right: 1px; padding: 3px 5px; font-size: 10px; }
-    .hd .hd-buat { background: var(--theme-primary, #0d6efd); color: #fff; font-weight: 600; }
+    .hd .hd-buat { gap: 6px; height: 30px; margin: 0 4px; border-radius: 7px; background: var(--theme-primary, #0d6efd); color: #fff; font-size: 13px; font-weight: 600; }
     .hd .hd-buat:hover, .hd .hd-buat:focus, .hd .show > .hd-buat { background: var(--theme-primary-dark, #0a58ca); color: #fff; }
     .hd-akun img { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; }
     .hd-akun .huruf { width: 28px; height: 28px; border-radius: 50%; background: #dbeafe; color: #1e40af; font-size: 13px; font-weight: 700; line-height: 28px; text-align: center; }
@@ -71,7 +71,7 @@
         .hd .hd-hp { display: flex; }
         .hd .hd-lebar { display: none; }
         .hd .app-nav__item { min-width: 40px; padding: 0 8px; }
-        .hd .hd-buat { min-width: 34px; height: 34px; margin: 0 3px; }
+        .hd .hd-buat { min-width: 32px; height: 32px; margin: 0 3px; }
         .hd-cari { display: none; position: absolute; inset: 0; z-index: 2; margin: 0; padding: 7px 8px; background: var(--header-bg, #111518); }
         .hd-cari.buka { display: block; }
         .hd-cari__kotak { height: 36px; }

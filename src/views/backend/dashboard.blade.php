@@ -10,13 +10,23 @@
     .dsb-nama > i { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: var(--l); color: var(--w); font-size: 17px; }
     .dsb-saring { display: flex; flex-wrap: wrap; gap: 8px; }
     .dsb-saring .tnt-isian { width: auto; max-width: 100%; }
-    .dsb-ringkas { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding: 14px 20px; }
-    .dsb-ringkas h2 { margin: 0; font-size: 16px; font-weight: 700; }
-    .dsb-isi { flex: 1 1 100%; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 10px; }
-    .dsb-ringkas.sebaris .dsb-isi { flex: 1 1 480px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+    /* Garis antar kotak adalah latar petak yang terlihat lewat celah 1px, jadi selalu menyatu */
+    .dsb-jam { display: flex; gap: 10px; align-items: center; padding: 5px 14px 5px 11px; border: 1px solid var(--tnt-garis); border-radius: 10px; background: #fff; }
+    .dsb-jam > i { color: #2563eb; font-size: 20px; }
+    .dsb-jam time { display: block; font-size: 19px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+    .dsb-jam time span { color: var(--tnt-redup); font-size: 15px; }
+    .dsb-jam small { display: block; color: var(--tnt-redup); font-size: 12px; line-height: 1.3; }
+    .dsb .tnt-atas .tnt-aksi { align-items: stretch; }
+    .dsb-aksi { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+    .dsb-buat { width: 260px; max-height: 60vh; overflow-y: auto; }
+    .dsb-buat .dropdown-item { display: flex; gap: 10px; align-items: baseline; white-space: normal; }
+    .dsb-buat .dropdown-item i { flex: 0 0 20px; text-align: center; }
+    .dsb-isi { --k: var(--k1); --s: var(--s1); display: grid; grid-template-columns: repeat(var(--k), minmax(0, 1fr)); gap: 1px; overflow: hidden; border-radius: 0 0 11px 11px; background: #d5dde8; }
+    .dsb-isi > * { min-width: 0; padding: 14px 16px; }
+    .dsb-isi > a:last-child { grid-column: span var(--s); }
     .dsb { --w: #64748b; --l: #eef2f6; }
     .dsb-w0 { --w: #2563eb; --l: #eaf1fe; }
-    .dsb-isi a { display: flex; gap: 11px; align-items: center; min-width: 0; padding: 9px 12px 9px 9px; border-radius: 10px; background: var(--l); color: var(--tnt-teks); text-decoration: none; transition: box-shadow .15s; }
+    .dsb-isi > a { display: flex; gap: 12px; align-items: center; background: var(--l); color: var(--tnt-teks); text-decoration: none; transition: box-shadow .15s; }
     .dsb-w1 { --w: #15803d; --l: #e7f6ec; }
     .dsb-w2 { --w: #c2410c; --l: #fef0e6; }
     .dsb-w3 { --w: #7c3aed; --l: #f2ecfe; }
@@ -24,11 +34,12 @@
     .dsb-w5 { --w: #0f766e; --l: #e3f6f4; }
     .dsb-w6 { --w: #a16207; --l: #fdf5da; }
     .dsb-w7 { --w: #0369a1; --l: #e4f4fd; }
-    .dsb-isi a:hover, .dsb-isi a:focus-visible { box-shadow: inset 0 0 0 2px var(--w); }
-    .dsb-isi i { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; background: var(--w); color: #fff; font-size: 16px; }
+    .dsb-isi > a:hover, .dsb-isi > a:focus-visible { outline: 0; box-shadow: inset 0 0 0 2px var(--w); }
+    .dsb-isi > a i { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 8px; background: var(--w); color: #fff; font-size: 16px; }
     .dsb-isi .nama { flex: 1; min-width: 0; line-height: 1.3; overflow-wrap: anywhere; }
-    .dsb-isi b { margin-right: 3px; font-size: 19px; }
-    .dsb-isi .draf { flex: none; padding: 2px 9px; border-radius: 99px; background: rgba(255, 255, 255, .8); color: var(--w); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    .dsb-isi .jumlah { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: center; }
+    .dsb-isi b { font-size: 20px; line-height: 1.25; }
+    .dsb-isi .draf { flex: none; padding: 1px 8px; border-radius: 99px; background: rgba(255, 255, 255, .85); color: var(--w); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
     .dsb-polling { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; padding: 16px 20px 20px; }
     .dsb-polling article { padding: 16px; border: 1px solid var(--tnt-garis); border-radius: 12px; transition: border-color .15s, box-shadow .15s; }
     .dsb-polling article:hover { border-color: #94a3b8; box-shadow: 0 8px 22px rgba(15, 23, 42, .08); }
@@ -92,15 +103,29 @@
     .dsb-muat { min-height: 420px; display: flex; align-items: center; justify-content: center; }
     .dsb-redup { opacity: .5; pointer-events: none; }
     @media (max-width: 1199px) {
+        .dsb-isi { --k: var(--k2); --s: var(--s2); }
         .dsb-angka { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; background: var(--tnt-garis); }
         .dsb-angka > div { grid-column: span 2; border: 0; background: #fff; }
     }
+    @media (max-width: 767px) { .dsb-isi { --k: var(--k3); --s: var(--s3); } }
     @media (max-width: 575px) {
         .dsb-angka { grid-template-columns: 1fr 1fr; }
         .dsb-angka > div { grid-column: auto; padding: 14px 16px; }
         .dsb-angka b { font-size: 21px; }
-        .dsb-ringkas { padding: 14px; }
-        .dsb-ringkas .dsb-isi, .dsb-ringkas.sebaris .dsb-isi { flex-basis: 100%; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+        .dsb .tnt-atas .tnt-aksi { flex-wrap: nowrap; width: 100%; }
+        .dsb-jam { flex: 1; min-width: 0; }
+        .dsb-lihat { display: none; }
+        .dsb-web { display: inline-block; text-transform: capitalize; }
+        .dsb-petak > .dsb-kepala { gap: 10px; padding: 14px; }
+        .dsb-petak > .dsb-kepala .dsb-nama { flex: 1 1 0; gap: 10px; }
+        .dsb-aksi { display: contents; }
+        .dsb-aksi > .tnt-cap { order: 1; }
+        .dsb-aksi .tnt-tombol { padding-left: 12px; padding-right: 12px; }
+        .dsb-isi > * { padding: 12px; }
+        .dsb-isi > a { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px 10px; align-content: start; }
+        .dsb-isi > a i { width: 32px; height: 32px; font-size: 14px; }
+        .dsb-isi .nama { display: contents; }
+        .dsb-isi .judul-modul { grid-column: 1 / -1; }
         .dsb-kanvas { height: 230px; }
         .dsb-saring, .dsb-saring .tnt-isian { width: 100%; }
     }
@@ -127,35 +152,60 @@
     <div class="tnt-atas">
       <div>
         <h1>{{ $sapa }}, {{ $saya->name }}</h1>
-        <span class="tnt-redup">{{ now()->locale('id')->translatedFormat('l, j F Y') }}@if($saya->last_login_at). Terakhir masuk {{ $saya->last_login_at->locale('id')->diffForHumans() }}{{ $saya->last_login_ip ? ' dari ' . $saya->last_login_ip : '' }}@endif</span>
+        <span class="tnt-redup"><span data-tanggal>{{ now()->locale('id')->translatedFormat('l, j F Y') }}</span>@if($saya->last_login_at). Terakhir masuk {{ $saya->last_login_at->locale('id')->diffForHumans() }}{{ $saya->last_login_ip ? ' dari ' . $saya->last_login_ip : '' }}@endif</span>
       </div>
       <div class="tnt-aksi">
-        <a href="{{ url('/') }}" target="_blank" rel="noopener" class="tnt-tombol"><i class="fa fa-external-link" aria-hidden="true"></i> Lihat website</a>
-        @if($bisaTambah->isNotEmpty())
-          <div class="dropdown">
-            <button type="button" class="tnt-tombol tnt-tombol--utama" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fa fa-plus" aria-hidden="true"></i> Buat baru</button>
-            <div class="dropdown-menu dropdown-menu-right" style="max-height:60vh;overflow-y:auto">
-              @foreach($bisaTambah as $m)<a wire:navigate class="dropdown-item" href="{{ route($m->name . '.create') }}"><i class="fa {{ $m->icon }}" aria-hidden="true"></i> {{ $m->title }}</a>@endforeach
-            </div>
-          </div>
-        @endif
+        @php
+          $zona = config('app.timezone');
+          $singkat = ['Asia/Jakarta' => 'WIB', 'Asia/Pontianak' => 'WIB', 'Asia/Makassar' => 'WITA', 'Asia/Jayapura' => 'WIT'][$zona] ?? null;
+          $utc = 'UTC' . preg_replace(['/^([+-])0/', '/:00$/'], ['$1', ''], now()->format('P'));
+          $kota = str_replace('_', ' ', Str::afterLast($zona, '/'));
+        @endphp
+        <div class="dsb-jam" data-jam data-zona="{{ $zona }}" data-kini="{{ now()->getTimestampMs() }}" title="Zona waktu website: {{ $zona }}">
+          <i class="fa fa-clock-o" aria-hidden="true"></i>
+          <div><time><b>{{ now()->format('H:i') }}</b><span>{{ now()->format(':s') }}</span></time><small>{{ implode(' · ', array_filter([$singkat, $kota === 'UTC' ? null : $kota, $utc])) }}</small></div>
+        </div>
+        <a href="{{ url('/') }}" target="_blank" rel="noopener" class="tnt-tombol" aria-label="Lihat website"><i class="fa fa-external-link" aria-hidden="true"></i><span><span class="dsb-lihat">Lihat </span><span class="dsb-web">website</span></span></a>
       </div>
     </div>
 
     @if(count($type))
-      <section class="tnt-kotak">
-        <div class="dsb-ringkas {{ count($type) <= 4 ? 'sebaris' : '' }}">
+      @php
+        // Kotak terakhir melebar bila perlu, supaya barisnya tidak menyisakan kotak kosong
+        $kotak = count($type);
+        $susun = function (int $paling) use ($kotak) {
+            if ($kotak <= $paling) {
+                return [$kotak, 1];
+            }
+            $sisa = fn ($k) => ($k - $kotak % $k) % $k;
+            $k = collect(range($paling, max(2, (int) ceil($paling * .6))))->sortBy($sisa)->first();
+
+            return [$k, 1 + $sisa($k)];
+        };
+        $gaya = collect([6, 3, 2])->map(function ($n, $i) use ($susun) { [$k, $s] = $susun($n); return '--k' . ($i + 1) . ":{$k};--s" . ($i + 1) . ":{$s}"; })->implode(';');
+      @endphp
+      <section class="tnt-kotak dsb-petak">
+        <div class="dsb-kepala">
           <div class="dsb-nama dsb-w0"><i class="fa fa-th-large" aria-hidden="true"></i><div><h2>{{ $saya->isAdmin() ? 'Isi website' : 'Konten Anda' }}</h2><span class="tnt-redup">{{ $angka(collect($type)->sum(fn ($m) => $posts[$m->name] ?? 0)) }} konten</span></div></div>
-          @if($komentarTunggu)<a wire:navigate href="{{ route('comments', ['status' => 'draft']) }}" class="tnt-cap tnt-cap--suspended">{{ $angka($komentarTunggu) }} komentar belum ditampilkan</a>@endif
-          <div class="dsb-isi">
-            @foreach($type as $m)
-              <a wire:navigate class="{{ $warna[$m->name] }}" href="{{ Route::has($m->name) ? route($m->name) : route('panel.dashboard') }}">
-                <i class="fa {{ $m->icon }}" aria-hidden="true"></i>
-                <span class="nama"><b>{{ $angka($posts[$m->name] ?? 0) }}</b> {{ $m->title }}</span>
-                @if($draf[$m->name] ?? 0)<span class="draf">{{ $angka($draf[$m->name]) }} draf</span>@endif
-              </a>
-            @endforeach
+          <div class="dsb-aksi">
+            @if($komentarTunggu)<a wire:navigate href="{{ route('comments', ['status' => 'draft']) }}" class="tnt-cap tnt-cap--suspended">{{ $angka($komentarTunggu) }} komentar belum ditampilkan</a>@endif
+            @if($bisaTambah->isNotEmpty())
+              <div class="dropdown">
+                <button type="button" class="tnt-tombol tnt-tombol--utama" data-toggle="dropdown" data-flip="false" aria-haspopup="true" aria-expanded="false"><i class="fa fa-plus" aria-hidden="true"></i> Buat baru</button>
+                <div class="dropdown-menu dropdown-menu-right dsb-buat">
+                  @foreach($bisaTambah as $m)<a wire:navigate class="dropdown-item" href="{{ route($m->name . '.create') }}"><i class="fa {{ $m->icon }}" aria-hidden="true"></i> {{ $m->title }}</a>@endforeach
+                </div>
+              </div>
+            @endif
           </div>
+        </div>
+        <div class="dsb-isi" style="{{ $gaya }}">
+          @foreach($type as $m)
+            <a wire:navigate class="{{ $warna[$m->name] }}" href="{{ Route::has($m->name) ? route($m->name) : route('panel.dashboard') }}">
+              <i class="fa {{ $m->icon }}" aria-hidden="true"></i>
+              <span class="nama"><span class="jumlah"><b>{{ $angka($posts[$m->name] ?? 0) }}</b>@if($draf[$m->name] ?? 0)<span class="draf">{{ $angka($draf[$m->name]) }} draf</span>@endif</span><span class="judul-modul">{{ $m->title }}</span></span>
+            </a>
+          @endforeach
         </div>
       </section>
     @endif
@@ -228,6 +278,27 @@
     @include('cms::backend.tenants.notice-popup')
   @endif
 
+  <script>
+    /* Jam mengikuti zona waktu website, bukan zona perangkat. Jam perangkat yang meleset dikoreksi dengan jam server. */
+    (function () {
+      var jam = document.querySelector('[data-jam]'), tanggal = document.querySelector('[data-tanggal]');
+      if (!jam) return;
+      var selisih = Number(jam.dataset.kini) - Date.now(), zona = jam.dataset.zona, lama = '';
+      if (Math.abs(selisih) < 5000) selisih = 0;
+      var waktu = new Intl.DateTimeFormat('en-GB', { timeZone: zona, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
+      var hari = new Intl.DateTimeFormat('id-ID', { timeZone: zona, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      var detak = function () {
+        var kini = new Date(Date.now() + selisih), teks = waktu.format(kini);
+        if (teks === lama) return;
+        lama = teks;
+        jam.querySelector('b').textContent = teks.slice(0, 5);
+        jam.querySelector('time span').textContent = teks.slice(5);
+        tanggal.textContent = hari.format(kini);
+      };
+      detak();
+      setInterval(detak, 250);
+    })();
+  </script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       var wadah = document.getElementById('visitor-analytics-container');

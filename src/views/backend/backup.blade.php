@@ -5,11 +5,11 @@
     .bkp-kabar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; justify-content: space-between; margin-bottom: 12px; padding: 13px 16px; border: 1px solid #f0d9a8; border-radius: 10px; background: #fff8e8; color: #5f3b00; }
     .bkp-kabar.gawat { border-color: #f3c4bf; background: #fdf1f0; color: #8c1d15; }
     .bkp-kabar--baik { border-color: #b7dfc4; background: #effaf2; color: #14532d; }
-    .bkp-kabar p { margin: 0; flex: 1 1 320px; }
+    .bkp-kabar p { margin: 0; flex: 1 1 220px; }
     .bkp-dua { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; margin-top: 20px; align-items: start; }
     .bkp-isi { padding: 20px; }
-    .bkp-isi h2, .bkp-kepala { font-size: 17px; font-weight: 700; margin: 0 0 16px; }
-    .bkp-kepala { padding: 18px 16px 0; }
+    .bkp-isi > h2.tnt-kartu { font-size: 17px; font-weight: 700; margin: 0 0 16px; padding: 0; border: 0; }
+    .bkp-kabar > i { font-size: 19px; }
     .bkp-perintah { display: block; padding: 11px 13px; border-radius: 8px; background: #0f172a; color: #e2e8f0; font-size: 12.5px; overflow-wrap: anywhere; user-select: all; }
     .bkp-kunci { display: block; margin: 12px 0; padding: 13px; border: 1px dashed #94a3b8; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; user-select: all; }
     .bkp-daftar { margin: 0; padding-left: 18px; } .bkp-daftar li { margin-bottom: 8px; }
@@ -22,11 +22,11 @@
 @endphp
 <div class="tnt" id="bkp" data-berjalan="{{ $berjalan ? 1 : 0 }}">
     <div class="tnt-atas">
-        <div>
+        <div class="tnt-kepala tnt-kepala--backup"><i class="fa fa-database" aria-hidden="true"></i><div>
             <h1>{{ $tenant ? 'Backup ' . $tenant->name : 'Backup' }}</h1>
             @if($tenant)<div class="tnt-redup">{{ $tenant->domain }}</div>@endif
             <span class="tnt-redup">{{ $terakhir ? 'Terakhir ' . $terakhir->locale('id')->diffForHumans() : 'Belum pernah dibuat' }}</span>
-        </div>
+        </div></div>
         <div class="tnt-aksi">
             @if($tenant)<a wire:navigate href="{{ route('tenant.index') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar tenant</a>@endif
             <button type="button" class="tnt-tombol tnt-tombol--utama" id="bkp-mulai" @disabled($berjalan)><i class="fa fa-database" aria-hidden="true"></i> {{ $tenant ? 'Backup tenant ini' : 'Buat backup sekarang' }}</button>
@@ -40,22 +40,23 @@
     </div>
 
     @if($keadaan['status'] === 'gagal')
-        <div class="bkp-kabar gawat"><p><b>{{ ($keadaan['proses'] ?? '') === 'pulih' ? 'Pemulihan gagal.' : 'Backup terakhir gagal.' }}</b> {{ $keadaan['pesan'] ?? '' }}</p></div>
+        <div class="bkp-kabar gawat"><i class="fa fa-exclamation-circle" aria-hidden="true"></i><p><b>{{ ($keadaan['proses'] ?? '') === 'pulih' ? 'Pemulihan gagal.' : 'Backup terakhir gagal.' }}</b> {{ $keadaan['pesan'] ?? '' }}</p></div>
     @endif
     @if($keadaan['status'] === 'selesai' && ($keadaan['proses'] ?? '') === 'pulih')
-        <div class="bkp-kabar bkp-kabar--baik"><p><b>{{ $keadaan['sasaran'] ?? 'Website' }} sudah dipulihkan {{ \Carbon\Carbon::createFromTimestamp($keadaan['selesai'])->locale('id')->diffForHumans() }}.</b> {{ implode(' ', $keadaan['catatan'] ?? []) }} @if($keadaan['pengaman'] ?? true)Keadaan sebelumnya ada di daftar dengan tanda "Sebelum pemulihan".@endif</p></div>
+        <div class="bkp-kabar bkp-kabar--baik"><i class="fa fa-check-circle" aria-hidden="true"></i><p><b>{{ $keadaan['sasaran'] ?? 'Website' }} sudah dipulihkan {{ \Carbon\Carbon::createFromTimestamp($keadaan['selesai'])->locale('id')->diffForHumans() }}.</b> {{ implode(' ', $keadaan['catatan'] ?? []) }} @if($keadaan['pengaman'] ?? true)Keadaan sebelumnya ada di daftar dengan tanda "Sebelum pemulihan".@endif</p></div>
     @endif
     @if(!$tenant && $terlambat && $terakhir)
-        <div class="bkp-kabar gawat"><p><b>Sudah lebih dari 2 hari tanpa backup.</b> {{ $atur['otomatis'] ? 'Backup otomatis aktif tetapi tidak berjalan. Periksa cron di bawah.' : 'Aktifkan backup otomatis atau buat sekarang.' }}</p></div>
+        <div class="bkp-kabar gawat"><i class="fa fa-exclamation-circle" aria-hidden="true"></i><p><b>Sudah lebih dari 2 hari tanpa backup.</b> {{ $atur['otomatis'] ? 'Backup otomatis aktif tetapi tidak berjalan. Periksa cron di bawah.' : 'Aktifkan backup otomatis atau buat sekarang.' }}</p></div>
     @endif
     @if(!$tenant && $berkas && !$atur['kunci_disimpan'])
-        <div class="bkp-kabar"><p><b>Kunci backup belum disimpan.</b> Tanpa kunci ini, backup tidak bisa dibuka jika server rusak.</p><a href="#bkp-kunci" class="tnt-tombol" data-no-spa>Lihat kunci</a></div>
+        <div class="bkp-kabar"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i><p><b>Kunci backup belum disimpan.</b> Tanpa kunci ini, backup tidak bisa dibuka jika server rusak.</p><a href="#bkp-kunci" class="tnt-tombol" data-no-spa>Lihat kunci</a></div>
     @endif
     @if(!$tenant && !$drive)
-        <div class="bkp-kabar"><p><b>Backup hanya ada di server ini.</b> Hubungkan Google Drive agar ada salinan di luar server.</p><a href="#bkp-drive" class="tnt-tombol" data-no-spa>Atur Google Drive</a></div>
+        <div class="bkp-kabar"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i><p><b>Backup hanya ada di server ini.</b> Hubungkan Google Drive agar ada salinan di luar server.</p><a href="#bkp-drive" class="tnt-tombol" data-no-spa>Atur Google Drive</a></div>
     @endif
 
     <div class="tnt-kotak">
+        <h2 class="tnt-kartu"><i class="fa fa-archive" style="background:#dff4ef;color:#0f766e" aria-hidden="true"></i>Daftar backup</h2>
         @if($berkas)
             <table class="tnt-tabel">
                 <thead><tr><th>Dibuat</th><th>Isi</th><th>Ukuran</th><th>Hasil</th><th>Google Drive</th><th><span class="sr-only">Aksi</span></th></tr></thead>
@@ -86,7 +87,7 @@
         <div class="tnt-kaki">
             @if($ukuranMedia)<span class="tnt-redup w-100">Media disimpan sekali dan dipakai bersama oleh semua backup, sekarang {{ $ukuran($ukuranMedia) }}.</span>@endif
             <span class="tnt-redup" id="bkp-unggah-info">{{ $tenant ? 'Punya file backup yang pernah diunduh? Unggah agar bisa dipulihkan.' : 'Punya file backup dari server lain? Unggah agar bisa dipulihkan di sini.' }}</span>
-            <label class="tnt-tombol mb-0" for="bkp-file" id="bkp-unggah">Unggah backup</label>
+            <label class="tnt-tombol mb-0" for="bkp-file" id="bkp-unggah"><i class="fa fa-upload" aria-hidden="true"></i> Unggah backup</label>
             <input type="file" id="bkp-file" accept=".zip" class="sr-only initialized-gmedia">
         </div>
     </div>
@@ -143,12 +144,12 @@
     @else
     <div class="bkp-dua">
         <form class="tnt-kotak bkp-isi" id="bkp-atur" autocomplete="off">
-            <h2>Backup otomatis</h2>
+            <h2 class="tnt-kartu"><i class="fa fa-clock-o" style="background:#eaf1fe;color:#2563eb" aria-hidden="true"></i>Backup otomatis</h2>
             <div class="tnt-izin mb-3">
                 <label class="tnt-pilih"><input type="checkbox" name="otomatis" value="1" @checked($atur['otomatis'])><span><b>Buat backup setiap hari</b><span class="tnt-redup">Butuh satu baris cron di server, lihat di bawah.</span></span></label>
             </div>
             <div class="tnt-dua">
-                <div class="tnt-kolom"><label for="bkp-jam">Mulai pukul</label><input class="tnt-isian" id="bkp-jam" type="time" name="jam" value="{{ $atur['jam'] }}" required><p class="tnt-redup">Zona waktu {{ config('app.timezone') }}, sekarang {{ now()->format('H:i') }}.</p></div>
+                <div class="tnt-kolom"><label for="bkp-jam">Mulai pukul</label><input class="tnt-isian" id="bkp-jam" type="time" name="jam" value="{{ min($atur['jam'], $jamTerakhir) }}" max="{{ $jamTerakhir }}" required><p class="tnt-redup">Diperiksa tiap 30 menit, paling lambat {{ $jamTerakhir }}. Zona waktu {{ config('app.timezone') }}, sekarang {{ now()->format('H:i') }}.</p></div>
                 <div class="tnt-kolom"><label for="bkp-harian">Simpan backup harian</label><select class="tnt-isian" id="bkp-harian" name="harian">@foreach([3, 7, 14] as $h)<option value="{{ $h }}" @selected($atur['harian'] == $h)>{{ $h }} hari</option>@endforeach</select><p class="tnt-redup">Ditambah 4 mingguan dan 3 bulanan.</p></div>
             </div>
             <div class="tnt-izin mb-3">
@@ -165,11 +166,11 @@
 
         <div>
             <div class="tnt-kotak bkp-isi mb-3" id="bkp-drive">
-                <h2>Google Drive <span class="tnt-cap tnt-cap--{{ $drive ? 'active' : 'inactive' }}">{{ $drive ? 'Terhubung' : 'Belum terhubung' }}</span></h2>
+                <h2 class="tnt-kartu"><i class="fab fa-google-drive" style="background:#e7f6ec;color:#15803d" aria-hidden="true"></i>Google Drive <span class="tnt-cap tnt-cap--{{ $drive ? 'active' : 'inactive' }}">{{ $drive ? 'Terhubung' : 'Belum terhubung' }}</span></h2>
                 <form id="bkp-drive-isi" autocomplete="off">
                     <div class="tnt-kolom"><label for="bkp-drive-id">Client ID</label><input class="tnt-isian" id="bkp-drive-id" name="client_id" type="text" value="{{ $driveAtur['id'] }}" placeholder="xxxx.apps.googleusercontent.com" autocapitalize="none" spellcheck="false"></div>
                     <div class="tnt-kolom"><label for="bkp-drive-rahasia">Client Secret</label><input class="tnt-isian" id="bkp-drive-rahasia" name="client_secret" type="password" autocomplete="new-password" placeholder="{{ $driveAtur['rahasia'] ? 'Sudah tersimpan, isi hanya bila diganti' : '' }}"></div>
-                    <div class="tnt-kolom"><label for="bkp-drive-folder">Folder ID (opsional)</label><input class="tnt-isian" id="bkp-drive-folder" name="folder" type="text" value="{{ $driveAtur['folder'] }}" autocapitalize="none" spellcheck="false"><p class="tnt-redup">Sebaiknya dikosongkan. Aplikasi hanya diizinkan menulis ke folder yang dibuatnya sendiri.</p></div>
+                    <div class="tnt-kolom"><label for="bkp-drive-folder">Folder ID (opsional)</label><input class="tnt-isian" id="bkp-drive-folder" name="folder" type="text" value="{{ $driveAtur['folder'] }}" autocapitalize="none" spellcheck="false"><p class="tnt-redup">Kosongkan agar folder <b>{{ $namaFolder }}</b> dibuat otomatis saat backup pertama dikirim. Foldernya boleh diganti nama atau dipindahkan.</p></div>
                     <div class="tnt-kolom"><span class="tnt-label">Authorized redirect URI</span><code class="bkp-perintah">{{ route('setting.gdrive.callback') }}</code><p class="tnt-redup">Daftarkan alamat ini di Google Cloud Console, pada Client ID yang sama.</p></div>
                     <div class="tnt-aksi">
                         <button type="submit" class="tnt-tombol{{ $driveAtur['rahasia'] ? '' : ' tnt-tombol--utama' }}">Simpan</button>
@@ -180,7 +181,7 @@
                 @if($drive)<form id="bkp-drive-putus" method="post" action="{{ route('setting.gdrive.disconnect') }}">@csrf</form>@endif
             </div>
             <div class="tnt-kotak bkp-isi mb-3" id="bkp-kunci">
-                <h2>Kunci backup</h2>
+                <h2 class="tnt-kartu"><i class="fa fa-key" style="background:#fdf0d5;color:#b45309" aria-hidden="true"></i>Kunci backup</h2>
                 <p>Semua backup terkunci. Simpan kunci ini di luar server, misalnya di pengelola kata sandi.</p>
                 <form id="bkp-lihat">
                     <div class="tnt-kolom"><label for="bkp-sandi">Password akun Anda</label><div class="tnt-gabung"><input class="tnt-isian" id="bkp-sandi" type="password" autocomplete="current-password" required><button class="tnt-tombol">Tampilkan</button></div></div>
@@ -191,7 +192,7 @@
                 </div>
             </div>
             <div class="tnt-kotak bkp-isi">
-                <h2>Memulihkan</h2>
+                <h2 class="tnt-kartu"><i class="fa fa-life-ring" style="background:#f2ecfe;color:#7c3aed" aria-hidden="true"></i>Memulihkan</h2>
                 <ul class="bkp-daftar">
                     <li>Simpan juga file <code>.env</code> secara terpisah. File itu sengaja tidak ikut di backup, tetapi dibutuhkan untuk membuka media yang dienkripsi.</li>
                     <li>Pindah server: buat backup <b>Satu file lengkap</b>, pasang CMS di server baru, unggah filenya di halaman ini, lalu tekan Pulihkan dan masukkan kuncinya.</li>

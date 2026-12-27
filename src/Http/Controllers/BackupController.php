@@ -71,6 +71,8 @@ class BackupController extends Controller implements HasMiddleware
             'driveAtur' => ['id' => GoogleDriveService::opsi('google_drive_client_id'), 'rahasia' => (bool) GoogleDriveService::opsi('google_drive_client_secret'), 'folder' => GoogleDriveService::opsi('google_drive_folder_id')],
             'cron' => '*/30 * * * * cd ' . escapeshellarg(base_path()) . ' && php artisan cms:backup:run --otomatis >/dev/null 2>&1',
             'ukuranMedia' => (new MediaPool($this->store))->ukuran(),
+            'jamTerakhir' => BackupStore::JAM_TERAKHIR,
+            'namaFolder' => GoogleDriveService::namaFolder(),
             'batasUnggah' => 2 * 1048576,
         ]);
     }
@@ -182,7 +184,7 @@ class BackupController extends Controller implements HasMiddleware
 
     public function pengaturan(Request $request)
     {
-        $data = $request->validate(['jam' => ['required', 'date_format:H:i'], 'harian' => ['required', 'integer', 'in:3,7,14']]);
+        $data = $request->validate(['jam' => ['required', 'date_format:H:i', 'before_or_equal:' . BackupStore::JAM_TERAKHIR], 'harian' => ['required', 'integer', 'in:3,7,14']], ['jam.before_or_equal' => 'Jam mulai paling lambat ' . BackupStore::JAM_TERAKHIR . '.']);
         $this->store->simpanPengaturan(['jam' => $data['jam'], 'harian' => (int) $data['harian'], 'otomatis' => $request->boolean('otomatis'), 'kode' => $request->boolean('kode'), 'drive' => $request->boolean('drive')]);
 
         return response()->json(['message' => 'Pengaturan backup disimpan.']);

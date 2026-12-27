@@ -7,10 +7,10 @@
 @endphp
 <div class="tnt" id="bks" data-berjalan="{{ $sibuk ? 1 : 0 }}">
     <div class="tnt-atas">
-        <div>
+        <div class="tnt-kepala tnt-kepala--backup"><i class="fa fa-database" aria-hidden="true"></i><div>
             <h1>Backup</h1>
             <span class="tnt-redup">{{ $berkas ? 'Terakhir ' . $berkas[0]['waktu']->locale('id')->diffForHumans() : 'Belum pernah dibuat' }}</span>
-        </div>
+        </div></div>
         <button type="button" class="tnt-tombol tnt-tombol--utama" id="bks-mulai" @disabled($sibuk || $sudahHariIni)><i class="fa fa-database" aria-hidden="true"></i> {{ $sudahHariIni ? 'Backup hari ini sudah dibuat' : 'Buat backup' }}</button>
     </div>
 
@@ -24,6 +24,7 @@
     @endif
 
     <div class="tnt-kotak">
+        <h2 class="tnt-kartu"><i class="fa fa-archive" style="background:#dff4ef;color:#0f766e" aria-hidden="true"></i>Daftar backup</h2>
         @if($berkas)
             <table class="tnt-tabel">
                 <thead><tr><th>Dibuat</th><th>Isi</th><th>Hasil</th><th><span class="sr-only">Aksi</span></th></tr></thead>
