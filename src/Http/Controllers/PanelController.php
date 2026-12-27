@@ -761,8 +761,9 @@ if(!is_main_domain()){
                 ? response()->json(['message' => $pesan, 'errors' => [$isian => [$pesan]]], 422)
                 : back()->with('danger', $pesan);
 
-            // Diperiksa sebelum ada yang disimpan
-            $login = $request->validate(LoginTheme::aturan(), [], ['login_greeting' => 'judul sambutan', 'login_message' => 'kalimat sambutan']);
+            // Diperiksa sebelum ada yang disimpan. Tenant yang mengikuti domain utama tidak bisa mengubah tampilan loginnya
+            $loginIkut = LoginTheme::ikutUtama();
+            $login = $loginIkut ? [] : $request->validate(LoginTheme::aturan(), [], ['login_greeting' => 'judul sambutan', 'login_message' => 'kalimat sambutan']);
             $pathBaru = null;
             if (is_main_domain() && !app()->routesAreCached() && ($request->ajax() || $request->has('admin_path'))) {
                 if (!$request->admin_path) {
@@ -850,6 +851,10 @@ if(!is_main_domain()){
                 }
             }
             if (is_main_domain() && config('modules.multisite_enabled')) {
+                // Hanya bila sakelarnya ada di formulir; bagian Halaman login bisa tersembunyi
+                if ($request->has('login_for_all')) {
+                    DB::table('options')->updateOrInsert(['name' => 'login_for_all', 'tenant_id' => null], ['value' => $request->boolean('login_for_all') ? '1' : '0', 'autoload' => 1]);
+                }
                 if ($request->favicon_for_all) {
                     $match = ['name' => 'favicon_for_all'];
                     if (app()->has('tenant')) {
@@ -891,6 +896,9 @@ if(!is_main_domain()){
 
             foreach ($data['site_attribute'] as $row) {
                 $key = $row[1];
+                if ($key === 'login_image' && $loginIkut) {
+                    continue;
+                }
                 if ($row[2] == 'file') {
                     $request->validate([$key => $request->hasFile($key) ? 'nullable|file' : 'nullable|string']);
                     if ($request->hasFile($key)) {
@@ -1304,6 +1312,7 @@ if(!is_main_domain()){
     public function pratinjauLogin(Request $request)
     {
         admin_only();
+        abort_if(LoginTheme::ikutUtama(), 404);
         $tema = LoginTheme::dari(function ($nama) use ($request) {
             // Hanya media website ini; selain itu dianggap tanpa gambar
             return $nama === 'login_image' && !preg_match('#^/?media/[\w.-]+$#', (string) $request->query($nama)) ? '' : $request->query($nama);

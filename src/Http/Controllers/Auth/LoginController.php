@@ -6,10 +6,12 @@ use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Leazycms\Web\Models\OneTimeToken;
 use Leazycms\Web\Support\LoginGuard;
+use Leazycms\Web\Support\LoginTheme;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\DB;
 
 class LoginController extends Controller
@@ -90,6 +92,21 @@ class LoginController extends Controller
         $compressedOutput = preg_replace('/\s+/', ' ', $viewContent);
 
         return response($this->scrambleScript($compressedOutput));
+    }
+
+    /** Gambar latar milik domain utama di halaman login tenant. Hanya gambar yang sedang dipakai yang bisa dibuka. */
+    public function latar(string $nama)
+    {
+        $tema = LoginTheme::tersimpan();
+        $berkas = $tema->berkasUtama();
+        abort_if(!$berkas || basename($tema->image) !== $nama, 404);
+        $isi = rescue(fn () => Storage::disk($berkas->file_disk)->readStream($berkas->file_path), null, false);
+        abort_if(!is_resource($isi), 404);
+
+        return response()->stream(function () use ($isi) {
+            fpassthru($isi);
+            fclose($isi);
+        }, 200, \Leazycms\FLC\Support\UploadType::headers($berkas->file_type, $nama) + ['Cache-Control' => 'public, max-age=86400']);
     }
 
     /** Nama, keterangan, dan logo yang tampil di halaman login. */

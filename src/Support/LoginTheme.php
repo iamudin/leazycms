@@ -2,6 +2,10 @@
 
 namespace Leazycms\Web\Support;
 
+use Illuminate\Support\Facades\Cache;
+use Leazycms\Web\Models\Option;
+use Leazycms\Web\Models\Tenant;
+
 /** Tampilan halaman login pilihan pemilik website. Tanpa pilihan apa pun hasilnya sama dengan tampilan bawaan. */
 class LoginTheme
 {
@@ -42,7 +46,7 @@ class LoginTheme
         'login_image' => '', 'login_greeting' => '', 'login_message' => '',
     ];
 
-    private function __construct(private array $isi)
+    private function __construct(private array $isi, private bool $milikUtama = false)
     {
     }
 
@@ -64,7 +68,46 @@ class LoginTheme
 
     public static function tersimpan(): self
     {
-        return self::dari(fn ($nama) => get_option($nama));
+        if (!self::ikutUtama()) {
+            return self::dari(fn ($nama) => get_option($nama));
+        }
+        $opsi = self::opsiUtama();
+        $tema = self::dari(fn ($nama) => $opsi[$nama] ?? null);
+        $tema->milikUtama = true;
+
+        return $tema;
+    }
+
+    /** Domain utama mengatur tampilan login semua website. Dibaca dari opsi pusat, jadi opsi milik tenant tidak bisa membukanya. */
+    public static function untukSemua(): bool
+    {
+        return config('modules.multisite_enabled') && app()->bound('default.options') && !empty(app('default.options')['login_for_all']);
+    }
+
+    /** Website ini tenant yang tampilan loginnya ditentukan domain utama. */
+    public static function ikutUtama(): bool
+    {
+        return self::untukSemua() && !is_main_domain();
+    }
+
+    /** Opsi website utama, memakai simpanan yang sama dengan IdentifyTenant supaya ikut segar saat pengaturannya disimpan. */
+    private static function opsiUtama(): array
+    {
+        $host = parse_url(config('app.url'), PHP_URL_HOST);
+
+        return array_merge(app('default.options'), Cache::rememberForever("tenant:{$host}:options", fn () => Option::withoutGlobalScope('tenant')
+            ->where('tenant_id', Tenant::where('domain', $host)->value('id'))->pluck('value', 'name')->toArray()));
+    }
+
+    /** Berkas gambar latar milik website utama yang boleh ditampilkan di halaman login tenant. */
+    public function berkasUtama(): ?object
+    {
+        if (!$this->milikUtama || $this->background !== 'gambar' || $this->image === '') {
+            return null;
+        }
+        $berkas = media($this->image, parse_url(config('app.url'), PHP_URL_HOST))->getData();
+
+        return $berkas && !isset($berkas->file_auth) && empty($berkas->encrypt_key) && str_starts_with((string) $berkas->file_type, 'image/') ? $berkas : null;
     }
 
     /** Nilai yang tidak dikenal kembali ke bawaan, jadi halaman login tidak pernah rusak karena pengaturan. */
@@ -101,6 +144,11 @@ class LoginTheme
 
     public function gambar(): ?string
     {
+        // Media dibatasi per domain, jadi gambar milik website utama lewat rute khusus
+        if ($this->milikUtama) {
+            return $this->berkasUtama() ? route('login.latar', basename($this->image)) : null;
+        }
+
         return $this->background === 'gambar' && $this->image !== '' && media_exists($this->image) ? url($this->image) : null;
     }
 

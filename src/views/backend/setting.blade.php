@@ -16,7 +16,7 @@
         'umum' => ['Umum', 'fa-id-card-o', '#2563eb', 'Nama, logo, dan identitas website'],
         'seo' => ['Pencarian Google', 'fa-search', '#15803d', 'Cara website tampil di mesin pencari'],
         'fitur' => ['Tampilan dan fitur', 'fa-magic', '#7c3aed', 'Tombol dan fitur yang dilihat pengunjung'],
-        'login' => !($multi && env('LOGIN_FORM_REDIRECT_TO')) ? ['Halaman login', 'fa-sign-in', '#be185d', 'Tata letak, latar, dan warna halaman masuk'] : null,
+        'login' => !($multi && env('LOGIN_FORM_REDIRECT_TO')) && !\Leazycms\Web\Support\LoginTheme::ikutUtama() ? ['Halaman login', 'fa-sign-in', '#be185d', 'Tata letak, latar, dan warna halaman masuk'] : null,
         'pwa' => ['Aplikasi HP', 'fa-mobile', '#c2570c', 'Tampilan saat website dipasang di layar HP'],
         'domain' => $parkir ? ['Domain', 'fa-globe', '#0f766e', 'Pakai domain Anda sendiri'] : null,
         'keamanan' => $utama ? ['Keamanan', 'fa-shield', '#b42318', 'Batas akses, penyaring, dan alamat login'] : null,
@@ -96,7 +96,9 @@
             </section>
 
             @if(isset($bagian['login']))
-            <section class="tnt-bagian" id="set-login"><h2>{{ $bagian['login'][0] }}</h2><p class="tnt-redup">{{ $bagian['login'][3] }}</p>@include('cms::backend.setting.login')</section>
+            <section class="tnt-bagian" id="set-login"><h2>{{ $bagian['login'][0] }}</h2><p class="tnt-redup">{{ $bagian['login'][3] }}</p>
+                @if($utama && $multi)<div class="set-daftar mb-4"><input type="hidden" name="login_for_all" value="0">@include('cms::backend.setting.saklar', ['nama' => 'login_for_all', 'nilai' => 1, 'label' => 'Pakai tampilan login ini untuk semua website', 'bantuan' => 'Tenant mengikuti tata letak, latar, warna, dan kata sambutan di sini, dan tidak bisa mengubahnya sendiri. Nama dan logo tetap milik masing-masing website.', 'aktif' => \Leazycms\Web\Support\LoginTheme::untukSemua()])</div>@endif
+                @include('cms::backend.setting.login')</section>
             @endif
 
             <section class="tnt-bagian" id="set-pwa"><h2>{{ $bagian['pwa'][0] }}</h2><p class="tnt-redup">{{ $bagian['pwa'][3] }}</p>
