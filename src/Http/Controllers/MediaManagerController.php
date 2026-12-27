@@ -17,6 +17,8 @@ use Leazycms\FLC\Models\File;
 use Leazycms\Web\Models\Option;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Tenant;
+use Leazycms\Web\Models\User;
+use Leazycms\Web\Support\MediaQuota;
 
 class MediaManagerController extends Controller implements HasMiddleware
 {
@@ -24,11 +26,12 @@ class MediaManagerController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('auth'),
-            function ($request, $next) {
+            // Edit gambar juga dipakai operator dari modal pemilih media; batasnya diperiksa di editImage()
+            new Middleware(function ($request, $next) {
                 admin_only();
 
                 return $next($request);
-            },
+            }, except: ['editImage']),
         ];
     }
     /**
@@ -356,8 +359,14 @@ class MediaManagerController extends Controller implements HasMiddleware
         ];
     }
 
+    /** Hanya pengelola website utama (atau situs tunggal) yang melihat disk penyimpanan. */
+    private function canSeeDisks(): bool
+    {
+        return !config('modules.multisite_enabled') || is_main_domain();
+    }
+
     /**
-     * Halaman Utama Media Manager (Grid View).
+     * Halaman Utama Media Manager.
      */
     public function index(Request $request)
     {
@@ -428,6 +437,7 @@ class MediaManagerController extends Controller implements HasMiddleware
             'totalSizeFormatted' => $totalSizeFormatted,
             'extensionsList' => $extensionsList,
             'diskInfo' => $diskInfo,
+            'disks' => $this->canSeeDisks() ? MediaQuota::disks($this->baseFileQuery($request)) : null,
             'tenants' => $tenants,
             'formattedTenantStats' => $formattedTenantStats,
             'mainFileCount' => $mainFileCount,
@@ -480,6 +490,14 @@ class MediaManagerController extends Controller implements HasMiddleware
             $query->where('file_name', 'LIKE', '%.' . $ext);
         }
 
+        // Saringan disk, hanya untuk yang boleh melihat disk
+        if ($this->canSeeDisks() && $request->filled('disk') && $request->disk !== 'all') {
+            $disk = (string) $request->string('disk');
+            $query->where(fn($q) => $q->where('disk', $disk)
+                ->when($disk === config('filesystems.default'), fn($q) => $q->orWhereNull('disk')->orWhere('disk', '')));
+        }
+        $ukuranTampil = (clone $query)->sum('file_size');
+
         // 3. Sorting (Waktu & Ukuran)
         $sort = $request->get('sort', 'time_desc');
         switch ($sort) {
@@ -487,10 +505,10 @@ class MediaManagerController extends Controller implements HasMiddleware
                 $query->oldest();
                 break;
             case 'size_desc':
-                $query->orderBy('file_size', 'desc');
+                $query->orderByRaw('file_size + 0 desc'); // kolomnya teks, jadi dijadikan angka dulu
                 break;
             case 'size_asc':
-                $query->orderBy('file_size', 'asc');
+                $query->orderByRaw('file_size + 0 asc');
                 break;
             case 'name_asc':
                 $query->orderBy('file_name', 'asc');
@@ -511,8 +529,8 @@ class MediaManagerController extends Controller implements HasMiddleware
 
         $paginator = $query->paginate($perPage);
 
-        // Format items untuk grid view
-        $items = collect($paginator->items())->map(function ($item) use ($imageExts, $docExts, $videoExts, $archiveExts) {
+        $lihatDisk = $this->canSeeDisks();
+        $items = collect($paginator->items())->map(function ($item) use ($lihatDisk, $imageExts, $docExts, $videoExts, $archiveExts) {
             $ext = strtolower(pathinfo($item->file_name, PATHINFO_EXTENSION));
             $isImage = in_array($ext, $imageExts);
             $isVideo = in_array($ext, ['mp4', 'mkv', 'avi', 'mov', 'webm']);
@@ -546,7 +564,10 @@ class MediaManagerController extends Controller implements HasMiddleware
                 'url' => $fileUrl,
                 'thumb_url' => $thumbUrl,
                 'host' => $host,
-                'uploader' => $item->user?->name ?? 'System',
+                'disk' => $lihatDisk ? MediaQuota::diskLabel($item->disk) . ' (' . ($item->disk ?: config('filesystems.default')) . ')' : null,
+                'is_private' => $item->file_auth !== null || !empty($item->encrypt_key),
+                'can_edit' => $isImage && !in_array($ext, ['svg', 'ico', 'gif']) && empty($item->encrypt_key),
+                'uploader' => $item->user?->name ?? 'Sistem',
                 'created_at' => $item->created_at ? $item->created_at->translatedFormat('d M Y H:i') : '-',
                 'created_raw' => $item->created_at ? $item->created_at->toISOString() : null,
             ];
@@ -569,9 +590,12 @@ class MediaManagerController extends Controller implements HasMiddleware
             'last_page' => $paginator->lastPage(),
             'per_page' => $paginator->perPage(),
             'total' => $paginator->total(),
+            'total_files' => (clone $baseQuery)->count(),
+            'shown_size_formatted' => $this->formatBytes($ukuranTampil),
             'total_size_bytes' => $totalSizeBytes,
             'total_size_formatted' => $totalSizeFormatted,
             'disk_info' => $diskInfo,
+            'disks' => $lihatDisk ? MediaQuota::disks($this->baseFileQuery($request)) : null,
             'extensions' => $allExtensions,
         ]);
     }
@@ -717,8 +741,12 @@ class MediaManagerController extends Controller implements HasMiddleware
         $postUsages = [];
         $optionUsages = [];
 
+        // Tenant hanya memeriksa datanya sendiri, supaya judul konten situs lain tidak ikut tampil
+        $tenantId = config('modules.multisite_enabled') && !is_main_domain() && app()->has('tenant') ? tenant()?->id : null;
+        $milikSendiri = fn($query) => $query->when($tenantId, fn($q) => $q->where($q->getModel()->getTable() . '.tenant_id', $tenantId));
+
         // 1. Cek tabel options (cepat, hanya beberapa ratus baris)
-        $options = Option::withoutGlobalScopes()
+        $options = $milikSendiri(Option::withoutGlobalScopes())
             ->where('value', 'LIKE', '%' . $fileName . '%')
             ->take($limit)
             ->get(['id', 'name', 'value']);
@@ -729,10 +757,13 @@ class MediaManagerController extends Controller implements HasMiddleware
                 'name' => $o->name,
             ];
         }
+        foreach (User::withoutGlobalScopes()->whereIn('photo', ['/media/' . $fileName, 'media/' . $fileName, $fileName])->take($limit)->get(['id', 'name']) as $u) {
+            $optionUsages[] = ['id' => $u->id, 'name' => 'Foto profil ' . $u->name];
+        }
 
         // 2. Cek kolom media di tabel posts (cepat menggunakan index posts_media_index)
         $mediaPatterns = ['/media/' . $fileName, 'media/' . $fileName, $fileName];
-        $postsMedia = Post::withoutGlobalScopes()
+        $postsMedia = $milikSendiri(Post::withoutGlobalScopes())
             ->whereIn('media', $mediaPatterns)
             ->take($limit)
             ->get(['id', 'title', 'type', 'media']);
@@ -748,12 +779,16 @@ class MediaManagerController extends Controller implements HasMiddleware
 
         // 3. Cek kolom content di tabel posts (menggunakan Fulltext Index dengan fallback)
         try {
-            $postsContent = Post::withoutGlobalScopes()
+            $postsContent = $milikSendiri(Post::withoutGlobalScopes())
                 ->whereRaw('MATCH(content) AGAINST(? IN BOOLEAN MODE)', ['"' . $fileName . '"'])
                 ->take($limit)
                 ->get(['id', 'title', 'type']);
         } catch (\Exception $e) {
-            $postsContent = Post::withoutGlobalScopes()
+            $postsContent = collect();
+        }
+        // Indeks teks melewatkan kata yang terlalu pendek, jadi hasil kosong dipastikan sekali lagi
+        if ($postsContent->isEmpty()) {
+            $postsContent = $milikSendiri(Post::withoutGlobalScopes())
                 ->where('content', 'LIKE', '%' . $fileName . '%')
                 ->take($limit)
                 ->get(['id', 'title', 'type']);
@@ -782,9 +817,9 @@ class MediaManagerController extends Controller implements HasMiddleware
                 ->toArray();
         });
 
-        // Sertakan juga post yang baru dibuat dalam 15 menit terakhir agar data real-time
+        // Daftar di atas disimpan 30 menit; konten yang dibuat atau diubah setelahnya ditambahkan di sini
         $recentDfIds = Post::withoutGlobalScopes()
-            ->where('created_at', '>=', now()->subMinutes(15))
+            ->where('updated_at', '>=', now()->subMinutes(35))
             ->whereNotNull('data_field')
             ->pluck('id')
             ->toArray();
@@ -792,7 +827,7 @@ class MediaManagerController extends Controller implements HasMiddleware
         $allDfIds = array_values(array_unique(array_merge($cachedDfIds ?: [], $recentDfIds ?: [])));
 
         if (!empty($allDfIds)) {
-            $postsDf = Post::withoutGlobalScopes()
+            $postsDf = $milikSendiri(Post::withoutGlobalScopes())
                 ->whereIn('id', $allDfIds)
                 ->where('data_field', 'LIKE', '%' . $fileName . '%')
                 ->take($limit)
@@ -823,7 +858,7 @@ class MediaManagerController extends Controller implements HasMiddleware
         });
 
         $recentDlIds = Post::withoutGlobalScopes()
-            ->where('created_at', '>=', now()->subMinutes(15))
+            ->where('updated_at', '>=', now()->subMinutes(35))
             ->whereNotNull('data_loop')
             ->pluck('id')
             ->toArray();
@@ -831,7 +866,7 @@ class MediaManagerController extends Controller implements HasMiddleware
         $allDlIds = array_values(array_unique(array_merge($cachedDlIds ?: [], $recentDlIds ?: [])));
 
         if (!empty($allDlIds)) {
-            $postsDl = Post::withoutGlobalScopes()
+            $postsDl = $milikSendiri(Post::withoutGlobalScopes())
                 ->whereIn('id', $allDlIds)
                 ->where('data_loop', 'LIKE', '%' . $fileName . '%')
                 ->take($limit)
@@ -924,7 +959,9 @@ class MediaManagerController extends Controller implements HasMiddleware
             }
 
             // Hapus cache media
-            Cache::forget($file->host . ':media:' . $fileName);
+            foreach (array_unique([$file->host, $this->getActiveHost($file->host), $request->getHost()]) as $host) {
+                Cache::forget($host . ':media:' . $fileName);
+            }
 
             // Log aktivitas
             Log::channel('daily')->warning('Media Manager: File deleted ' . $fileName, [
@@ -944,7 +981,7 @@ class MediaManagerController extends Controller implements HasMiddleware
         } catch (\Exception $e) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Terjadi kesalahan saat menghapus file: ' . $e->getMessage(),
+                'message' => 'Berkas gagal dihapus. Penyebabnya tercatat di log.',
             ], 500);
         }
     }
@@ -956,15 +993,34 @@ class MediaManagerController extends Controller implements HasMiddleware
     {
         abort_if(!Auth::check(), 403);
 
-        $file = $this->baseFileQuery($request)->findOrFail($id);
+        $user = $request->user();
+        $file = $this->baseFileQuery($request)
+            // Selain admin: hanya berkas situs ini yang memang boleh ia lihat
+            ->when(!$user->isAdmin(), fn($q) => $q
+                ->when($this->canSeeDisks(), fn($q) => $q->where(fn($q) => $q->where('host', $request->getHost())->orWhereNull('host')))
+                ->where(fn($q) => $q->whereNull('file_auth')->orWhere('file_auth', $user->id)))
+            ->findOrFail($id);
+        if ($request->action === 'overwrite' && !$user->isAdmin() && (int) $file->user_id !== (int) $user->id) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Gambar ini diunggah pengguna lain. Simpan hasilnya sebagai salinan.',
+            ], 403);
+        }
 
         // Validasi apakah file adalah gambar
         $ext = strtolower(pathinfo($file->file_name, PATHINFO_EXTENSION));
         $imageExts = ['jpg', 'jpeg', 'png', 'webp', 'gif'];
-        if (!in_array($ext, $imageExts) && !str_starts_with((string) $file->file_type, 'image/')) {
+        if (!in_array($ext, $imageExts)) {
             return response()->json([
                 'status' => 'error',
-                'message' => 'Hanya file gambar (WebP, PNG, JPG) yang dapat diedit.',
+                'message' => 'Hanya file gambar (WebP, PNG, JPG, GIF) yang dapat diedit.',
+            ], 422);
+        }
+        // Hasil edit disimpan apa adanya, jadi berkas terenkripsi akan berubah menjadi berkas terbuka yang rusak
+        if (!empty($file->encrypt_key)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Berkas terenkripsi tidak bisa diedit.',
             ], 422);
         }
 
@@ -983,17 +1039,24 @@ class MediaManagerController extends Controller implements HasMiddleware
         }
 
         try {
-            if ($request->hasFile('image_file')) {
-                $rawSource = $request->file('image_file');
-            } else {
-                $rawSource = $request->image_data;
+            // Isi gambar saja yang diterima: teks bebas bisa berupa lokasi berkas di server
+            $rawSource = $request->hasFile('image_file')
+                ? file_get_contents($request->file('image_file')->getRealPath())
+                : (preg_match('#^data:image/(?:png|jpe?g|webp|gif);base64,#', (string) $request->image_data, $awalan)
+                    ? base64_decode(substr($request->image_data, strlen($awalan[0])), true)
+                    : false);
+            $ukuran = is_string($rawSource) ? @getimagesizefromstring($rawSource) : false;
+            if (!$ukuran || $ukuran[0] * $ukuran[1] > 40_000_000) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => $ukuran ? 'Ukuran gambar terlalu besar untuk diedit (maksimal 40 megapiksel).' : 'Data gambar tidak valid.',
+                ], 422);
             }
 
-            // Decode image via Intervention Image
-            $image = Image::decode($rawSource);
+            $image = Image::decodeBinary($rawSource);
 
             // Tentukan format encoding sesuai ekstensi asli
-            $targetExt = in_array($ext, ['webp', 'png', 'jpg', 'jpeg']) ? $ext : 'webp';
+            $targetExt = $ext;
             if ($targetExt === 'jpg') {
                 $targetExt = 'jpeg';
             }
@@ -1022,6 +1085,7 @@ class MediaManagerController extends Controller implements HasMiddleware
                 Storage::disk($file->disk)->put($file->file_path, $encodedBytes);
 
                 $file->file_size = $newSizeBytes;
+                $file->file_type = 'image/' . $targetExt;
                 $file->updated_at = now();
                 $file->refreshFingerprint($encodedBytes);
                 $file->save();
@@ -1059,7 +1123,10 @@ class MediaManagerController extends Controller implements HasMiddleware
                         'url' => $this->getFileUrl($file, $host) . '?tag=' . $tag,
                         'thumb_url' => $this->getFileUrl($file, $host) . '?size=small&tag=' . $tag,
                         'host' => $host,
-                        'uploader' => $file->user?->name ?? 'System',
+                        'disk' => $user->isAdmin() && $this->canSeeDisks() ? MediaQuota::diskLabel($file->disk) . ' (' . ($file->disk ?: config('filesystems.default')) . ')' : null,
+                        'is_private' => $file->file_auth !== null,
+                        'can_edit' => true,
+                        'uploader' => $file->user?->name ?? 'Sistem',
                         'created_at' => $file->created_at ? $file->created_at->translatedFormat('d M Y H:i') : '-',
                     ],
                     'disk_info' => $this->getTenantDiskLimitInfo($request),
@@ -1096,8 +1163,11 @@ class MediaManagerController extends Controller implements HasMiddleware
                     'host' => $host,
                     'purpose' => 'edited-media',
                     'child_id' => md5($encodedBytes),
+                    'fileable_type' => File::class, // wajib diisi; sama seperti unggahan pustaka lain
+                    'fileable_id' => 0,
                 ]);
                 $newFile->save();
+                $newFile->updateQuietly(['fileable_id' => $newFile->id]);
 
                 Cache::rememberForever($newFile->host . ":media:{$newFile->file_name}", function () use ($newFile) {
                     return [
@@ -1137,7 +1207,10 @@ class MediaManagerController extends Controller implements HasMiddleware
                         'url' => $this->getFileUrl($newFile, $newFileHost) . '?tag=' . $newTag,
                         'thumb_url' => $this->getFileUrl($newFile, $newFileHost) . '?size=small&tag=' . $newTag,
                         'host' => $newFileHost,
-                        'uploader' => Auth::user()?->name ?? 'System',
+                        'disk' => $user->isAdmin() && $this->canSeeDisks() ? MediaQuota::diskLabel($newFile->disk) . ' (' . ($newFile->disk ?: config('filesystems.default')) . ')' : null,
+                        'is_private' => $newFile->file_auth !== null,
+                        'can_edit' => true,
+                        'uploader' => Auth::user()?->name ?? 'Sistem',
                         'created_at' => $newFile->created_at ? $newFile->created_at->translatedFormat('d M Y H:i') : Carbon::now()->translatedFormat('d M Y H:i'),
                     ],
                 ]);
@@ -1146,7 +1219,7 @@ class MediaManagerController extends Controller implements HasMiddleware
             Log::channel('daily')->error('Media Manager: Edit image failed - ' . $e->getMessage());
             return response()->json([
                 'status' => 'error',
-                'message' => 'Gagal memproses gambar: ' . $e->getMessage(),
+                'message' => 'Gambar gagal diproses. Penyebabnya tercatat di log.',
             ], 500);
         }
     }

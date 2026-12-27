@@ -1,9 +1,6 @@
 @extends('cms::backend.layout.app', ['title' => 'Media Manager'])
 
 @section('content')
-    <link rel="stylesheet" href="{{ url('backend/css/cropper.min.css') }}"
-        onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.css';">
-
     <style>
         /* Styling Media Manager */
         .mm-header-title {
@@ -109,7 +106,7 @@
             border-radius: 12px;
             border: 1px solid #e2e8f0;
             overflow: hidden;
-            transition: all 0.25s ease-in-out;
+            transition: transform .2s, box-shadow .2s, border-color .2s;
             position: relative;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
             display: flex;
@@ -174,7 +171,10 @@
 
         .mm-overlay-actions {
             position: absolute;
-            inset: 0;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 140px;
             background: rgba(15, 23, 42, 0.65);
             display: flex;
             align-items: center;
@@ -184,6 +184,365 @@
             transition: opacity 0.2s ease-in-out;
             z-index: 3;
             backdrop-filter: blur(2px);
+        }
+
+        .mm-item-card:focus-within .mm-overlay-actions {
+            opacity: 1;
+        }
+
+        .mm-pilih {
+            position: absolute;
+            left: 8px;
+            bottom: calc(100% - 134px);
+            z-index: 4;
+            margin: 0;
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, .95);
+            box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity .15s;
+        }
+
+        .mm-pilih input {
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+
+        .mm-item-card:hover .mm-pilih,
+        .mm-pilih:focus-within,
+        .mm-item-card.terpilih .mm-pilih,
+        .mm-ada-pilihan .mm-pilih {
+            opacity: 1;
+        }
+
+        @media (hover: none) {
+            .mm-pilih {
+                opacity: 1;
+            }
+        }
+
+        .mm-item-card.terpilih {
+            border-color: #0284c7;
+            box-shadow: 0 0 0 2px rgba(2, 132, 199, .35);
+        }
+
+        .mm-kolom,
+        .mm-list-head {
+            display: none;
+        }
+
+        .mm-disk {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .mm-disk-judul {
+            font-size: 13px;
+            font-weight: 600;
+            color: #0f172a;
+            padding: 8px 16px;
+            min-height: 46px;
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 4px 8px;
+            border-bottom: 1px solid #eef2f7;
+        }
+
+        .mm-disk-isi {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 1px;
+            background: #eef2f7;
+        }
+
+        .mm-disk-item[aria-pressed="true"],
+        .mm-disk-item[aria-pressed="true"]:hover {
+            background: #e0f2fe;
+            box-shadow: inset 0 0 0 2px #0284c7;
+        }
+
+        .mm-disk-item {
+            display: block;
+            width: 100%;
+            border: 0;
+            text-align: left;
+            background: #fff;
+            padding: 12px 16px;
+            font-size: 12px;
+            color: #64748b;
+            transition: background .15s;
+        }
+
+        .mm-disk-item:hover {
+            background: #f0f9ff;
+        }
+
+        .mm-disk-item b {
+            font-size: 14px;
+            color: #0f172a;
+        }
+
+        .mm-disk-item .progress {
+            height: 6px;
+            border-radius: 6px;
+            margin: 8px 0 6px;
+        }
+
+        /* Pilihan tampilan kotak / daftar */
+        .mm-tampilan {
+            display: inline-flex;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .mm-tampilan button {
+            border: 0;
+            background: #fff;
+            color: #475569;
+            font-size: 12px;
+            padding: 5px 11px;
+            line-height: 20px;
+        }
+
+        .mm-tampilan button + button {
+            border-left: 1px solid #cbd5e1;
+        }
+
+        .mm-tampilan button:hover {
+            background: #f1f5f9;
+        }
+
+        .mm-tampilan button[aria-pressed="true"] {
+            background: #0284c7;
+            color: #fff;
+        }
+
+        /* Bilah berkas terpilih */
+        #mm-bilah-pilih {
+            position: sticky;
+            top: 60px;
+            z-index: 20;
+            display: none;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            background: #0f172a;
+            color: #fff;
+            border-radius: 10px;
+            padding: 8px 14px;
+            margin-bottom: 12px;
+            font-size: 13px;
+        }
+
+        /* Tampilan daftar */
+        .mm-daftar .mm-list-head,
+        .mm-daftar .mm-item-card {
+            display: grid;
+            grid-template-columns: 24px 48px minmax(0, 1fr) 64px 84px 130px 136px 152px;
+            align-items: center;
+            column-gap: 12px;
+            padding: 8px 14px;
+        }
+
+        .mm-daftar .mm-list-head {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-bottom: 0;
+            border-radius: 12px 12px 0 0;
+            font-size: 12px;
+            font-weight: 600;
+            color: #475569;
+        }
+
+        .mm-list-head button {
+            border: 0;
+            background: none;
+            padding: 2px 0;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+        }
+
+        .mm-list-head button:hover,
+        .mm-list-head button.aktif {
+            color: #0284c7;
+        }
+
+        .mm-daftar .mm-grid {
+            display: block;
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: 0 0 12px 12px;
+            overflow: hidden;
+        }
+
+        .mm-daftar .mm-item-card {
+            border: 0;
+            border-radius: 0;
+            box-shadow: none;
+            transition: background .15s;
+        }
+
+        .mm-daftar .mm-item-card + .mm-item-card {
+            border-top: 1px solid #eef2f7;
+        }
+
+        .mm-daftar .mm-item-card:hover {
+            transform: none;
+            background: #f0f9ff;
+        }
+
+        .mm-daftar .mm-item-card.terpilih {
+            background: #e0f2fe;
+        }
+
+        .mm-daftar .mm-pilih {
+            position: static;
+            opacity: 1;
+            box-shadow: none;
+            background: none;
+        }
+
+        .mm-daftar .mm-thumb-wrap {
+            width: 48px;
+            height: 48px;
+            border-radius: 8px;
+        }
+
+        .mm-daftar .mm-thumb-wrap .fa {
+            font-size: 24px !important;
+        }
+
+        .mm-daftar .mm-badge-ext,
+        .mm-daftar .mm-badge-size,
+        .mm-daftar .mm-hanya-kotak {
+            display: none !important;
+        }
+
+        .mm-daftar .mm-info-wrap {
+            padding: 0;
+            background: none;
+            min-width: 0;
+            justify-content: center;
+        }
+
+        .mm-daftar .mm-file-name {
+            font-size: 13px;
+            margin: 0;
+        }
+
+        .mm-daftar .mm-file-meta {
+            justify-content: flex-start;
+            line-height: 1.5;
+        }
+
+        .mm-daftar .mm-file-meta:empty {
+            display: none;
+        }
+
+        .mm-daftar .mm-kolom {
+            display: block;
+            font-size: 12px;
+            color: #475569;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .mm-daftar .mm-overlay-actions {
+            position: static;
+            height: auto;
+            opacity: 1;
+            transition: none;
+            background: none;
+            backdrop-filter: none;
+            justify-content: flex-end;
+        }
+
+        .mm-daftar .mm-action-btn {
+            background: #fff;
+            color: #475569;
+            border-color: #cbd5e1;
+        }
+
+        .mm-daftar .mm-action-btn:hover {
+            background: #0284c7;
+            border-color: #0284c7;
+            color: #fff;
+            transform: none;
+        }
+
+        .mm-daftar .mm-action-btn.btn-edit:hover {
+            background: #f59e0b;
+            border-color: #f59e0b;
+        }
+
+        .mm-daftar .mm-action-btn.btn-delete:hover {
+            background: #ef4444;
+            border-color: #ef4444;
+        }
+
+        @media (max-width: 1199px) {
+            .mm-daftar .mm-list-head,
+            .mm-daftar .mm-item-card {
+                grid-template-columns: 24px 48px minmax(0, 1fr) 54px 78px 130px 146px;
+            }
+
+            .mm-daftar .mm-k-oleh {
+                display: none;
+            }
+        }
+
+        /* Ponsel: keterangan pindah ke bawah nama, tombol di baris berikutnya */
+        @media (max-width: 767px) {
+            .mm-daftar .mm-list-head {
+                grid-template-columns: 24px auto auto auto;
+                justify-content: start;
+                column-gap: 14px;
+                padding: 8px 10px;
+            }
+
+            .mm-daftar .mm-list-head span {
+                display: none;
+            }
+
+            .mm-daftar .mm-item-card {
+                grid-template-columns: 24px 48px auto auto minmax(0, 1fr);
+                column-gap: 10px;
+                row-gap: 2px;
+                padding: 10px;
+            }
+
+            .mm-daftar .mm-pilih,
+            .mm-daftar .mm-thumb-wrap {
+                grid-row: 1 / span 3;
+                align-self: start;
+            }
+
+            .mm-daftar .mm-info-wrap,
+            .mm-daftar .mm-overlay-actions {
+                grid-column: 3 / -1;
+            }
+
+            .mm-daftar .mm-kolom {
+                font-size: 11px;
+            }
+
+            .mm-daftar .mm-overlay-actions {
+                justify-content: flex-start;
+                margin-top: 4px;
+            }
         }
 
         .mm-item-card:hover .mm-overlay-actions {
@@ -334,26 +693,10 @@
             transform: scale(1.005);
         }
 
-        /* Cropper Editor */
-        .cropper-view-container {
-            height: 480px;
-            max-height: 70vh;
-            background: #0f172a;
-            border-radius: 8px;
-            overflow: hidden;
-            position: relative;
-            text-align: center;
-        }
-
-        .cropper-view-container img {
-            max-width: 100%;
-            max-height: 100%;
-            display: block;
-        }
-
-        .editor-btn-group .btn {
-            padding: 5px 10px;
-            font-size: 12px;
+        /* Kartu ringkasan di ponsel: ikon lebih kecil supaya judulnya tidak keluar dari kartu */
+        @media (max-width: 480px) {
+            .mm-card-stats { padding: 12px 10px; gap: 10px; }
+            .mm-card-stats .mm-stat-icon { width: 28px; height: 28px; min-width: 28px; font-size: 13px; }
         }
 
         /* Usage Alert Items */
@@ -376,7 +719,7 @@
                         <i class="fa fa-picture-o text-primary mr-2"></i> Media Manager
                     </h3>
                     <p class="text-muted mb-0" style="font-size: 13px;">
-                        Kelola seluruh media gambar, dokumen, dan berkas dengan tampilan grid view, pengelompokan ekstensi,
+                        Kelola seluruh media gambar, dokumen, dan berkas dengan tampilan kotak atau daftar, pengelompokan ekstensi,
                         pengurutan, serta editor gambar interaktif.
                     </p>
                 </div>
@@ -537,6 +880,19 @@
             </div>
         </div>
 
+        @if ($disks !== null)
+            <!-- Disk penyimpanan yang dipakai, hanya di website utama -->
+            <div class="col-12 mb-3">
+                <div class="mm-disk">
+                    <div class="mm-disk-judul"><i class="fa fa-hdd-o text-primary mr-1"></i> Disk yang digunakan
+                        <small class="text-muted">Klik disk untuk menyaring daftar media</small>
+                        <button type="button" class="btn btn-sm btn-light border ml-auto" id="mm-disk-semua" style="display: none"><i class="fa fa-times mr-1"></i> Tampilkan semua disk</button>
+                    </div>
+                    <div class="mm-disk-isi" id="mm-disk-isi"></div>
+                </div>
+            </div>
+        @endif
+
         <!-- Filter & Toolbar Area -->
         <div class="col-12 mb-3">
             <div class="card border-0 shadow-sm" style="border-radius: 12px;">
@@ -678,6 +1034,10 @@
                                     <option value="name_desc">🔤 Nama: Z &rarr; A</option>
                                 </select>
                             </div>
+                            <div class="mm-tampilan" role="group" aria-label="Tampilan media">
+                                <button type="button" data-tampilan="kotak" aria-pressed="true" title="Tampilan kotak"><i class="fa fa-th-large"></i> Kotak</button>
+                                <button type="button" data-tampilan="daftar" aria-pressed="false" title="Tampilan daftar rinci"><i class="fa fa-list"></i> Daftar</button>
+                            </div>
                             <div class="text-muted" style="font-size: 12px;" id="mm-info-count">
                                 Menampilkan <b id="mm-showing-count">0</b> file <span id="mm-showing-size" class="text-muted ml-1"></span>
                             </div>
@@ -707,8 +1067,25 @@
                 </div>
             </div>
 
-            <div id="mm-grid-container" class="mm-grid" style="display: none;">
-                <!-- Kartu Grid diinjeksi via JavaScript -->
+            <div id="mm-bilah-pilih" role="status">
+                <span><i class="fa fa-check-square-o mr-1"></i> <b id="mm-jumlah-pilih">0</b> berkas dipilih</span>
+                <button type="button" class="btn btn-sm btn-danger ml-auto" id="mm-hapus-pilih"><i class="fa fa-trash mr-1"></i> Hapus</button>
+                <button type="button" class="btn btn-sm btn-outline-light" id="mm-batal-pilih">Batal</button>
+            </div>
+            <div id="mm-daftar-media" style="display: none;">
+                <div class="mm-list-head">
+                    <input type="checkbox" id="mm-pilih-semua" title="Pilih semua yang tampil" aria-label="Pilih semua yang tampil">
+                    <span></span>
+                    <button type="button" data-urut="name">Nama <i class="fa"></i></button>
+                    <span>Jenis</span>
+                    <button type="button" data-urut="size">Ukuran <i class="fa"></i></button>
+                    <span class="mm-k-oleh">Pengunggah</span>
+                    <button type="button" data-urut="time">Tanggal <i class="fa"></i></button>
+                    <span class="text-right">Aksi</span>
+                </div>
+                <div id="mm-grid-container" class="mm-grid">
+                    <!-- Kartu diisi lewat JavaScript, bentuknya mengikuti tampilan yang dipilih -->
+                </div>
             </div>
 
             <!-- Tombol Muat Lebih Banyak / Paginasi -->
@@ -717,145 +1094,6 @@
                     onclick="loadMoreMedia()">
                     <i class="fa fa-arrow-down mr-1"></i> Muat Lebih Banyak
                 </button>
-            </div>
-        </div>
-    </div>
-
-    <!-- ==================================================== -->
-    <!-- MODAL: PREVIEW FILE LENGKAP -->
-    <!-- ==================================================== -->
-    <div class="modal fade" id="modalPreviewMedia" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
-            <div class="modal-content"
-                style="border-radius: 14px; overflow: hidden; border: none; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.2);">
-                <div class="modal-header bg-dark text-white py-3 px-4">
-                    <h6 class="modal-title font-weight-bold" id="preview-modal-title">Preview File</h6>
-                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body p-0">
-                    <div id="preview-content-area" class="text-center bg-light p-3"
-                        style="min-height: 250px; display: flex; align-items: center; justify-content: center;">
-                        <!-- Konten preview (gambar, video, audio, dokumen) -->
-                    </div>
-                    <div class="p-3 bg-white border-top">
-                        <div class="row align-items-center">
-                            <div class="col-md-7 mb-2 mb-md-0">
-                                <div class="font-weight-bold text-dark text-truncate" id="preview-meta-name"
-                                    style="font-size: 14px;">-</div>
-                                <div class="text-muted" style="font-size: 12px;">
-                                    Ukuran: <span id="preview-meta-size" class="font-weight-bold text-dark">-</span> &bull;
-                                    Tipe: <span id="preview-meta-type" class="badge badge-secondary">-</span> &bull;
-                                    Diupload: <span id="preview-meta-date">-</span>
-                                    <span id="preview-meta-host-wrap" style="display: none;"> &bull; Host: <span
-                                            id="preview-meta-host"
-                                            class="badge badge-info text-white font-weight-normal">-</span></span>
-                                </div>
-                            </div>
-                            <div class="col-md-5 text-md-right">
-                                <button type="button" class="btn btn-sm btn-outline-secondary mr-1"
-                                    id="btn-copy-preview-url" onclick="copyCurrentPreviewUrl()">
-                                    <i class="fa fa-link mr-1"></i> Salin URL
-                                </button>
-                                <a href="#" download class="btn btn-sm btn-primary" id="btn-download-preview">
-                                    <i class="fa fa-download mr-1"></i> Unduh
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- ==================================================== -->
-    <!-- MODAL: IMAGE EDITOR (CROP, ROTATE, FLIP, RESIZE) -->
-    <!-- ==================================================== -->
-    <div class="modal fade" id="modalImageEditor" tabindex="-1" role="dialog" aria-hidden="true" data-backdrop="static">
-        <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
-            <div class="modal-content"
-                style="border-radius: 14px; overflow: hidden; border: none; box-shadow: 0 20px 25px -5px rgba(0,0,0,0.3);">
-                <div class="modal-header bg-dark text-white py-3 px-4">
-                    <h5 class="modal-title font-weight-bold" style="font-size: 16px;">
-                        <i class="fa fa-magic text-warning mr-2"></i> Edit Gambar: <span id="editor-file-name"
-                            class="text-info"></span>
-                    </h5>
-                    <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"
-                        onclick="closeImageEditor()">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body p-3 bg-light">
-                    <!-- Toolbar Alat Editor -->
-                    <div class="card border-0 shadow-sm mb-3">
-                        <div class="card-body p-2 d-flex flex-wrap align-items-center justify-content-between"
-                            style="gap: 10px;">
-                            <!-- Aspect Ratio -->
-                            <div class="d-flex align-items-center" style="gap: 5px;">
-                                <small class="text-muted font-weight-bold mr-1">Aspek Rasio:</small>
-                                <div class="btn-group btn-group-sm editor-btn-group" role="group">
-                                    <button type="button" class="btn btn-outline-secondary active"
-                                        onclick="setAspectRatio(NaN, this)">Bebas</button>
-                                    <button type="button" class="btn btn-outline-secondary"
-                                        onclick="setAspectRatio(1, this)">1:1</button>
-                                    <button type="button" class="btn btn-outline-secondary"
-                                        onclick="setAspectRatio(16/9, this)">16:9</button>
-                                    <button type="button" class="btn btn-outline-secondary"
-                                        onclick="setAspectRatio(4/3, this)">4:3</button>
-                                    <button type="button" class="btn btn-outline-secondary"
-                                        onclick="setAspectRatio(2/3, this)">2:3</button>
-                                </div>
-                            </div>
-
-                            <!-- Transformasi (Rotasi, Flip, Zoom) -->
-                            <div class="d-flex align-items-center" style="gap: 6px;">
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <button type="button" class="btn btn-outline-dark" onclick="rotateEditor(-90)"
-                                        title="Putar 90° Kiri"><i class="fa fa-undo"></i> -90°</button>
-                                    <button type="button" class="btn btn-outline-dark" onclick="rotateEditor(90)"
-                                        title="Putar 90° Kanan"><i class="fa fa-repeat"></i> +90°</button>
-                                </div>
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <button type="button" class="btn btn-outline-dark" onclick="flipEditor('x')"
-                                        title="Cermin Horizontal"><i class="fa fa-arrows-h"></i> Flip H</button>
-                                    <button type="button" class="btn btn-outline-dark" onclick="flipEditor('y')"
-                                        title="Cermin Vertikal"><i class="fa fa-arrows-v"></i> Flip V</button>
-                                </div>
-                                <div class="btn-group btn-group-sm" role="group">
-                                    <button type="button" class="btn btn-outline-dark" onclick="zoomEditor(0.1)"
-                                        title="Perbesar"><i class="fa fa-search-plus"></i></button>
-                                    <button type="button" class="btn btn-outline-dark" onclick="zoomEditor(-0.1)"
-                                        title="Perkecil"><i class="fa fa-search-minus"></i></button>
-                                    <button type="button" class="btn btn-outline-dark" onclick="resetEditor()"
-                                        title="Reset Posisi"><i class="fa fa-refresh"></i> Reset</button>
-                                </div>
-                            </div>
-
-                            <!-- Dimensi Saat Ini -->
-                            <div class="text-muted" style="font-size: 12px;">
-                                Resolusi Seleksi: <b id="editor-crop-dimensions" class="text-primary">- x -</b>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Canvas Workspace Gambar -->
-                    <div class="cropper-view-container">
-                        <img id="editor-image-preview" src="" alt="Edit Image" style="display: block; max-width: 100%;">
-                    </div>
-                </div>
-                <div class="modal-footer bg-white d-flex justify-content-between align-items-center px-4 py-3">
-                    <button type="button" class="btn btn-outline-secondary btn-sm" data-dismiss="modal"
-                        onclick="closeImageEditor()">
-                        Batal
-                    </button>
-                    <div class="d-flex" style="gap: 8px;">
-                        <button type="button" class="btn btn-success btn-sm font-weight-bold" id="btn-save-overwrite"
-                            onclick="saveEditedImage('overwrite')">
-                            <i class="fa fa-check mr-1"></i> Simpan
-                        </button>
-                    </div>
-                </div>
             </div>
         </div>
     </div>
@@ -932,26 +1170,47 @@
     </div>
 
     @push('scripts')
-        <script src="{{ url('backend/js/plugins/cropper.min.js') }}"></script>
-        <script>
-            if (typeof Cropper === 'undefined') {
-                document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.2/cropper.min.js"><\/script>');
-            }
-        </script>
+        @include('cms::backend.layout.media_preview')
+        <style>
+            #modalImageEditor .modal-content { border: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px -12px rgba(15, 23, 42, .4); max-height: calc(100vh - 56px); }
+            @media (max-width: 767px) { #modalImageEditor .modal-dialog { margin: 8px; } #modalImageEditor .modal-content { max-height: calc(100vh - 16px); } }
+        </style>
+        <div class="modal fade" id="modalImageEditor" tabindex="-1" role="dialog" aria-label="Edit gambar">
+            <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
+                <div class="modal-content">
+                    @include('cms::backend.layout.image_editor')
+                </div>
+            </div>
+        </div>
         <script>
             // State Media Manager
             var currentCategory = 'all';
             var currentExtension = 'all';
             var currentSearch = '';
             var currentSort = 'time_desc';
-            var currentHost = '{{ request('host', 'all') }}';
+            var currentDisk = 'all';
+            var currentHost = @json((string) request('host', 'all'));
             var currentPage = 1;
             var lastPage = 1;
             var isLoading = false;
-            var cropper = null;
-            var activeEditingFile = null;
-            var currentPreviewUrl = '';
             var tenantDiskLimit = @json($diskInfo ?? null);
+
+            /* Disk penyimpanan yang dipakai; mengikuti pilihan domain */
+            function mmTampilkanDisk(disks) {
+                if (!disks) return;
+                $('#mm-disk-semua').toggle(currentDisk !== 'all');
+                $('#mm-disk-isi').html(disks.map(d => `
+                    <button type="button" class="mm-disk-item" data-disk="${escapeHtml(d.name)}" aria-pressed="${currentDisk === d.name}" title="Tampilkan media di disk ini saja">
+                        <div class="d-flex align-items-center flex-wrap">
+                            <i class="fa ${d.local ? 'fa-server text-warning' : 'fa-cloud text-info'} fa-lg mr-2"></i>
+                            <b>${escapeHtml(d.label)}</b><span class="ml-1">(${escapeHtml(d.name)})</span>
+                            ${d.default ? '<span class="badge badge-success ml-2" title="Berkas yang diunggah sekarang disimpan di disk ini">Tujuan unggahan baru</span>' : ''}
+                            <b class="ml-auto">${escapeHtml(d.size)}</b>
+                        </div>
+                        <div class="progress"><div class="progress-bar ${d.local ? 'bg-warning' : 'bg-info'}" style="width:${Number(d.percent)}%"></div></div>
+                        <div class="d-flex justify-content-between flex-wrap"><span>${Number(d.files).toLocaleString('id-ID')} berkas · ${Number(d.percent).toLocaleString('id-ID')}% dari total ukuran media</span>${d.free ? `<span>Sisa hardisk server ${escapeHtml(d.free)}</span>` : ''}</div>
+                    </button>`).join('') || '<div class="mm-disk-item">Belum ada berkas.</div>');
+            }
 
             function formatFileSize(bytes) {
                 if (!bytes || bytes <= 0) return '0 B';
@@ -1007,7 +1266,7 @@
                 upload: "{{ route('media-manager.upload') }}",
                 checkUsage: "{{ url(admin_path() . '/media-manager/check-usage') }}",
                 destroy: "{{ url(admin_path() . '/media-manager/destroy') }}",
-                editImage: "{{ url(admin_path() . '/media-manager/edit-image') }}",
+
             };
 
             $(document).ready(function () {
@@ -1073,7 +1332,9 @@
                 isLoading = true;
 
                 if (!append) {
-                    $('#mm-grid-container').hide().empty();
+                    $('#mm-daftar-media').hide();
+                    $('#mm-grid-container').empty();
+                    mmSegarkanPilihan();
                     $('#mm-empty-state').hide();
                     $('#mm-loading-state').show();
                     $('#mm-pagination-wrap').hide();
@@ -1091,6 +1352,7 @@
                         search: currentSearch,
                         sort: currentSort,
                         host: currentHost,
+                        disk: currentDisk,
                         per_page: 24
                     },
                     success: function (res) {
@@ -1102,23 +1364,25 @@
                             lastPage = res.last_page;
 
                             $('#mm-showing-count').text(res.total);
-                            if (res.total_size_formatted) {
-                                $('#mm-showing-size').text('(' + res.total_size_formatted + ')');
+                            if (res.shown_size_formatted) {
+                                $('#mm-showing-size').text('(' + res.shown_size_formatted + ')');
                             } else {
                                 $('#mm-showing-size').text('');
                             }
-                            updateDiskStatsUI(res.disk_info, res.total_size_formatted, res.total);
+                            updateDiskStatsUI(res.disk_info, res.total_size_formatted, res.total_files);
+                            mmTampilkanDisk(res.disks);
 
                             if (res.data.length === 0 && !append) {
                                 $('#mm-empty-state').show();
-                                $('#mm-grid-container').hide();
+                                $('#mm-daftar-media').hide();
                             } else {
                                 $('#mm-empty-state').hide();
-                                $('#mm-grid-container').show();
+                                $('#mm-daftar-media').show();
 
                                 res.data.forEach(function (item) {
                                     renderGridCard(item);
                                 });
+                                mmSegarkanPilihan();
 
                                 if (currentPage < lastPage) {
                                     $('#mm-pagination-wrap').show();
@@ -1201,35 +1465,41 @@
 
                 // Action Buttons Overlay
                 let editBtn = '';
-                if (isImage && !['SVG', 'ICO'].includes(item.extension)) {
-                    editBtn = `<button type="button" class="mm-action-btn btn-edit" title="Edit Gambar (Crop/Rotate/Resize)" onclick="openImageEditor(${item.id}, ${jsonUrl}, ${jsonName}, event)"><i class="fa fa-pencil"></i></button>`;
+                if (item.can_edit) {
+                    editBtn = `<button type="button" class="mm-action-btn btn-edit" title="Edit gambar" aria-label="Edit gambar" onclick="openImageEditor(${item.id}, ${jsonUrl}, ${jsonName}, event)"><i class="fa fa-crop"></i></button>`;
                 }
 
                 return `
-                            <div class="mm-item-card" id="media-card-${item.id}">
+                            <div class="mm-item-card" id="media-card-${item.id}" data-id="${item.id}" data-nama="${safeName}">
+                                <label class="mm-pilih"><input type="checkbox" aria-label="Pilih ${safeName}"></label>
                                 <div class="mm-thumb-wrap">
                                     <span class="mm-badge-ext">${safeExt}</span>
                                     <span class="mm-badge-size">${safeSize}</span>
                                     ${thumbHtml}
-                                    <div class="mm-overlay-actions">
-                                        <button type="button" class="mm-action-btn" title="Preview File" onclick="openPreviewModal(${jsonItem}, event)">
-                                            <i class="fa fa-eye"></i>
-                                        </button>
-                                        <button type="button" class="mm-action-btn" title="Salin URL" onclick="copyMediaUrl(${jsonUrl}, event)">
-                                            <i class="fa fa-link"></i>
-                                        </button>
-                                        ${editBtn}
-                                        <button type="button" class="mm-action-btn btn-delete" title="Hapus File" onclick="confirmDeleteMedia(${item.id}, ${jsonName}, event)">
-                                            <i class="fa fa-trash"></i>
-                                        </button>
-                                    </div>
                                 </div>
                                 <div class="mm-info-wrap">
-                                    <div class="mm-file-name" title="${safeName}">${safeName}</div>
+                                    <div class="mm-file-name" title="${safeName}">${item.is_private ? '<i class="fa fa-lock text-warning mr-1" title="Berkas privat"></i>' : ''}${safeName}</div>
                                     <div class="mm-file-meta">
-                                        <span><i class="fa fa-clock-o mr-1"></i>${safeCreated}</span>
+                                        <span class="mm-hanya-kotak"><i class="fa fa-clock-o mr-1"></i>${safeCreated}</span>
                                         ${item.host ? `<span class="text-truncate ml-1 text-muted" title="Host: ${escapeHtml(item.host)}" style="max-width: 110px;"><i class="fa fa-globe mr-1"></i>${escapeHtml(item.host)}</span>` : ''}
+                                        ${item.disk ? `<span class="mm-kolom ml-2 text-muted" title="Disk penyimpanan"><i class="fa fa-hdd-o mr-1"></i>${escapeHtml(item.disk)}</span>` : ''}
                                     </div>
+                                </div>
+                                <span class="mm-kolom"><span class="badge badge-light border">${safeExt}</span></span>
+                                <span class="mm-kolom">${safeSize}</span>
+                                <span class="mm-kolom mm-k-oleh" title="${escapeHtml(item.uploader)}">${escapeHtml(item.uploader)}</span>
+                                <span class="mm-kolom">${safeCreated}</span>
+                                <div class="mm-overlay-actions">
+                                    <button type="button" class="mm-action-btn" title="Preview File" onclick="openPreviewModal(${jsonItem}, event)">
+                                        <i class="fa fa-eye"></i>
+                                    </button>
+                                    <button type="button" class="mm-action-btn" title="Salin URL" onclick="copyMediaUrl(${jsonUrl}, event)">
+                                        <i class="fa fa-link"></i>
+                                    </button>
+                                    ${editBtn}
+                                    <button type="button" class="mm-action-btn btn-delete" title="Hapus File" onclick="confirmDeleteMedia(${item.id}, ${jsonName}, event)">
+                                        <i class="fa fa-trash"></i>
+                                    </button>
                                 </div>
                             </div>
                         `;
@@ -1258,6 +1528,107 @@
             }
 
             // ==========================================
+            // TAMPILAN KOTAK / DAFTAR
+            // ==========================================
+            function mmPakaiTampilan(tampilan) {
+                $('#mm-daftar-media').toggleClass('mm-daftar', tampilan === 'daftar');
+                $('.mm-tampilan button').each(function () {
+                    this.setAttribute('aria-pressed', this.dataset.tampilan === tampilan);
+                });
+            }
+
+            function mmTandaiUrutan() {
+                let [kolom, arah] = currentSort.split('_');
+                $('.mm-list-head button').each(function () {
+                    let aktif = this.dataset.urut === kolom;
+                    $(this).toggleClass('aktif', aktif).find('.fa')
+                        .attr('class', 'fa ' + (aktif ? (arah === 'asc' ? 'fa-caret-up' : 'fa-caret-down') : 'fa-sort text-muted'));
+                });
+            }
+
+            // ==========================================
+            // PILIH BANYAK BERKAS
+            // ==========================================
+            function mmSegarkanPilihan() {
+                let semua = $('#mm-grid-container .mm-pilih input');
+                let jumlah = semua.filter(':checked').length;
+                $('#mm-jumlah-pilih').text(jumlah);
+                $('#mm-bilah-pilih').css('display', jumlah ? 'flex' : 'none');
+                $('#mm-daftar-media').toggleClass('mm-ada-pilihan', jumlah > 0);
+                $('#mm-pilih-semua').prop({ checked: jumlah > 0 && jumlah === semua.length, indeterminate: jumlah > 0 && jumlah < semua.length });
+            }
+
+            async function mmHapusTerpilih() {
+                let tombol = $('#mm-hapus-pilih'), asli = tombol.html(), terhapus = 0, gagal = [];
+                let kartu = $('#mm-grid-container .mm-item-card.terpilih').toArray();
+                $('#mm-bilah-pilih button').prop('disabled', true);
+                for (let i = 0; i < kartu.length; i++) {
+                    tombol.html('<i class="fa fa-spinner fa-spin mr-1"></i> ' + (i + 1) + ' / ' + kartu.length);
+                    try {
+                        let res = await $.ajax({ url: `${ROUTES.destroy}/${kartu[i].dataset.id}`, method: 'DELETE', data: { _token: "{{ csrf_token() }}" } });
+                        if (res.disk_info) updateDiskStatsUI(res.disk_info);
+                        $(kartu[i]).remove();
+                        terhapus++;
+                    } catch (xhr) {
+                        gagal.push(kartu[i].dataset.nama);
+                    }
+                }
+                $('#mm-bilah-pilih button').prop('disabled', false);
+                tombol.html(asli);
+                mmSegarkanPilihan();
+                if (terhapus) {
+                    kabari(terhapus + ' berkas dihapus.', 'success');
+                    // Yang gagal tetap terpilih di layar; daftar dimuat ulang hanya bila semuanya beres
+                    if (!gagal.length) reloadMediaGrid();
+                    else $('#stat-total-files').text(Math.max(0, (parseInt($('#stat-total-files').text().replace(/\D/g, '')) || 0) - terhapus).toLocaleString('id-ID'));
+                }
+                if (gagal.length) kabari(gagal.length + ' berkas tidak dihapus karena masih dipakai atau gagal: ' + gagal.slice(0, 3).join(', ') + (gagal.length > 3 ? ', ...' : ''), 'warning');
+            }
+
+            $(document).off('.mmPilih')
+                .on('click.mmPilih', '.mm-disk-item[data-disk], #mm-disk-semua', function () {
+                    if (isLoading) return;
+                    let disk = this.dataset.disk || 'all';
+                    currentDisk = disk === currentDisk ? 'all' : disk;
+                    $('.mm-disk-item').each(function () { this.setAttribute('aria-pressed', this.dataset.disk === currentDisk); });
+                    loadMedia(1, false);
+                })
+                .on('click.mmPilih', '.mm-tampilan button', function () {
+                    mmPakaiTampilan(this.dataset.tampilan);
+                    try { localStorage.setItem('lz_media_tampilan', this.dataset.tampilan); } catch (e) { }
+                })
+                .on('click.mmPilih', '.mm-list-head button', function () {
+                    let kolom = this.dataset.urut, awal = kolom === 'name' ? 'asc' : 'desc';
+                    let arah = currentSort === kolom + '_' + awal ? (awal === 'asc' ? 'desc' : 'asc') : awal;
+                    $('#mm-sort-select').val(kolom + '_' + arah);
+                    onSortChange();
+                })
+                .on('change.mmPilih', '#mm-grid-container .mm-pilih input', function () {
+                    $(this).closest('.mm-item-card').toggleClass('terpilih', this.checked);
+                    mmSegarkanPilihan();
+                })
+                .on('change.mmPilih', '#mm-pilih-semua', function () {
+                    $('#mm-grid-container .mm-pilih input').prop('checked', this.checked).closest('.mm-item-card').toggleClass('terpilih', this.checked);
+                    mmSegarkanPilihan();
+                })
+                .on('click.mmPilih', '#mm-batal-pilih', function () {
+                    $('#mm-pilih-semua').prop('checked', false).trigger('change');
+                })
+                .on('click.mmPilih', '#mm-hapus-pilih', function () {
+                    let jumlah = $('#mm-grid-container .mm-item-card.terpilih').length;
+                    if (jumlah) konfirmasi({ title: 'Hapus ' + jumlah + ' berkas?', text: 'Berkas yang masih dipakai di konten atau pengaturan akan dilewati. Yang terhapus tidak bisa dikembalikan.', type: 'warning', confirmButtonText: 'Ya, hapus' }, function (ya) {
+                        if (ya) mmHapusTerpilih();
+                    });
+                });
+
+            $(function () {
+                let pilihan = 'kotak';
+                try { pilihan = localStorage.getItem('lz_media_tampilan') || 'kotak'; } catch (e) { }
+                mmPakaiTampilan(pilihan);
+                mmTandaiUrutan();
+            });
+
+            // ==========================================
             // FILTER & SORT HANDLERS
             // ==========================================
             function setCategoryFilter(category, el) {
@@ -1281,10 +1652,12 @@
 
             function onSortChange() {
                 currentSort = $('#mm-sort-select').val();
+                mmTandaiUrutan();
                 loadMedia(1, false);
             }
 
             function onTenantChange() {
+                currentDisk = 'all'; // domain lain belum tentu punya disk yang sama
                 if ($('#mm-tenant-select').length) {
                     currentHost = $('#mm-tenant-select').val();
                 } else {
@@ -1301,6 +1674,7 @@
             }
 
             function resetAllFilters() {
+                currentDisk = 'all';
                 currentCategory = 'all';
                 currentExtension = 'all';
                 currentSearch = '';
@@ -1621,127 +1995,19 @@
             // ==========================================
             // PREVIEW MODAL
             // ==========================================
-            var mmExtensions = {
-                image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'ico', 'svg'],
-                pdf: ['pdf'],
-                video: ['mp4', 'webm', 'ogg', 'mkv', 'avi', 'mov'],
-                audio: ['mp3', 'wav', 'ogg'],
-                office: ['doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']
-            };
-
+            // Modalnya bersama dengan modal pemilih media: pratinjauBerkas() di layout/js
             function openPreviewModal(item, e) {
                 if (e) e.stopPropagation();
-                let cleanUrl = (item.url || '').split('?')[0];
-                currentPreviewUrl = cleanUrl;
-
-                $('#preview-modal-title').text(item.file_name);
-                $('#preview-meta-name').text(item.file_name);
-                $('#preview-meta-size').text(item.file_size_formatted);
-                $('#preview-meta-type').text(item.extension);
-                $('#preview-meta-date').text(item.created_at);
-                if (item.host) {
-                    $('#preview-meta-host').text(item.host);
-                    $('#preview-meta-host-wrap').show();
-                } else {
-                    $('#preview-meta-host-wrap').hide();
-                }
-                $('#btn-download-preview').attr('href', cleanUrl);
-
-                let area = $('#preview-content-area');
-                area.empty();
-
-                let ext = (item.extension || '').toLowerCase();
-                let url = item.url;
-                let viewerUrl = '';
-
-                if (mmExtensions.image.includes(ext) || item.is_image) {
-                    let tag = item.tag || (typeof gmediaMd5 === 'function' && item.file_size ? gmediaMd5(String(item.file_size)) : '');
-                    let tagParam = tag ? (cleanUrl.includes('?') ? '&tag=' + tag : '?tag=' + tag) : (cleanUrl.includes('?') ? '&t=' + Date.now() : '?t=' + Date.now());
-                    area.html(`<img src="${cleanUrl}${tagParam}" class="img-fluid rounded" style="max-height: 520px; object-fit: contain;" alt="${escapeHtml(item.file_name)}">`);
-                } else if (mmExtensions.video.includes(ext) || item.is_video) {
-                    area.html(`<video controls style="max-width: 100%; max-height: 520px; border-radius: 8px;"><source src="${url}" type="${item.file_type}">Browser Anda tidak mendukung tag video.</video>`);
-                } else if (mmExtensions.audio.includes(ext) || item.is_audio) {
-                    area.html(`<audio controls style="width: 100%; max-width: 450px;"><source src="${url}" type="${item.file_type}">Browser Anda tidak mendukung tag audio.</audio>`);
-                } else if (mmExtensions.pdf.includes(ext) || item.is_pdf) {
-                    area.html(`
-                        <div class="position-relative" style="height: 600px; width: 100%;">
-                            <embed id="dynamicPdfEmbed" data-src="${url}" type="application/pdf" width="100%" height="100%" style="border: none;">
-                        </div>
-                    `);
-                } else if (mmExtensions.office.includes(ext)) {
-                    viewerUrl = `https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(url)}`;
-                    area.html(`
-                        <div class="position-relative" style="min-height: 600px; width: 100%;">
-                            <div id="mediaLoader"
-                                 class="d-flex justify-content-center align-items-center position-absolute w-100 h-100 bg-white" style="z-index: 10;">
-                                <div class="spinner-border text-primary" role="status"></div>
-                            </div>
-                            <iframe
-                                data-src="${viewerUrl}"
-                                id="dynamicPdfIframe"
-                                width="100%"
-                                height="600px"
-                                style="border: none; position: relative; z-index: 1;">
-                            </iframe>
-                        </div>
-                    `);
-                } else {
-                    area.html(`
-                        <div class="py-5 text-center">
-                            <i class="fa fa-file-text-o fa-5x text-secondary mb-3"></i>
-                            <h5 class="font-weight-bold text-dark">${escapeHtml(item.file_name)}</h5>
-                            <p class="text-muted" style="font-size: 13px;">Format ini tidak mendukung preview langsung di browser.</p>
-                            <a href="${cleanUrl}" download class="btn btn-primary btn-sm"><i class="fa fa-download mr-1"></i> Unduh File</a>
-                        </div>
-                    `);
-                }
-
-                $('#modalPreviewMedia').modal('show');
-            }
-
-            $('#modalPreviewMedia').on('shown.bs.modal', function () {
-                var embed = document.getElementById('dynamicPdfEmbed');
-                if (embed && embed.getAttribute('data-src')) {
-                    embed.src = embed.getAttribute('data-src');
-                }
-
-                var iframe = document.getElementById('dynamicPdfIframe');
-                if (iframe && iframe.getAttribute('data-src')) {
-                    var loader = document.getElementById('mediaLoader');
-                    var iframeLoaded = false;
-
-                    iframe.onload = function () {
-                        iframeLoaded = true;
-                        if (loader) loader.remove();
-                    };
-
-                    iframe.onerror = function () {
-                        iframeLoaded = true;
-                        if (loader) {
-                            loader.classList.remove('d-flex', 'align-items-center');
-                            loader.innerHTML = '<p class="text-danger pt-5">Gagal memuat file.</p>';
-                        }
-                    };
-
-                    // Fallback timeout in case onload fails to fire
-                    setTimeout(function () {
-                        if (!iframeLoaded && loader) {
-                            loader.remove();
-                        }
-                    }, 8000);
-
-                    iframe.src = iframe.getAttribute('data-src');
-                }
-            });
-
-            $('#modalPreviewMedia').on('hidden.bs.modal', function () {
-                $('#preview-content-area').empty();
-            });
-
-            function copyCurrentPreviewUrl() {
-                if (currentPreviewUrl) {
-                    copyTextToClipboard(currentPreviewUrl);
-                }
+                let url = (item.url || '').split('?')[0];
+                pratinjauBerkas({
+                    url: url,
+                    ext: (item.extension || '').toLowerCase(),
+                    gambar: url + (item.tag ? '?tag=' + item.tag : '?t=' + Date.now()),
+                    ket: [item.file_size_formatted, item.created_at, item.host].filter(Boolean).join(' · '),
+                    unduh: true,
+                    salin: function () { copyTextToClipboard(url); },
+                    edit: item.can_edit ? function () { openImageEditor(item.id, item.url, item.file_name); } : null
+                });
             }
 
             function copyMediaUrl(url, e) {
@@ -1795,10 +2061,10 @@
                                 res.post_usages.forEach(function (p) {
                                     postsList.append(`
                                                         <div class="usage-item-card">
-                                                            <div class="font-weight-bold text-dark">${p.title}</div>
+                                                            <div class="font-weight-bold text-dark">${escapeHtml(p.title)}</div>
                                                             <div class="text-muted" style="font-size: 11px;">
-                                                                Tipe: <span class="badge badge-info">${p.type}</span> &bull; 
-                                                                Posisi: <span class="text-danger font-weight-bold">${p.used_in}</span>
+                                                                Tipe: <span class="badge badge-info">${escapeHtml(p.type)}</span> &bull; 
+                                                                Posisi: <span class="text-danger font-weight-bold">${escapeHtml(p.used_in)}</span>
                                                             </div>
                                                         </div>
                                                     `);
@@ -1816,7 +2082,7 @@
                                 res.option_usages.forEach(function (o) {
                                     optionsList.append(`
                                                         <div class="usage-item-card" style="border-left-color: #f59e0b; background: #fffbeb;">
-                                                            <div class="font-weight-bold text-dark"><i class="fa fa-cog mr-1"></i> ${o.name}</div>
+                                                            <div class="font-weight-bold text-dark"><i class="fa fa-cog mr-1"></i> ${escapeHtml(o.name)}</div>
                                                             <div class="text-muted" style="font-size: 11px;">Digunakan sebagai pengaturan situs / template</div>
                                                         </div>
                                                     `);
@@ -1857,6 +2123,7 @@
 
                         $(`#media-card-${id}`).fadeOut(300, function () {
                             $(this).remove();
+                            mmSegarkanPilihan();
                             let count = parseInt($('#stat-total-files').text().replace(/\./g, '')) || 0;
                             if (count > 0) {
                                 $('#stat-total-files').text((count - 1).toLocaleString('id-ID'));
@@ -1874,233 +2141,29 @@
             }
 
             // ==========================================
-            // IMAGE EDITOR (CROPPER.JS)
+            // EDIT GAMBAR (layout/image_editor, sama dengan modal pemilih media)
             // ==========================================
             function openImageEditor(id, url, fileName, e) {
                 if (e) e.stopPropagation();
-
-                let cleanUrl = (url || '').split('?')[0];
-                let freshUrl = cleanUrl + (cleanUrl.indexOf('?') >= 0 ? '&' : '?') + 't=' + Date.now();
-
-                activeEditingFile = { id: id, url: url, fileName: fileName };
-                $('#editor-file-name').text(fileName);
-
-                let img = document.getElementById('editor-image-preview');
-
-                let isCrossOrigin = false;
-                try {
-                    let u = new URL(freshUrl, window.location.origin);
-                    if (u.origin !== window.location.origin) {
-                        isCrossOrigin = true;
-                    }
-                } catch (ex) {}
-
-                if (isCrossOrigin) {
-                    img.crossOrigin = 'anonymous';
-                } else {
-                    img.removeAttribute('crossorigin');
-                }
-
-                if (cropper) {
-                    cropper.destroy();
-                    cropper = null;
-                }
-
-                let initCropper = function () {
-                    if (cropper) {
-                        cropper.destroy();
-                        cropper = null;
-                    }
-                    cropper = new Cropper(img, {
-                        viewMode: 2,
-                        dragMode: 'move',
-                        autoCropArea: 0.9,
-                        checkCrossOrigin: isCrossOrigin,
-                        restore: false,
-                        guides: true,
-                        center: true,
-                        highlight: false,
-                        cropBoxMovable: true,
-                        cropBoxResizable: true,
-                        toggleDragModeOnDblclick: false,
-                        crop: function (event) {
-                            let w = Math.round(event.detail.width);
-                            let h = Math.round(event.detail.height);
-                            $('#editor-crop-dimensions').text(`${w} x ${h} px`);
-                        }
-                    });
-                };
-
-                $('#modalImageEditor').off('shown.bs.modal').one('shown.bs.modal', function () {
-                    if (img.complete && img.naturalWidth > 0) {
-                        initCropper();
-                    } else {
-                        img.onload = function () {
-                            initCropper();
-                        };
-                    }
-                });
-
-                img.onload = function () {
-                    if ($('#modalImageEditor').hasClass('show')) {
-                        initCropper();
-                    }
-                };
-
-                img.onerror = function () {
-                    notifyAlert('danger', 'Gagal memuat gambar untuk diedit.');
-                };
-
-                img.src = freshUrl;
-                $('#modalImageEditor').modal('show');
+                let modal = $('#modalImageEditor');
+                modal.off('.mmEdit').one('shown.bs.modal.mmEdit', function () {
+                    GambarEditor.buka({ id: id, url: url, file_name: fileName }, { terpasang: mmPasangHasilEdit, tutup: function () { modal.modal('hide'); } });
+                }).modal('show');
             }
 
-            function closeImageEditor() {
-                if (cropper) {
-                    cropper.destroy();
-                    cropper = null;
+            function mmPasangHasilEdit(res) {
+                if (res.disk_info) updateDiskStatsUI(res.disk_info);
+                res.file.thumb_url += '&t=' + Date.now(); // ukuran berkas bisa kebetulan sama
+                if (res.mode === 'overwrite') return updateEditedMediaCard(res.file);
+
+                let cocok = (currentCategory === 'all' || currentCategory === 'image') && (currentExtension === 'all' || currentExtension.toLowerCase() === res.file.extension.toLowerCase());
+                if (cocok) {
+                    renderGridCard(res.file, true);
+                    let kartu = $(`#media-card-${res.file.id}`).addClass('mm-card-updated');
+                    setTimeout(function () { kartu.removeClass('mm-card-updated'); }, 2200);
                 }
-                $('#modalImageEditor').modal('hide');
-            }
-
-            function setAspectRatio(ratio, el) {
-                if (!cropper) return;
-                $('.editor-btn-group button').removeClass('active');
-                $(el).addClass('active');
-                cropper.setAspectRatio(ratio);
-            }
-
-            function rotateEditor(deg) {
-                if (!cropper) return;
-                cropper.rotate(deg);
-            }
-
-            var scaleX = 1;
-            var scaleY = 1;
-            function flipEditor(axis) {
-                if (!cropper) return;
-                if (axis === 'x') {
-                    scaleX = -scaleX;
-                    cropper.scaleX(scaleX);
-                } else {
-                    scaleY = -scaleY;
-                    cropper.scaleY(scaleY);
-                }
-            }
-
-            function zoomEditor(ratio) {
-                if (!cropper) return;
-                cropper.zoom(ratio);
-            }
-
-            function resetEditor() {
-                if (!cropper) return;
-                cropper.reset();
-                scaleX = 1;
-                scaleY = 1;
-            }
-
-            function saveEditedImage(action) {
-                if (!cropper || !activeEditingFile) return;
-
-                let btn = action === 'overwrite' ? $('#btn-save-overwrite') : $('#btn-save-as-new');
-                let origHtml = btn.html();
-                btn.prop('disabled', true).html('<i class="fa fa-spinner fa-spin mr-1"></i> Menyimpan...');
-
-                // Ambil data canvas gambar hasil edit
-                let canvas = null;
-                try {
-                    canvas = cropper.getCroppedCanvas({
-                        maxWidth: 2560,
-                        maxHeight: 2560,
-                        imageSmoothingQuality: 'high'
-                    });
-                } catch (canvasEx) {
-                    console.error("Cropper canvas error:", canvasEx);
-                    btn.prop('disabled', false).html(origHtml);
-                    notifyAlert('danger', 'Gagal memproses crop: ' + (canvasEx.message || 'Izin CORS ditolak oleh browser'));
-                    return;
-                }
-
-                if (!canvas) {
-                    btn.prop('disabled', false).html(origHtml);
-                    notifyAlert('danger', 'Gagal mengambil hasil crop gambar.');
-                    return;
-                }
-
-                let sendPayload = function (formData) {
-                    $.ajax({
-                        url: `${ROUTES.editImage}/${activeEditingFile.id}`,
-                        method: 'POST',
-                        data: formData,
-                        processData: false,
-                        contentType: false,
-                        success: function (res) {
-                            btn.prop('disabled', false).html(origHtml);
-                            closeImageEditor();
-
-                            if (res.status === 'success') {
-                                notifyAlert('success', res.message);
-
-                                if (res.disk_info) {
-                                    updateDiskStatsUI(res.disk_info);
-                                }
-
-                                if (res.mode === 'overwrite' && res.file) {
-                                    updateEditedMediaCard(res.file);
-                                } else if (res.mode === 'new' && res.file) {
-                                    let matchesCategory = (currentCategory === 'all' || currentCategory === 'image');
-                                    let matchesExt = (currentExtension === 'all' || currentExtension.toLowerCase() === res.file.extension.toLowerCase());
-
-                                    if (matchesCategory && matchesExt) {
-                                        renderGridCard(res.file, true);
-                                        let newCard = $(`#media-card-${res.file.id}`);
-                                        if (newCard.length > 0) {
-                                            newCard.addClass('mm-card-updated');
-                                            setTimeout(function () {
-                                                newCard.removeClass('mm-card-updated');
-                                            }, 2200);
-                                        }
-                                    }
-
-                                    let count = parseInt($('#stat-total-files').text().replace(/\./g, '')) || 0;
-                                    $('#stat-total-files').text((count + 1).toLocaleString('id-ID'));
-                                }
-                            }
-                        },
-                        error: function (xhr) {
-                            btn.prop('disabled', false).html(origHtml);
-                            let msg = 'Gagal menyimpan perubahan gambar.';
-                            if (xhr.responseJSON && xhr.responseJSON.message) {
-                                msg = xhr.responseJSON.message;
-                            }
-                            notifyAlert('danger', msg);
-                        }
-                    });
-                };
-
-                let formData = new FormData();
-                formData.append('_token', "{{ csrf_token() }}");
-                formData.append('action', action);
-
-                let fileExt = (activeEditingFile.fileName || '').split('.').pop().toLowerCase();
-                let mimeType = 'image/webp';
-                if (fileExt === 'png') mimeType = 'image/png';
-                else if (fileExt === 'jpg' || fileExt === 'jpeg') mimeType = 'image/jpeg';
-
-                if (canvas.toBlob) {
-                    canvas.toBlob(function (blob) {
-                        if (blob) {
-                            formData.append('image_file', blob, (activeEditingFile.fileName || 'edited.webp'));
-                        } else {
-                            formData.append('image_data', canvas.toDataURL(mimeType, 0.92));
-                        }
-                        sendPayload(formData);
-                    }, mimeType, 0.92);
-                } else {
-                    formData.append('image_data', canvas.toDataURL(mimeType, 0.92));
-                    sendPayload(formData);
-                }
+                let jumlah = parseInt($('#stat-total-files').text().replace(/\./g, '')) || 0;
+                $('#stat-total-files').text((jumlah + 1).toLocaleString('id-ID'));
             }
 
             // ==========================================

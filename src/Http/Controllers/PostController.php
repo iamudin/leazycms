@@ -483,8 +483,14 @@ class PostController extends Controller implements HasMiddleware
     public function uploadFileSummernote(Request $request)
     {
         $post = Post::findOrFail($request->post);
+        if (!($file = $request->file('file'))) {
+            return response()->json(['status' => 'error', 'message' => 'Tidak ada berkas yang dipilih.'], 400);
+        }
+        if ($penuh = \Leazycms\Web\Support\MediaQuota::reject((int) $file->getSize())) {
+            return response()->json(['status' => 'error', 'message' => $penuh], 422);
+        }
         $result = $post->addFile([
-            'file' => $request->file('file'),
+            'file' => $file,
             'purpose' => 'file from summernote',
             'child_id' => Str::random(6),
             'mime_type' => explode(",", allow_mime())
@@ -496,6 +502,9 @@ class PostController extends Controller implements HasMiddleware
         $file = $request->file('file');
         if (!$file) {
             return response()->json(['status' => 'error', 'message' => 'No file uploaded'], 400);
+        }
+        if ($penuh = \Leazycms\Web\Support\MediaQuota::reject((int) $file->getSize())) {
+            return response()->json(['status' => 'error', 'message' => $penuh], 422);
         }
 
         if ($request->filled('post') && ($post = Post::find($request->post))) {

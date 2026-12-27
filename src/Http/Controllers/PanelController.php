@@ -38,7 +38,17 @@ class PanelController extends Controller implements HasMiddleware
 
     function globalMediaList(Request $request)
     {
-        $query = \Leazycms\FLC\Models\File::query();
+        $user = $request->user();
+        $query = \Leazycms\FLC\Models\File::query()->with('user')
+            // Berkas privat, misalnya lampiran pendaftar, hanya terlihat oleh admin dan pemiliknya
+            ->when(!$user->isAdmin(), fn($q) => $q->where(fn($q) => $q->whereNull('file_auth')->orWhere('file_auth', $user->id)));
+        // Isian yang hanya menerima jenis tertentu cukup menampilkan jenis itu
+        $jenis = array_slice(array_filter(explode(',', strtolower((string) $request->string('ext'))), fn($e) => preg_match('/^[a-z0-9]{1,5}$/', $e)), 0, 40);
+        $query->when($jenis, fn($q) => $q->where(function ($q) use ($jenis) {
+            foreach ($jenis as $ext) {
+                $q->orWhere('file_name', 'like', '%.' . $ext);
+            }
+        }));
         if (config('modules.multisite_enabled') && !is_main_domain()) {
             if (app()->has('tenant') && function_exists('tenant') && tenant()) {
                 $tenant = tenant();
@@ -72,7 +82,9 @@ class PanelController extends Controller implements HasMiddleware
 
         $paginator = $query->latest()->paginate(40);
 
-        $paginator->getCollection()->transform(function ($item) {
+        // Tenant dan operator tidak perlu tahu disk penyimpanannya
+        $lihatDisk = $user->isAdmin() && (!config('modules.multisite_enabled') || is_main_domain());
+        $paginator->getCollection()->transform(function ($item) use ($user, $lihatDisk) {
             $fileSize = (int) ($item->file_size ?? 0);
             if ($fileSize <= 0 && !empty($item->file_path)) {
                 $disk = $item->disk ?: config('filesystems.default');
@@ -92,8 +104,21 @@ class PanelController extends Controller implements HasMiddleware
                     }
                 } catch (\Throwable $e) {}
             }
-            $item->tag = md5($fileSize);
-            return $item;
+            return [
+                'id' => $item->id,
+                'file_name' => $item->file_name,
+                'file_type' => $item->file_type,
+                'file_size' => $fileSize,
+                'tag' => md5($fileSize),
+                'created_at' => $item->created_at?->toISOString(),
+                'uploader' => $item->user?->name ?? 'Sistem',
+                'disk' => $lihatDisk ? \Leazycms\Web\Support\MediaQuota::diskLabel($item->disk) . ' (' . ($item->disk ?: config('filesystems.default')) . ')' : null,
+                'is_private' => $item->file_auth !== null || !empty($item->encrypt_key),
+                'can_delete' => $user->isAdmin() || (int) $item->user_id === (int) $user->id,
+                // GIF tidak ditawarkan karena animasinya akan hilang
+                'can_edit' => empty($item->encrypt_key) && preg_match('/\.(jpe?g|png|webp)$/i', (string) $item->file_name) === 1
+                    && (!$item->file_auth || (int) $item->file_auth === (int) $user->id),
+            ];
         });
 
         if ($request->filled('search')) {

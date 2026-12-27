@@ -1,172 +1,242 @@
 <style>
-    .media-grid-item .btn-view-media,
-    .media-grid-item .btn-download-media,
-    .media-grid-item .btn-delete-media {
-        opacity: 0;
-        transition: opacity 0.2s ease-in-out;
-    }
+    #globalMediaModal .modal-content { border: 0; border-radius: 16px; overflow: hidden; box-shadow: 0 24px 60px -12px rgba(15, 23, 42, .4); }
+    /* Modal tidak pernah melebihi layar: hanya daftar di tengah yang bergulir */
+    #globalMediaModal .modal-content { max-height: calc(100vh - 56px); }
+    #globalMediaModal .modal-body, #globalMediaTabContent, #g-library.active { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+    #globalMediaModal .gm-kepala, #globalMediaModal .gm-kaki, .gm-alat { flex-shrink: 0; }
+    #globalMediaModal .gm-kepala { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid #e8edf3; background: #fff; }
+    .gm-ikon { width: 40px; height: 40px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 17px; color: #fff; background: linear-gradient(135deg, #3b82f6, #0ea5e9); flex-shrink: 0; }
+    .gm-kepala .modal-title { font-size: 16px; font-weight: 700; color: #0f172a; line-height: 1.3; }
+    .gm-kepala small { color: #64748b; font-size: 12px; }
+    #globalMediaTab { border: 0; background: #eef2f7; border-radius: 10px; padding: 3px; margin-left: auto; flex-wrap: nowrap; }
+    #globalMediaTab .nav-link { border: 0; border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 600; color: #475569; background: none; white-space: nowrap; transition: all .15s; }
+    #globalMediaTab .nav-link:hover { color: #0f172a; }
+    #globalMediaTab .nav-link.active { background: #fff; color: #2563eb; box-shadow: 0 1px 3px rgba(15, 23, 42, .16); }
+    .gm-tutup { width: 34px; height: 34px; border: 0; border-radius: 9px; background: #f1f5f9; color: #475569; transition: all .15s; }
+    .gm-tutup:hover { background: #fee2e2; color: #dc2626; }
+    #globalMediaModal .modal-body { padding: 14px 20px 0; }
+    .gm-alat { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .gm-cari { position: relative; flex: 1 1 220px; }
+    .gm-cari .fa-search { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 13px; pointer-events: none; }
+    .gm-cari input { padding-left: 34px; padding-right: 40px; height: 36px; border-radius: 10px; font-size: 13px; }
+    .gm-cari button { position: absolute; right: 4px; top: 4px; height: 28px; width: 30px; border: 0; border-radius: 7px; background: #eef2f7; color: #475569; font-size: 12px; }
+    .gm-cari button:hover { background: #2563eb; color: #fff; }
+    .gm-jenis { display: flex; flex-wrap: wrap; gap: 6px; }
+    .gm-jenis button { border: 1px solid #dbe2ea; background: #fff; color: #475569; font-size: 12px; font-weight: 600; border-radius: 50px; padding: 5px 12px; transition: all .15s; }
+    .gm-jenis button:hover { border-color: #93c5fd; color: #2563eb; }
+    .gm-jenis button[aria-pressed="true"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .gm-terima { font-size: 12px; color: #475569; background: #eff6ff; border-radius: 8px; padding: 6px 10px; }
+    .gm-tampilan { display: inline-flex; background: #eef2f7; border-radius: 9px; padding: 3px; }
+    .gm-tampilan button { border: 0; background: none; color: #64748b; width: 34px; height: 30px; border-radius: 7px; font-size: 13px; }
+    .gm-tampilan button[aria-pressed="true"] { background: #fff; color: #2563eb; box-shadow: 0 1px 3px rgba(15, 23, 42, .16); }
+    .gm-gulir { flex: 0 1 52vh; min-height: 120px; overflow-y: auto; overflow-x: hidden; margin: 0 -20px; padding: 14px 20px; background: #f8fafc; border-top: 1px solid #e8edf3; }
+    #global-media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+    .gm-penuh { grid-column: 1 / -1; }
 
-    .media-grid-item:hover .btn-view-media,
-    .media-grid-item:hover .btn-download-media,
-    .media-grid-item:hover .btn-delete-media {
-        opacity: 1;
-    }
+    .media-grid-item { position: relative; height: 100%; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; }
+    .media-grid-item:hover { border-color: #93c5fd; box-shadow: 0 8px 18px -8px rgba(15, 23, 42, .3); transform: translateY(-2px); }
+    .media-grid-item:focus { outline: 2px solid #60a5fa; outline-offset: 1px; }
+    .media-grid-item.selected-media { border-color: #2563eb; box-shadow: 0 0 0 2px #2563eb; }
+    .gm-centang { position: absolute; left: 8px; top: 8px; z-index: 3; width: 22px; height: 22px; border-radius: 50%; background: #2563eb; color: #fff; font-size: 11px; display: flex; align-items: center; justify-content: center; opacity: 0; transform: scale(.6); transition: all .15s; }
+    .selected-media .gm-centang { opacity: 1; transform: none; }
+    .gm-gambar { height: 104px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+    .gm-gambar img { width: 100%; height: 100%; object-fit: cover; }
+    .gm-gambar .fa { font-size: 36px; }
+    .gm-isi { padding: 8px 10px; min-width: 0; }
+    .gm-nama { font-size: 12px; font-weight: 600; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gm-ket { font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gm-kolom, .gm-judul { display: none; }
+    .gm-aksi { position: absolute; right: 6px; top: 6px; z-index: 3; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+    .media-grid-item:hover .gm-aksi, .media-grid-item:focus-within .gm-aksi { opacity: 1; }
+    @media (hover: none) { .gm-aksi { opacity: 1; } }
+    .gm-aksi .btn { width: 28px; height: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; border: 0; border-radius: 8px; background: rgba(255, 255, 255, .95); color: #475569; box-shadow: 0 1px 4px rgba(15, 23, 42, .25); }
+    .gm-aksi .btn:hover { background: #2563eb; color: #fff; }
+    .gm-aksi .btn-delete-media:hover { background: #dc2626; }
 
-    .upload-dropzone {
-        border: 2px dashed #007bff;
-        border-radius: 12px;
-        background: #f8fafc;
-        padding: 35px 20px;
-        cursor: pointer;
-        transition: all 0.25s ease-in-out;
-        max-width: 500px;
-        margin: 0 auto;
-        position: relative;
+    /* Tampilan daftar rinci */
+    .gm-daftar #global-media-grid { display: block; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; }
+    .gm-daftar .gm-judul, .gm-daftar .media-grid-item { display: grid; grid-template-columns: 24px 44px minmax(0, 1fr) 60px 80px 130px 130px 98px; align-items: center; column-gap: 12px; padding: 7px 14px; }
+    .gm-daftar .gm-judul { font-size: 12px; font-weight: 600; color: #475569; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+    .gm-daftar .media-grid-item { border: 0; border-radius: 0; box-shadow: none; transform: none; }
+    .gm-daftar .media-grid-col + .media-grid-col .media-grid-item { border-top: 1px solid #eef2f7; }
+    .gm-daftar .media-grid-item:hover { background: #f0f7ff; }
+    .gm-daftar .media-grid-item:focus { outline-offset: -2px; }
+    .gm-daftar .selected-media, .gm-daftar .selected-media:hover { background: #dbeafe; }
+    .gm-daftar .gm-centang { position: static; opacity: 1; transform: none; background: #fff; color: transparent; border: 2px solid #cbd5e1; }
+    .gm-daftar .selected-media .gm-centang { background: #2563eb; border-color: #2563eb; color: #fff; }
+    .gm-daftar .gm-gambar { width: 44px; height: 44px; border-radius: 8px; }
+    .gm-daftar .gm-gambar .fa { font-size: 22px; }
+    .gm-daftar .gm-isi { padding: 0; }
+    .gm-daftar .gm-nama { font-size: 13px; }
+    .gm-daftar .gm-ket { display: none; }
+    .gm-daftar .gm-kolom { display: block; font-size: 12px; color: #475569; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gm-daftar .gm-aksi { position: static; opacity: 1; justify-content: flex-end; }
+    .gm-daftar .gm-aksi .btn { box-shadow: none; border: 1px solid #dbe2ea; }
+
+    /* Kolom disk, hanya untuk admin website utama */
+    .gm-ada-disk.gm-daftar .gm-judul, .gm-ada-disk.gm-daftar .media-grid-item { grid-template-columns: 24px 44px minmax(0, 1fr) 54px 74px 110px 112px 122px 98px; }
+    .gm-gulir:not(.gm-ada-disk) .gm-k-disk { display: none !important; }
+    .gm-ket-disk { font-size: 11px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gm-daftar .gm-ket-disk { display: none; }
+
+    /* Bilah bawah */
+    .gm-kaki { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; padding: 12px 20px; border-top: 1px solid #e8edf3; background: #fff; font-size: 13px; }
+    .gm-terpilih { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1 1 200px; }
+    .gm-terpilih img, .gm-terpilih > .fa { width: 36px; height: 36px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: #f1f5f9; }
+    .gm-terpilih > .fa { display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 16px; }
+    .gm-terpilih div { min-width: 0; line-height: 1.35; }
+    .gm-terpilih b, .gm-terpilih small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .gm-kaki .btn { border-radius: 9px; font-size: 13px; font-weight: 600; padding: 7px 16px; }
+
+    .upload-dropzone { border: 2px dashed #bfdbfe; border-radius: 16px; background: linear-gradient(180deg, #f8fbff, #eff6ff); padding: 44px 20px; cursor: pointer; transition: all .2s; max-width: 620px; margin: 0 auto; }
+    .upload-dropzone:hover, .upload-dropzone.dragover { border-color: #2563eb; background: #e6f0ff; }
+    .upload-dropzone.dragover { box-shadow: 0 0 0 4px rgba(37, 99, 235, .18); }
+    .upload-dropzone .dropzone-icon { width: 64px; height: 64px; border-radius: 50%; margin: 0 auto 14px; display: flex; align-items: center; justify-content: center; font-size: 28px; color: #2563eb; background: #fff; box-shadow: 0 6px 16px -6px rgba(37, 99, 235, .45); transition: transform .2s; }
+    .upload-dropzone:hover .dropzone-icon, .upload-dropzone.dragover .dropzone-icon { transform: translateY(-3px); }
+    .upload-dropzone .dropzone-title { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 4px; }
+    .upload-dropzone .dropzone-desc { font-size: 13px; color: #64748b; margin-bottom: 16px; }
+    #g-upload.active { display: flex; flex-direction: column; flex: 0 1 calc(52vh + 48px); min-height: 0; overflow-y: auto; }
+    #g-upload::before, #g-upload::after { content: ''; margin: auto; }
+    #g-upload > div { width: 100%; }
+    #g-pre-upload-list { max-height: 34vh; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 12px; padding: 4px 14px; margin-bottom: 14px; background: #fff; }
+    #g-pre-upload-list > :last-child { border-bottom: 0 !important; }
+
+    /* Editor gambar menggantikan isi modal selama dipakai */
+    .gm-mode-edit > :not(#gm-edit) { display: none !important; }
+    .modal-content:not(.gm-mode-edit) > #gm-edit { display: none; }
+
+    @media (max-width: 991px) {
+        .gm-daftar .gm-judul, .gm-daftar .media-grid-item { grid-template-columns: 24px 44px minmax(0, 1fr) 56px 76px 126px 98px; }
+        .gm-ada-disk.gm-daftar .gm-judul, .gm-ada-disk.gm-daftar .media-grid-item { grid-template-columns: 24px 44px minmax(0, 1fr) 54px 74px 104px 122px 98px; }
+        .gm-k-oleh { display: none !important; }
     }
-    .upload-dropzone:hover {
-        background: #f0f7ff;
-        border-color: #0056b3;
-    }
-    .upload-dropzone.dragover {
-        background: #e3f2fd !important;
-        border-color: #007bff !important;
-        box-shadow: 0 0 0 4px rgba(0, 123, 255, 0.2);
-        transform: scale(1.01);
-    }
-    .upload-dropzone .dropzone-icon {
-        font-size: 46px;
-        color: #007bff;
-        margin-bottom: 12px;
-        transition: transform 0.2s ease;
-    }
-    .upload-dropzone:hover .dropzone-icon,
-    .upload-dropzone.dragover .dropzone-icon {
-        transform: translateY(-3px);
-    }
-    .upload-dropzone .dropzone-title {
-        font-size: 16px;
-        font-weight: 600;
-        color: #2c3e50;
-        margin-bottom: 5px;
-    }
-    .upload-dropzone .dropzone-desc {
-        font-size: 13px;
-        color: #6c757d;
-        margin-bottom: 16px;
+    @media (max-width: 767px) {
+        #globalMediaModal .modal-dialog { margin: 8px; }
+        #globalMediaModal .gm-kepala { padding: 12px 14px; gap: 10px; }
+        #globalMediaTab { order: 5; margin: 0; width: 100%; }
+        #globalMediaTab .nav-item { flex: 1; text-align: center; }
+        .gm-tutup { margin-left: auto; }
+        .gm-kepala small { display: none; }
+        #globalMediaModal .modal-body { padding: 12px 14px 0; }
+        #globalMediaModal .modal-content { max-height: calc(100vh - 16px); }
+        .gm-gulir { margin: 0 -14px; padding: 12px 14px; flex-basis: 60vh; }
+        .gm-cari { flex-basis: 100%; }
+        .gm-jenis { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+        .gm-jenis button { white-space: nowrap; flex-shrink: 0; }
+        .gm-terima { flex: 1 1 0; min-width: 0; }
+        #gm-total { font-size: 12px; }
+        .gm-kaki { padding: 10px 14px; }
+        #global-media-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .gm-daftar .gm-judul, .gm-daftar .gm-kolom { display: none; }
+        .gm-daftar .gm-ket, .gm-daftar .gm-ket-disk { display: block; }
+        .gm-daftar .media-grid-item, .gm-ada-disk.gm-daftar .media-grid-item { grid-template-columns: 22px 44px minmax(0, 1fr) 62px; column-gap: 10px; padding: 8px 10px; }
+        .gm-daftar .gm-aksi { flex-wrap: wrap; }
     }
 </style>
 <div class="modal fade" id="globalMediaModal" tabindex="-1" role="dialog" aria-labelledby="globalMediaModalLabel"
     aria-hidden="true">
-    <div class="modal-dialog modal-lg" role="document">
+    <div class="modal-dialog modal-xl modal-dialog-centered" role="document">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="globalMediaModalLabel">Pilih / Upload File</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <ul class="nav nav-tabs mb-3" id="globalMediaTab" role="tablist">
+            @include('cms::backend.layout.image_editor')
+            <div class="gm-kepala">
+                <span class="gm-ikon"><i class="fa fa-picture-o"></i></span>
+                <div>
+                    <h5 class="modal-title" id="globalMediaModalLabel">Pilih Media</h5>
+                    <small>Ambil dari pustaka atau unggah berkas baru</small>
+                </div>
+                <ul class="nav" id="globalMediaTab" role="tablist">
                     <li class="nav-item">
                         <a class="nav-link active" id="g-library-tab" data-toggle="tab" href="#g-library" role="tab"
-                            aria-controls="g-library" aria-selected="true"><i class="fa fa-folder-open"></i> Media
-                            Library</a>
+                            aria-controls="g-library" aria-selected="true"><i class="fa fa-folder-open mr-1"></i> Pustaka</a>
                     </li>
                     <li class="nav-item">
                         <a class="nav-link" id="g-upload-tab" data-toggle="tab" href="#g-upload" role="tab"
-                            aria-controls="g-upload" aria-selected="false"><i class="fa fa-upload"></i> Upload
-                            Baru</a>
+                            aria-controls="g-upload" aria-selected="false"><i class="fa fa-cloud-upload mr-1"></i> Unggah Baru</a>
                     </li>
                 </ul>
+                <button type="button" class="gm-tutup" data-dismiss="modal" aria-label="Tutup"><i class="fa fa-times"></i></button>
+            </div>
+            <div class="modal-body">
                 <div class="tab-content" id="globalMediaTabContent">
                     <div class="tab-pane fade show active" id="g-library" role="tabpanel"
                         aria-labelledby="g-library-tab">
-                        <div class="form-group">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <label class="mb-0">Pilih File yang Sudah Ada</label>
-                                <div class="input-group input-group-sm" style="width: 250px;margin-bottom:5px">
-                                    <input type="text" id="g-library-search" class="form-control" placeholder="Cari nama file...">
-                                    <div class="input-group-append">
-                                        <button class="btn btn-outline-secondary" type="button" id="g-library-search-btn"><i class="fa fa-search"></i></button>
-                                    </div>
-                                </div>
+                        <div class="gm-alat">
+                            <div class="gm-cari">
+                                <i class="fa fa-search"></i>
+                                <input type="text" id="g-library-search" class="form-control" placeholder="Cari nama berkas, lalu tekan Enter" aria-label="Cari nama berkas">
+                                <button type="button" id="g-library-search-btn" title="Cari" aria-label="Cari"><i class="fa fa-arrow-right"></i></button>
                             </div>
-                            <div id="g-library-search-info" class="text-right text-muted mt-1 mb-2" style="display:none; font-size: 12px;"></div>
-                            <input type="hidden" id="global-library-select" value="">
-                            <div id="global-media-grid" class="row mx-0"
-                                style="max-height: 400px; overflow-y: auto; overflow-x: hidden; border: 1px solid #eee; padding: 10px; background: #fafafa;">
-                                <div class="col-12 text-center py-4" id="global-media-loading" style="display:none;">
-                                    <i class="fa fa-spinner fa-spin fa-2x text-primary"></i>
-                                    <p class="mt-2 text-muted">Memuat media...</p>
-                                </div>
-                                <div class="col-12 text-center text-muted py-4" id="global-media-empty"
-                                    style="display:none;">Belum ada media di library.</div>
+                            <div class="gm-jenis" role="group" aria-label="Jenis berkas">
+                                <button type="button" data-ext="" aria-pressed="true">Semua</button>
+                                <button type="button" data-ext="jpg,jpeg,png,webp,gif,svg,ico" aria-pressed="false">Gambar</button>
+                                <button type="button" data-ext="pdf,doc,docx,xls,xlsx,ppt,pptx,txt,rtf,csv" aria-pressed="false">Dokumen</button>
+                                <button type="button" data-ext="mp4,mkv,avi,mov,webm,mp3,wav,ogg" aria-pressed="false">Video &amp; Audio</button>
+                                <button type="button" data-ext="zip,rar,7z,tar,gz" aria-pressed="false">Arsip</button>
                             </div>
-                            <div class="text-center mt-2">
-                                <button type="button" class="btn btn-sm btn-outline-secondary" id="btn-load-more-media"
-                                    style="display:none;">Muat Lebih Banyak</button>
+                            <div class="gm-terima" style="display:none"></div>
+                            <div class="gm-tampilan ml-auto" role="group" aria-label="Tampilan media">
+                                <button type="button" data-tampilan="kotak" aria-pressed="true" title="Tampilan kotak" aria-label="Tampilan kotak"><i class="fa fa-th-large"></i></button>
+                                <button type="button" data-tampilan="daftar" aria-pressed="false" title="Tampilan daftar rinci" aria-label="Tampilan daftar rinci"><i class="fa fa-list"></i></button>
                             </div>
                         </div>
-                        <div class="text-right mt-3">
-                            <button type="button" class="btn btn-primary" id="btn-use-selected-media" disabled>Gunakan
-                                File Ini</button>
+                        <div id="g-library-search-info" class="text-muted mb-2" style="display:none; font-size: 12px;"></div>
+                        <input type="hidden" id="global-library-select" value="">
+                        <div class="gm-gulir {{ auth()->user()?->isAdmin() && (!config('modules.multisite_enabled') || is_main_domain()) ? 'gm-ada-disk' : '' }}">
+                            <div id="global-media-grid">
+                                <div class="gm-judul"><span></span><span></span><span>Nama</span><span>Jenis</span><span>Ukuran</span><span class="gm-k-oleh">Pengunggah</span><span class="gm-k-disk">Disk</span><span>Tanggal</span><span></span></div>
+                                <div class="gm-penuh text-center py-5" id="global-media-loading" style="display:none;">
+                                    <i class="fa fa-spinner fa-spin fa-2x text-primary"></i>
+                                    <p class="mt-2 mb-0 text-muted">Memuat media...</p>
+                                </div>
+                                <div class="gm-penuh text-center text-muted py-5" id="global-media-empty" style="display:none;">
+                                    <i class="fa fa-folder-open-o fa-3x mb-2" style="opacity:.45"></i>
+                                    <p class="mb-0">Belum ada media di pustaka.</p>
+                                </div>
+                            </div>
+                            <div class="text-center mt-3">
+                                <button type="button" class="btn btn-sm btn-outline-primary px-3" id="btn-load-more-media"
+                                    style="display:none; border-radius: 9px;">Muat Lebih Banyak</button>
+                            </div>
                         </div>
                     </div>
-                    <div class="tab-pane fade text-center py-5" id="g-upload" role="tabpanel"
+                    <div class="tab-pane fade text-center py-4" id="g-upload" role="tabpanel"
                         aria-labelledby="g-upload-tab">
-                        <p>Pilih file dari perangkat Anda untuk langsung digunakan pada form ini.</p>
-
                         <input type="file" id="g-ajax-upload-input" class="initialized-gmedia" style="display:none;"
                             multiple>
 
                         <div id="g-upload-alert" class="alert alert-danger"
-                            style="display:none; max-width: 500px; margin: 0 auto 15px; text-align: left;"></div>
+                            style="display:none; max-width: 620px; margin: 0 auto 15px; text-align: left; border-radius: 12px;"></div>
 
                         <div id="g-upload-ui">
                             <div class="upload-dropzone" id="g-dropzone">
                                 <div class="dropzone-icon">
                                     <i class="fa fa-cloud-upload"></i>
                                 </div>
-                                <div class="dropzone-title">Tarik & Lepaskan file di sini</div>
-                                <div class="dropzone-desc">atau klik tombol di bawah untuk memilih file</div>
-                                <button type="button" class="btn btn-primary px-4 shadow-sm" id="btn-trigger-upload">
-                                    <i class="fa fa-folder-open mr-1"></i> Buka File Explorer
+                                <div class="dropzone-title">Tarik &amp; lepaskan berkas di sini</div>
+                                <div class="dropzone-desc">Maksimal {{ size_as_kb((int) \Illuminate\Http\UploadedFile::getMaxFilesize()) }} per berkas, bisa beberapa sekaligus</div>
+                                <button type="button" class="btn btn-primary px-4" id="btn-trigger-upload" style="border-radius: 10px;">
+                                    <i class="fa fa-folder-open mr-1"></i> Pilih Berkas
                                 </button>
                             </div>
                         </div>
 
-                        <div id="g-pre-upload-preview" class="mt-4"
-                            style="display:none; max-width: 500px; margin: 0 auto; text-align: left;">
-                            <h6 class="mb-2 text-muted">File Terpilih:</h6>
-                            <div style="max-height: 200px; overflow-y: auto; border: 1px solid #ddd; border-radius: 4px; padding: 10px; margin-bottom: 15px; background: #fafafa;"
-                                id="g-pre-upload-list">
+                        <div id="g-pre-upload-preview"
+                            style="display:none; max-width: 620px; margin: 0 auto; text-align: left;">
+                            <h6 class="mb-2 font-weight-bold" style="color:#0f172a">Berkas siap diunggah</h6>
+                            <div id="g-pre-upload-list">
                             </div>
-                            <div class="text-center">
-                                <button type="button" class="btn btn-outline-secondary mr-2"
+                            <div class="text-right">
+                                <button type="button" class="btn btn-light border mr-2" style="border-radius: 9px;"
                                     id="btn-cancel-upload">Batal</button>
-                                <button type="button" class="btn btn-primary" id="btn-start-upload"><i
-                                        class="fa fa-upload"></i> Mulai Upload</button>
-                            </div>
-                        </div>
-
-                        <div id="g-upload-progress-container" class="mt-4"
-                            style="display:none; max-width: 500px; margin: 0 auto;">
-                            <div class="mb-2 text-left" id="g-upload-filename"
-                                style="font-weight: 500; font-size: 14px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">
-                                Mengunggah...</div>
-                            <div class="progress" style="height: 20px; border-radius: 10px;">
-                                <div id="g-upload-progress-bar"
-                                    class="progress-bar progress-bar-striped progress-bar-animated bg-primary"
-                                    role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0"
-                                    aria-valuemax="100">0%</div>
+                                <button type="button" class="btn btn-primary" id="btn-start-upload" style="border-radius: 9px;"><i
+                                        class="fa fa-upload mr-1"></i> Mulai Unggah</button>
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <div class="modal-footer bg-light d-flex justify-content-between align-items-center"
-                style="font-size: 13px; border-top: 1px solid #e9ecef;">
+            <div class="gm-kaki">
                 @php
                     $tenantFilesQuery = \Leazycms\FLC\Models\File::query();
                     if (config('modules.multisite_enabled') && !is_main_domain()) {
@@ -202,10 +272,14 @@
                         $formattedSize = number_format($totalSizeBytes / pow(1024, $power), 2, '.', ',') . ' ' . $units[$power];
                     }
                 @endphp
-                <div class="text-muted">
-                    <i class="fa fa-hdd-o text-info mr-1"></i> Total Media: <b class="text-dark"
+                <div class="gm-terpilih" id="gm-terpilih" aria-live="polite" style="display:none"></div>
+                <div class="text-muted" id="gm-total" style="flex: 1 1 200px">
+                    <i class="fa fa-hdd-o text-info mr-1"></i> Total: <b class="text-dark"
                         id="g-total-media-count">{{ number_format($totalFiles, 0, ',', '.') }}</b> file (<b
                         class="text-dark" id="g-total-media-size">{{ $formattedSize }}</b>)
+                    @if (auth()->user()?->isAdmin() && (!config('modules.multisite_enabled') || is_main_domain()))
+                        <span class="ml-2" title="Berkas baru disimpan di disk ini"><i class="fa fa-database text-info mr-1"></i>Disk: <b class="text-dark">{{ \Leazycms\Web\Support\MediaQuota::diskLabel(null) }} ({{ config('filesystems.default') }})</b></span>
+                    @endif
                 </div>
 
                 @if(config('modules.multisite_enabled') && !is_main_domain())
@@ -223,7 +297,7 @@
                             $sisaBytes = max(0, $diskSpaceBytes - $totalSizeBytes);
                             $sisaMB = round($sisaBytes / 1024 / 1024, 2);
                         @endphp
-                        <div class="d-flex align-items-center ml-auto" style="width: 320px;" id="g-disk-space-container">
+                        <div class="d-flex align-items-center" style="flex: 0 1 280px;" id="g-disk-space-container">
                             <div class="mr-2 text-right" style="line-height: 1.2;">
                                 <div class="text-muted" style="font-size: 10px;">{{ $diskSpaceMB }} MB</div>
                                 <div class="font-weight-bold g-disk-sisa-text {{ $sisaMB <= ($diskSpaceMB * 0.1) ? 'text-danger' : 'text-success' }}"
@@ -240,9 +314,13 @@
                                 style="font-size: 11px;">{{ $percentUsed }}%</span>
                         </div>
                     @else
-                        <div class="text-muted ml-auto"><i class="fa fa-infinity text-primary"></i> Kapasitas Unmetered</div>
+                        <div class="text-muted"><i class="fa fa-infinity text-primary"></i> Kapasitas Unmetered</div>
                     @endif
                 @endif
+                <div class="ml-auto text-nowrap">
+                    <button type="button" class="btn btn-light border mr-1" data-dismiss="modal">Batal</button>
+                    <button type="button" class="btn btn-primary" id="btn-use-selected-media" disabled><i class="fa fa-check mr-1"></i> Gunakan</button>
+                </div>
                 <script>
                     window.tenantDiskSpaceBytes = {{ (config('modules.multisite_enabled') && !is_main_domain() && isset($diskSpaceBytes) && $diskSpaceBytes > 0) ? $diskSpaceBytes : 'null' }};
                     window.tenantUsedSpaceBytes = {{ isset($totalSizeBytes) ? $totalSizeBytes : 0 }};
@@ -414,7 +492,7 @@
 
     function selectMediaGridItem(elem, event) {
         if (event && $(event.target).closest('.btn-view-media').length > 0) return;
-        if (event && $(event.target).closest('.btn-delete-media').length > 0) return;
+        if (event && $(event.target).closest('.btn-delete-media, .btn-edit-media').length > 0) return;
         if (event && $(event.target).closest('.btn-download-media').length > 0) {
             event.stopPropagation();
             return;
@@ -423,12 +501,7 @@
         let isMultiple = currentFileInput && currentFileInput.prop('multiple');
 
         if (isMultiple) {
-            $(elem).toggleClass('border-primary shadow selected-media');
-            if ($(elem).hasClass('selected-media')) {
-                $(elem).css('border-width', '2px');
-            } else {
-                $(elem).css('border-width', '1px');
-            }
+            $(elem).toggleClass('selected-media');
 
             let selectedVals = [];
             $('.media-grid-item.selected-media').each(function () {
@@ -442,11 +515,25 @@
                 $('#btn-use-selected-media').attr('disabled', 'disabled');
             }
         } else {
-            $('.media-grid-item').removeClass('border-primary shadow selected-media').css('border-width', '1px');
-            $(elem).addClass('border-primary shadow selected-media').css('border-width', '2px');
+            $('.media-grid-item').removeClass('selected-media');
+            $(elem).addClass('selected-media');
             $('#global-library-select').val($(elem).data('val'));
             $('#btn-use-selected-media').removeAttr('disabled');
         }
+        gmInfoTerpilih();
+    }
+
+    /* Bilah bawah: tampilkan berkas yang sedang dipilih */
+    function gmInfoTerpilih() {
+        let pilih = $('.media-grid-item.selected-media');
+        let kotak = $('#gm-terpilih').empty().toggle(pilih.length > 0);
+        $('#gm-total').toggle(pilih.length === 0);
+        if (!pilih.length) return;
+        let gambar = pilih.first().find('.gm-gambar').children().first().clone();
+        kotak.append(gambar.removeClass('text-danger text-primary text-success text-warning text-info'));
+        $('<div>').append($('<b>').text(pilih.length > 1 ? pilih.length + ' berkas dipilih' : pilih.data('val')))
+            .append($('<small class="text-muted">').text(pilih.length > 1 ? pilih.map(function () { return $(this).data('val'); }).get().join(', ') : pilih.find('.gm-ket').text()))
+            .appendTo(kotak);
     }
 
     window.updateDiskSpaceUI = function (addedBytes = 0) {
@@ -503,6 +590,23 @@
         }
     };
 
+    /* Isi atribut accept (jenis MIME atau .ekstensi) menjadi daftar ekstensi; kosong berarti semua boleh */
+    function gmJenisDariAccept(daftar) {
+        const peta = {
+            'image/*': ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'ico'], 'image/jpeg': ['jpg', 'jpeg'], 'image/jpg': ['jpg', 'jpeg'],
+            'image/png': ['png'], 'image/gif': ['gif'], 'image/webp': ['webp'], 'image/svg+xml': ['svg'], 'image/svg': ['svg'],
+            'image/x-icon': ['ico'], 'image/vnd.microsoft.icon': ['ico'],
+            'video/*': ['mp4', 'mkv', 'avi', 'mov', 'webm'], 'video/mp4': ['mp4'], 'video/x-matroska': ['mkv'], 'video/x-msvideo': ['avi'],
+            'audio/*': ['mp3', 'wav', 'ogg'], 'application/pdf': ['pdf'],
+            'application/zip': ['zip'], 'application/x-rar-compressed': ['rar'], 'application/vnd.rar': ['rar'],
+            'application/msword': ['doc'], 'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
+            'application/vnd.ms-excel': ['xls'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['xlsx'],
+            'application/vnd.ms-powerpoint': ['ppt'], 'application/vnd.openxmlformats-officedocument.presentationml.presentation': ['pptx'],
+            'text/csv': ['csv']
+        };
+        return [...new Set(daftar.flatMap(jenis => jenis.startsWith('.') ? [jenis.substring(1)] : (peta[jenis] || [])))];
+    }
+
     $(function () {
         function initGlobalFilePickers() {
             let uninitialized = $('input[type="file"]').not('.initialized-gmedia');
@@ -551,7 +655,7 @@
                             else if (['mp4', 'mkv', 'avi'].includes(ext)) icon = 'fa-file-video text-info';
                             previewArea.append('<i class="fa ' + icon + ' fa-3x mb-2"></i>');
                         }
-                        previewArea.append('<div style="font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="' + fileName + '">' + fileName + '</div>');
+                        previewArea.append('<div style="font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="' + $('<i>').text(fileName).html().replace(/"/g, '&quot;') + '">' + $('<i>').text(fileName).html() + '</div>');
 
                         clearBtn.show();
                         btn.hide();
@@ -590,40 +694,14 @@
                     let acceptAttr = $fileInput.attr('accept');
                     if (acceptAttr) {
                         let acceptedExts = acceptAttr.split(',').map(s => s.trim().toLowerCase());
-                        let allowedExts = [];
-                        acceptedExts.forEach(ext => {
-                            if (ext.startsWith('.')) allowedExts.push(ext.substring(1));
-                            else if (ext === 'image/jpeg' || ext === 'image/jpg') allowedExts.push('jpg', 'jpeg');
-                            else if (ext === 'image/png') allowedExts.push('png');
-                            else if (ext === 'image/gif') allowedExts.push('gif');
-                            else if (ext === 'image/webp') allowedExts.push('webp');
-                            else if (ext === 'image/svg+xml' || ext === 'image/svg') allowedExts.push('svg');
-                            else if (ext === 'application/pdf') allowedExts.push('pdf');
-                            else if (ext === 'video/mp4') allowedExts.push('mp4');
-                            else if (ext === 'video/x-matroska') allowedExts.push('mkv');
-                            else if (ext === 'video/x-msvideo') allowedExts.push('avi');
-                            else if (ext === 'image/x-icon' || ext === 'image/vnd.microsoft.icon') allowedExts.push('ico');
-                            else if (ext === 'application/zip') allowedExts.push('zip');
-                            else if (ext === 'application/x-rar-compressed' || ext === 'application/vnd.rar') allowedExts.push('rar');
-                            else if (ext === 'application/msword') allowedExts.push('doc');
-                            else if (ext === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') allowedExts.push('docx');
-                            else if (ext === 'application/vnd.ms-excel') allowedExts.push('xls');
-                            else if (ext === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') allowedExts.push('xlsx');
-                            else if (ext === 'application/vnd.ms-powerpoint') allowedExts.push('ppt');
-                            else if (ext === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') allowedExts.push('pptx');
-                            else if (ext === 'text/csv') allowedExts.push('csv');
-                        });
+                        let allowedExts = gmJenisDariAccept(acceptedExts);
 
                         $('#globalMediaModal').data('allowedExts', allowedExts);
                     } else {
                         $('#globalMediaModal').removeData('allowedExts');
                     }
 
-                    if (!window.gmediaLoaded) {
-                        loadGlobalMedia(1);
-                    } else {
-                        filterMediaGrid();
-                    }
+                    siapkanPustaka();
 
                     $('#globalMediaModal').modal('show');
                 });
@@ -659,38 +737,13 @@
             let acceptAttr = target.attr('accept');
             if (acceptAttr) {
                 let acceptedExts = acceptAttr.split(',').map(s => s.trim().toLowerCase());
-                let allowedExts = [];
-                acceptedExts.forEach(ext => {
-                    if (ext.startsWith('.')) allowedExts.push(ext.substring(1));
-                    else if (ext === 'image/jpeg' || ext === 'image/jpg') allowedExts.push('jpg', 'jpeg');
-                    else if (ext === 'image/png') allowedExts.push('png');
-                    else if (ext === 'image/gif') allowedExts.push('gif');
-                    else if (ext === 'image/webp') allowedExts.push('webp');
-                    else if (ext === 'image/svg+xml' || ext === 'image/svg') allowedExts.push('svg');
-                    else if (ext === 'application/pdf') allowedExts.push('pdf');
-                    else if (ext === 'video/mp4') allowedExts.push('mp4');
-                    else if (ext === 'video/x-matroska') allowedExts.push('mkv');
-                    else if (ext === 'video/x-msvideo') allowedExts.push('avi');
-                    else if (ext === 'application/zip') allowedExts.push('zip');
-                    else if (ext === 'application/x-rar-compressed' || ext === 'application/vnd.rar') allowedExts.push('rar');
-                    else if (ext === 'application/msword') allowedExts.push('doc');
-                    else if (ext === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') allowedExts.push('docx');
-                    else if (ext === 'application/vnd.ms-excel') allowedExts.push('xls');
-                    else if (ext === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') allowedExts.push('xlsx');
-                    else if (ext === 'application/vnd.ms-powerpoint') allowedExts.push('ppt');
-                    else if (ext === 'application/vnd.openxmlformats-officedocument.presentationml.presentation') allowedExts.push('pptx');
-                    else if (ext === 'text/csv') allowedExts.push('csv');
-                });
+                let allowedExts = gmJenisDariAccept(acceptedExts);
                 $('#globalMediaModal').data('allowedExts', allowedExts);
             } else {
                 $('#globalMediaModal').removeData('allowedExts');
             }
 
-            if (!window.gmediaLoaded) {
-                loadGlobalMedia(1);
-            } else {
-                filterMediaGrid();
-            }
+            siapkanPustaka();
 
             $('#globalMediaModal').modal('show');
         });
@@ -698,22 +751,142 @@
         window.gmediaLoaded = false;
         let currentMediaPage = 1;
 
-        function filterMediaGrid() {
-            let allowedExts = $('#globalMediaModal').data('allowedExts');
-            $('.media-grid-col').each(function () {
-                let itemExt = String($(this).data('ext')).toLowerCase();
-                if (allowedExts && allowedExts.length > 0 && !allowedExts.includes(itemExt)) {
-                    $(this).hide();
-                } else {
-                    $(this).show();
-                }
+        const gmGambar = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'ico'];
+        const gmPratinjau = gmGambar.concat(['pdf', 'mp4', 'mkv', 'avi', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx']);
+
+        /* Satu pembuat kartu untuk hasil pustaka dan berkas yang baru diunggah */
+        function buatKartuMedia(media) {
+            let nama = String(media.file_name), ext = nama.split('.').pop().toLowerCase();
+            let ukuran = parseInt(media.file_size, 10) || 0;
+            let tag = media.tag || gmediaMd5(String(ukuran));
+            let alamat = '{{ url("media") }}/' + encodeURIComponent(nama);
+            window.gmediaTags[nama] = tag;
+
+            let teksUkuran = !ukuran ? '-' : (ukuran >= 1048576 ? (ukuran / 1048576).toFixed(2) + ' MB' : Math.max(1, Math.round(ukuran / 1024)) + ' KB');
+            let d = new Date(media.created_at || ''), pad = n => String(n).padStart(2, '0');
+            let tanggal = isNaN(d.getTime()) ? '-' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+
+            let gambar;
+            if (gmGambar.includes(ext)) {
+                gambar = $('<img loading="lazy">').attr({ src: alamat + (['svg', 'ico'].includes(ext) ? '' : '?size=small&tag=' + tag), alt: nama })
+                    .on('error', function () { $(this).replaceWith('<i class="fa fa-picture-o text-muted"></i>'); });
+            } else {
+                let ikon = 'fa-file-o text-muted';
+                if (ext === 'pdf') ikon = 'fa-file-pdf-o text-danger';
+                else if (['doc', 'docx'].includes(ext)) ikon = 'fa-file-word-o text-primary';
+                else if (['xls', 'xlsx', 'csv'].includes(ext)) ikon = 'fa-file-excel-o text-success';
+                else if (['ppt', 'pptx'].includes(ext)) ikon = 'fa-file-powerpoint-o text-warning';
+                else if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) ikon = 'fa-file-archive-o text-warning';
+                else if (['mp4', 'mkv', 'avi', 'mov', 'webm'].includes(ext)) ikon = 'fa-file-video-o text-info';
+                else if (['mp3', 'wav', 'ogg'].includes(ext)) ikon = 'fa-file-audio-o text-success';
+                gambar = $('<i class="fa">').addClass(ikon);
+            }
+
+            let aksi = $('<div class="gm-aksi">');
+            if (gmPratinjau.includes(ext)) {
+                $('<button type="button" class="btn btn-view-media" title="Pratinjau" aria-label="Pratinjau"><i class="fa fa-eye"></i></button>')
+                    .attr({ 'data-media': alamat, 'data-ext': ext, 'data-tag': tag, 'data-size': ukuran }).appendTo(aksi);
+            } else {
+                $('<a download class="btn btn-download-media" title="Unduh" aria-label="Unduh"><i class="fa fa-download"></i></a>').attr('href', alamat).appendTo(aksi);
+            }
+            if (media.id && media.can_edit) {
+                $('<button type="button" class="btn btn-edit-media" title="Edit gambar" aria-label="Edit gambar"><i class="fa fa-crop"></i></button>').appendTo(aksi);
+            }
+            if (media.can_delete !== false) {
+                $('<button type="button" class="btn btn-delete-media" title="Hapus berkas" aria-label="Hapus berkas"><i class="fa fa-trash"></i></button>').attr('data-media', nama).appendTo(aksi);
+            }
+
+            let judul = $('<div class="gm-nama">').attr('title', nama).text(nama);
+            if (media.is_private) judul.prepend('<i class="fa fa-lock text-warning mr-1" title="Berkas privat, tidak terbuka untuk umum"></i>');
+            let kolom = (teks, kelas) => $('<span class="gm-kolom">').addClass(kelas || '').attr('title', teks).text(teks);
+
+            let kartu = $('<div class="media-grid-item" tabindex="0" onclick="selectMediaGridItem(this, event)">')
+                .attr({ 'data-val': nama, 'data-tag': tag, 'data-size': ukuran })
+                .append('<span class="gm-centang"><i class="fa fa-check"></i></span>', $('<div class="gm-gambar">').append(gambar),
+                    $('<div class="gm-isi">').append(judul, $('<div class="gm-ket">').text(ext.toUpperCase() + ' · ' + teksUkuran + ' · ' + tanggal.split(' ')[0]),
+                        media.disk ? $('<div class="gm-ket-disk" title="Disk penyimpanan">').text(media.disk).prepend('<i class="fa fa-hdd-o mr-1"></i>') : null),
+                    kolom(ext.toUpperCase()), kolom(teksUkuran), kolom(media.uploader || '-', 'gm-k-oleh'), kolom(media.disk || '-', 'gm-k-disk'), kolom(tanggal), aksi);
+
+            return $('<div class="media-grid-col">').attr('data-ext', ext).data('media', media).append(kartu);
+        }
+
+        /* Pasang hasil simpan ke daftar tanpa memuat ulang */
+        function gmPasangHasilEdit(kolomLama, res, lama) {
+            let baru = res.mode === 'new';
+            let kolom = buatKartuMedia($.extend({}, lama, { id: res.file.id, file_name: res.file.file_name, file_size: res.file.file_size, tag: res.file.tag },
+                baru ? { created_at: new Date().toISOString(), uploader: @json(auth()->user()?->name), can_delete: true } : {}));
+            let gambar = kolom.find('.gm-gambar img');
+            gambar.attr('src', gambar.attr('src') + '&t=' + Date.now()); /* ukuran berkas bisa kebetulan sama */
+            if (baru) {
+                $('#global-media-grid .gm-judul').after(kolom);
+                updateDiskSpaceUI(Number(res.file.file_size) || 0);
+                kolom.children().first().trigger('click');
+                $('.gm-gulir').scrollTop(0);
+            } else {
+                if (kolomLama.find('.selected-media').length) kolom.children().first().addClass('selected-media');
+                kolomLama.replaceWith(kolom);
+                window.tenantUsedSpaceBytes = Math.max(0, window.tenantUsedSpaceBytes + (Number(res.file.file_size) || 0) - (Number(lama.file_size) || 0));
+                updateDiskSpaceUI(0);
+                gmInfoTerpilih();
+            }
+            return kolom;
+        }
+
+        /* ===== Editor gambar (layout/image_editor) ===== */
+        $('#global-media-grid').on('click', '.btn-edit-media', function (e) {
+            e.stopPropagation();
+            let kolom = $(this).closest('.media-grid-col'), isi = $('#globalMediaModal .modal-content').addClass('gm-mode-edit');
+            GambarEditor.buka(kolom.data('media'), {
+                terpasang: function (res, lama) { kolom = gmPasangHasilEdit(kolom, res, lama); },
+                tutup: function () { isi.removeClass('gm-mode-edit'); kolom.find('.media-grid-item').trigger('focus'); }
             });
+        });
+
+
+        function gmTampilan(tampilan) {
+            $('.gm-gulir').toggleClass('gm-daftar', tampilan === 'daftar');
+            $('.gm-tampilan button').each(function () { this.setAttribute('aria-pressed', this.dataset.tampilan === tampilan); });
+        }
+        try { gmTampilan(localStorage.getItem('lz_pilih_media_tampilan') || 'kotak'); } catch (e) { }
+        $('.gm-tampilan').on('click', 'button', function () {
+            gmTampilan(this.dataset.tampilan);
+            try { localStorage.setItem('lz_pilih_media_tampilan', this.dataset.tampilan); } catch (e) { }
+        });
+        $('.gm-jenis').on('click', 'button', function () {
+            $('.gm-jenis button').attr('aria-pressed', 'false');
+            this.setAttribute('aria-pressed', 'true');
+            loadGlobalMedia(1);
+        });
+        $('#global-media-grid').on('keydown', '.media-grid-item', function (e) {
+            if (e.target === this && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); this.click(); }
+        }).on('dblclick', '.media-grid-item', function (e) {
+            /* Klik dua kali langsung memakai berkas, kecuali pada isian yang menerima banyak berkas */
+            if ($(e.target).closest('.gm-aksi').length || (currentFileInput && currentFileInput.prop('multiple'))) return;
+            $('#btn-use-selected-media').trigger('click');
+        });
+
+        let gmJenisTermuat = null, gmPermintaan = 0;
+
+        /* Jenis yang diminta ke server: batasan isian, atau saringan yang dipilih pengguna */
+        function gmJenisDiminta() {
+            let batas = $('#globalMediaModal').data('allowedExts') || [];
+            return batas.length ? batas.join(',') : ($('.gm-jenis button[aria-pressed="true"]').data('ext') || '');
+        }
+
+        function siapkanPustaka() {
+            let batas = $('#globalMediaModal').data('allowedExts') || [];
+            $('.gm-jenis').toggle(!batas.length);
+            $('.gm-terima').toggle(batas.length > 0).text('Isian ini menerima: ' + batas.map(e => e.toUpperCase()).join(', '));
+            if (!window.gmediaLoaded || gmJenisTermuat !== gmJenisDiminta()) loadGlobalMedia(1);
         }
 
         function loadGlobalMedia(page) {
-            let search = $('#g-library-search').val() || '';
+            let search = $('#g-library-search').val() || '', jenis = gmJenisDiminta(), nomor = ++gmPermintaan;
             if (page === 1) {
                 $('#global-media-grid').find('.media-grid-col').remove();
+                $('#global-library-select').val('');
+                $('#btn-use-selected-media').attr('disabled', 'disabled');
+                gmInfoTerpilih();
                 $('#global-media-loading').show();
                 $('#global-media-empty').hide();
                 $('#btn-load-more-media').hide();
@@ -721,101 +894,34 @@
                 $('#btn-load-more-media').prop('disabled', true).text('Memuat...');
             }
 
-            $.get('{{ route("global.media.list") }}?page=' + page + '&search=' + encodeURIComponent(search), function (response) {
+            $.get('{{ route("global.media.list") }}', { page: page, search: search, ext: jenis }, function (response) {
+                if (nomor !== gmPermintaan) return; /* saringan sudah diganti sebelum jawaban ini tiba */
                 $('#global-media-loading').hide();
+                window.gmediaLoaded = true;
+                gmJenisTermuat = jenis;
 
                 if (search !== '') {
-                    let extText = '';
-                    if (response.search_extensions && response.search_extensions.length > 0) {
-                        extText = ', dengan ' + response.search_extensions.length + ' ekstensi (' + response.search_extensions.map(e => '.' + e).join(', ') + ')';
-                    }
-                    $('#g-library-search-info').html('Ditemukan <b>' + response.total + '</b> file' + extText).show();
+                    $('#g-library-search-info').html('Ditemukan <b>' + (parseInt(response.total, 10) || 0) + '</b> berkas').show();
                 } else {
                     $('#g-library-search-info').hide();
                 }
 
-                if (response.data && response.data.length > 0) {
-                    response.data.forEach(function (media) {
-                        let fileName = media.file_name;
-                        let ext = fileName.split('.').pop().toLowerCase();
-                        let isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'ico'].includes(ext);
-                        let baseUrl = '{{ url("media") }}/' + fileName;
-                        let rawSize = (typeof media.file_size !== 'undefined' && media.file_size !== null) ? media.file_size : (media.size || 0);
-                        let tag = media.tag || (typeof gmediaMd5 === 'function' ? gmediaMd5(String(rawSize)) : '');
-                        let tagParam = tag ? '&tag=' + tag : '';
-                        let previewUrl = baseUrl + (isImage && !['svg', 'ico'].includes(ext) ? '?size=small' + tagParam : '');
-                        let scheme = '{{ request()->getScheme() }}';
-                        window.gmediaTags[fileName] = tag;
+                (response.data || []).forEach(function (media) {
+                    $('#global-media-loading').before(buatKartuMedia(media));
+                });
+                $('#global-media-empty').toggle(!$('.media-grid-col').length).find('p')
+                    .text(search !== '' || jenis !== '' ? 'Tidak ada berkas yang cocok. Coba kata atau jenis lain, atau unggah berkas baru.' : 'Belum ada media di pustaka.');
 
-                        let icon = 'fa-file';
-                        if (['pdf'].includes(ext)) icon = 'fa-file-pdf text-danger';
-                        else if (['doc', 'docx'].includes(ext)) icon = 'fa-file-word text-primary';
-                        else if (['xls', 'xlsx'].includes(ext)) icon = 'fa-file-excel text-success';
-                        else if (['zip', 'rar'].includes(ext)) icon = 'fa-file-archive text-warning';
-                        else if (['mp4', 'mkv', 'avi'].includes(ext)) icon = 'fa-file-video text-info';
-
-                        let viewBtn = '';
-                        let deleteBtn = '<button type="button" class="btn btn-sm btn-danger position-absolute btn-delete-media" data-media="' + fileName + '" style="top: 2px; left: 2px; z-index: 10; padding: 2px 6px; font-size: 11px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);" title="Hapus File"><i class="fa fa-trash"></i></button>';
-
-                        let mediaViewUrl = '{{ url("media") }}/' + fileName;
-                        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'pdf', 'mp4', 'mkv', 'avi', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'ico'].includes(ext)) {
-                            viewBtn = '<button type="button" class="btn btn-sm btn-light position-absolute btn-view-media" data-media="' + mediaViewUrl + '" data-ext="' + ext + '" data-tag="' + tag + '" data-size="' + rawSize + '" style="top: 2px; right: 2px; z-index: 10; padding: 2px 6px; font-size: 11px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);" title="Preview"><i class="fa fa-eye"></i></button>';
-                        } else {
-                            viewBtn = '<a href="' + mediaViewUrl + '" download class="btn btn-sm btn-light position-absolute btn-download-media" style="top: 2px; right: 2px; z-index: 10; padding: 2px 6px; font-size: 11px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);" title="Download File"><i class="fa fa-download"></i></a>';
-                        }
-
-                        let imgWrapper = $('<div class="card-img-top text-center bg-light d-flex align-items-center justify-content-center" style="height: 90px; overflow: hidden;"></div>');
-                        if (isImage) {
-                            let $img = $('<img>').attr('src', previewUrl).addClass('img-fluid').css({
-                                'object-fit': 'cover',
-                                'width': '100%',
-                                'height': '100%'
-                            }).attr('alt', fileName).attr('loading', 'lazy');
-                            imgWrapper.append($img);
-                        } else {
-                            imgWrapper.append('<i class="fa ' + icon + ' fa-3x"></i>');
-                        }
-
-                        let fileSize = Math.round(rawSize / 1024);
-                        let sizeStr = rawSize ? (fileSize > 1024 ? (fileSize / 1024).toFixed(2) + ' MB' : fileSize + ' KB') : '';
-
-                        let dateStr = '';
-                        if (media.created_at) {
-                            let d = new Date(media.created_at);
-                            if (!isNaN(d.getTime())) {
-                                let pad = (n) => n.toString().padStart(2, '0');
-                                dateStr = '<div style="font-size: 9px; color: #2b2b2bff; margin-top: 3px;" title="Di-upload pada: ' + media.created_at + '"><i class="fa fa-clock-o"></i> ' + pad(d.getDate()) + '/' + pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '</div>';
-                            } else {
-                                dateStr = '<div style="font-size: 9px; color: #2b2b2bff; margin-top: 3px;" title="Di-upload pada: ' + media.created_at + '"><i class="fa fa-clock-o"></i> ' + media.created_at.substring(0, 16) + '</div>';
-                            }
-                        }
-
-                        let col = $('<div class="col-4 col-md-3 col-lg-2 mb-3 px-1 media-grid-col" data-ext="' + ext + '"></div>');
-                        let card = $('<div class="card h-100 border media-grid-item pointer position-relative" data-val="' + fileName + '" data-tag="' + tag + '" data-size="' + rawSize + '" onclick="selectMediaGridItem(this, event)"></div>');
-                        card.append(deleteBtn);
-                        if (viewBtn) card.append(viewBtn);
-                        card.append(imgWrapper);
-                        card.append('<div class="card-body p-1 text-center" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px;"><span title="' + fileName + '">' + fileName + '</span><div style="font-size: 10px; color: #888; margin-top: 2px;"><span class="badge badge-info mr-1" style="font-size: 9px; padding: 2px 4px;">' + ext.toUpperCase() + '</span>' + sizeStr + '</div>' + dateStr + '</div>');
-
-                        col.append(card);
-                        $('#global-media-loading').before(col); /* Append before loading indicator */
-                    });
-
-                    window.gmediaLoaded = true;
-                    filterMediaGrid();
-
-                    if (response.current_page < response.last_page) {
-                        $('#btn-load-more-media').prop('disabled', false).text('Muat Lebih Banyak').show();
-                        currentMediaPage = response.current_page + 1;
-                    } else {
-                        $('#btn-load-more-media').hide();
-                    }
-                } else if (page === 1) {
-                    $('#global-media-empty').show();
-                    window.gmediaLoaded = true;
+                if (response.current_page < response.last_page) {
+                    $('#btn-load-more-media').prop('disabled', false).text('Muat Lebih Banyak').show();
+                    currentMediaPage = response.current_page + 1;
+                } else {
+                    $('#btn-load-more-media').hide();
                 }
             }).fail(function () {
+                if (nomor !== gmPermintaan) return;
                 $('#global-media-loading').hide();
+                currentMediaPage = page;
                 $('#btn-load-more-media').prop('disabled', false).text('Gagal memuat. Coba lagi?').show();
             });
         }
@@ -868,11 +974,7 @@
 
                         $('#globalMediaModal').removeData('allowedExts');
 
-                        if (!window.gmediaLoaded) {
-                            loadGlobalMedia(1);
-                        } else {
-                            filterMediaGrid();
-                        }
+                        siapkanPustaka();
                         $('#globalMediaModal').modal('show');
                     });
 
@@ -990,11 +1092,12 @@
                 }
 
                 let ext = file.name.split('.').pop().toLowerCase();
+                let namaAman = $('<i>').text(file.name).html().replace(/"/g, '&quot;');
 
                 if (allowedExts && allowedExts.length > 0 && !allowedExts.includes(ext)) {
-                    invalidFiles.push(file.name + ' (Ekstensi tidak diizinkan)');
+                    invalidFiles.push(namaAman + ' (Ekstensi tidak diizinkan)');
                 } else if (file.size > maxSizeBytes) {
-                    invalidFiles.push(file.name + ' (Ukuran ' + (file.size / 1024 / 1024).toFixed(2) + ' MB melebihi batas ' + maxSizeMB + ' MB)');
+                    invalidFiles.push(namaAman + ' (Ukuran ' + (file.size / 1024 / 1024).toFixed(2) + ' MB melebihi batas ' + maxSizeMB + ' MB)');
                 } else {
                     totalSelectedSize += file.size;
                     selectedFilesForUpload.push(file);
@@ -1017,9 +1120,9 @@
                         '<div class="d-flex align-items-center justify-content-between">' +
                         '<div class="d-flex align-items-center text-truncate" style="max-width: 60%;">' +
                         previewHtml +
-                        '<div class="text-truncate" title="' + file.name + '"><strong>' + file.name + '</strong></div>' +
+                        '<div class="text-truncate" title="' + namaAman + '"><strong>' + namaAman + '</strong></div>' +
                         '</div>' +
-                        '<div><span class="badge badge-info mr-2">' + ext.toUpperCase() + '</span><span class="text-muted" style="font-size: 12px;">' + sizeStr + '</span></div>' +
+                        '<div><span class="badge badge-info mr-2">' + (/^[a-z0-9]+$/.test(ext) ? ext.toUpperCase() : '?') + '</span><span class="text-muted" style="font-size: 12px;">' + sizeStr + '</span></div>' +
                         '</div>' +
                         '<div class="progress mt-2" style="height: 10px; display: none;" id="progress-container-' + validIndex + '">' +
                         '<div class="progress-bar progress-bar-striped progress-bar-animated" id="progress-bar-' + validIndex + '" role="progressbar" style="width: 0%;" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"></div>' +
@@ -1178,59 +1281,19 @@
                         $progressBar.removeClass('progress-bar-striped progress-bar-animated').addClass('bg-success');
                         $('#success-msg-' + i).show();
                         let savedFileName = response.file_name.replace('/media/', '');
-                        let savedExt = savedFileName.split('.').pop().toLowerCase();
-                        let isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'ico'].includes(savedExt);
-                        let baseUrl = '{{ url("media") }}/' + savedFileName;
-                        let rawSize = (typeof response.file_size !== 'undefined' && response.file_size !== null) ? response.file_size : (file.size || 0);
-                        let tag = response.tag || (typeof gmediaMd5 === 'function' ? gmediaMd5(String(rawSize)) : '');
-                        let tagParam = tag ? '&tag=' + tag : '';
-                        let previewUrl = baseUrl + (isImage && !['svg', 'ico'].includes(savedExt) ? '?size=small' + tagParam : '');
-                        let scheme = '{{ request()->getScheme() }}';
-                        let host = window.location.host;
-                        window.gmediaTags[savedFileName] = tag;
-
-                        let icon = 'fa-file';
-                        if (['pdf'].includes(savedExt)) icon = 'fa-file-pdf text-danger';
-                        else if (['doc', 'docx'].includes(savedExt)) icon = 'fa-file-word text-primary';
-                        else if (['xls', 'xlsx'].includes(savedExt)) icon = 'fa-file-excel text-success';
-                        else if (['zip', 'rar'].includes(savedExt)) icon = 'fa-file-archive text-warning';
-                        else if (['mp4', 'mkv', 'avi'].includes(savedExt)) icon = 'fa-file-video text-info';
-
-                        let viewBtn = '';
-                        let deleteBtn = '<button type="button" class="btn btn-sm btn-danger position-absolute btn-delete-media" data-media="' + savedFileName + '" style="top: 2px; left: 2px; z-index: 10; padding: 2px 6px; font-size: 11px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);" title="Hapus File"><i class="fa fa-trash"></i></button>';
-
-                        let mediaViewUrl = '{{ url("media") }}/' + savedFileName;
-                        if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'pdf', 'mp4', 'mkv', 'avi', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'ico'].includes(savedExt)) {
-                            viewBtn = '<button type="button" class="btn btn-sm btn-light position-absolute btn-view-media" data-media="' + mediaViewUrl + '" data-ext="' + savedExt + '" data-tag="' + tag + '" data-size="' + rawSize + '" style="top: 2px; right: 2px; z-index: 10; padding: 2px 6px; font-size: 11px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);" title="Preview"><i class="fa fa-eye"></i></button>';
-                        } else {
-                            viewBtn = '<a href="' + mediaViewUrl + '" download class="btn btn-sm btn-light position-absolute btn-download-media" style="top: 2px; right: 2px; z-index: 10; padding: 2px 6px; font-size: 11px; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,0.2);" title="Download File"><i class="fa fa-download"></i></a>';
-                        }
-
-                        let imgWrapper = $('<div class="card-img-top text-center bg-light d-flex align-items-center justify-content-center" style="height: 90px; overflow: hidden;"></div>');
-                        if (isImage) {
-                            let $img = $('<img>').attr('src', previewUrl).addClass('img-fluid').css({
-                                'object-fit': 'cover',
-                                'width': '100%',
-                                'height': '100%'
-                            }).attr('alt', savedFileName).attr('loading', 'lazy');
-                            imgWrapper.append($img);
-                        } else {
-                            imgWrapper.append('<i class="fa ' + icon + ' fa-3x"></i>');
-                        }
-
-                        let col = $('<div class="col-4 col-md-3 col-lg-2 mb-3 px-1 media-grid-col" data-ext="' + savedExt + '"></div>');
-                        let card = $('<div class="card h-100 border media-grid-item pointer position-relative" data-val="' + savedFileName + '" data-tag="' + tag + '" data-size="' + rawSize + '" onclick="selectMediaGridItem(this, event)"></div>');
-
-                        card.append(deleteBtn);
-                        if (viewBtn) card.append(viewBtn);
-                        card.append(imgWrapper);
-                        card.append('<div class="card-body p-1 text-center" style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px;"><span title="' + savedFileName + '">' + savedFileName + '</span><div style="font-size: 10px; color: #888; margin-top: 2px;"><span class="badge badge-info mr-1" style="font-size: 9px; padding: 2px 4px;">' + savedExt.toUpperCase() + '</span>Baru</div></div>');
-
-                        col.append(card);
+                        let col = buatKartuMedia({
+                            id: response.id,
+                            can_edit: /\.(jpe?g|png|webp)$/i.test(savedFileName),
+                            file_name: savedFileName,
+                            file_size: response.file_size || file.size,
+                            created_at: new Date().toISOString(),
+                            uploader: @json(auth()->user()?->name),
+                            disk: response.disk
+                        });
                         $('#global-media-empty').hide();
-                        $('#global-media-grid').prepend(col);
+                        $('#global-media-grid .gm-judul').after(col);
 
-                        lastUploadedCard = card;
+                        lastUploadedCard = col.children().first();
                     } else {
                         hasError = true;
                         $progressBar.removeClass('progress-bar-striped progress-bar-animated').addClass('bg-danger');
@@ -1324,14 +1387,15 @@
                     previewArea.css('max-width', '200px');
                 }
 
+                let posisi = currentFileWrapper; /* disisipkan berurutan sesuai urutan yang tampil */
                 vals.forEach(function (val) {
                     /* Add new hidden input */
-                    $('<input>').attr({
+                    posisi = $('<input>').attr({
                         type: 'hidden',
                         name: fieldName,
                         class: 'gmedia-hidden',
                         value: '/media/' + val
-                    }).insertAfter(currentFileWrapper);
+                    }).insertAfter(posisi);
 
                     let ext = val.split('.').pop().toLowerCase();
                     let isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'ico'].includes(ext);
@@ -1405,8 +1469,9 @@
         $('#globalMediaModal').on('hidden.bs.modal', function () {
             window.currentSummernoteObj = null;
             $('#global-library-select').val('');
-            $('.media-grid-item').removeClass('border-primary shadow selected-media').css('border-width', '1px');
+            $('.media-grid-item').removeClass('selected-media');
             $('#btn-use-selected-media').attr('disabled', 'disabled');
+            gmInfoTerpilih();
         });
 
         $(document).on('click', '.btn-remove-media', function (e) {
@@ -1485,7 +1550,15 @@
                     media: mediaName
                 }, function (res) {
                     if (res.status === 'success') {
-                        cardCol.fadeOut(300, function () { $(this).remove(); });
+                        cardCol.fadeOut(300, function () {
+                            let terpilih = $(this).find('.selected-media').length;
+                            $(this).remove();
+                            if (!terpilih) return;
+                            let sisa = $('.media-grid-item.selected-media').map(function () { return $(this).data('val'); }).get();
+                            $('#global-library-select').val(sisa.join(','));
+                            $('#btn-use-selected-media').prop('disabled', !sisa.length);
+                            gmInfoTerpilih();
+                        });
                         if (typeof updateDiskSpaceUI === 'function' && res.deleted_size) {
                             updateDiskSpaceUI(-res.deleted_size);
                         }
