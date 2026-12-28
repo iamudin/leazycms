@@ -84,6 +84,9 @@ class TenantRemover
             DB::table($tabel)->where('tenant_id', $id)->delete();
         }
         $this->hapusBilaBebas('tags', $id);
+        if (\Leazycms\Web\Support\PanelPush::siap()) {
+            DB::table(\Leazycms\Web\Support\PanelPush::TABEL)->where(fn ($q) => $q->where('tenant_id', $id)->orWhereIn('user_id', $milik('users')))->delete();
+        }
         DB::table('one_time_tokens')->where(fn ($q) => $q->where('tenant_id', $id)->orWhereIn('user_id', $milik('users')))->delete();
 
         return $this->hapusBilaBebas('users', $id);

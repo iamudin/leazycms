@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Leazycms\Web\Models\OneTimeToken;
 use Leazycms\Web\Support\LoginGuard;
 use Leazycms\Web\Support\LoginTheme;
+use Leazycms\Web\Support\SingleDevice;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
@@ -31,7 +32,9 @@ class LoginController extends Controller
             return redirect('/' . admin_path())->with('error', 'User tidak ditemukan atau tidak aktif.');
         }
 
+        SingleDevice::lepasYangLain($user);
         Auth::login($user);
+        SingleDevice::dibukaDari($request->query('d'));
         LoginGuard::rememberDevice($user);
         DB::table('one_time_tokens')->where('token', $token)->delete(); // Token hanya sekali pakai
 
@@ -181,7 +184,7 @@ class LoginController extends Controller
             return $this->failed($request, 'Kode keamanan tidak cocok. Silakan ketik kode yang baru.', 'captcha');
         }
 
-        if (Auth::attempt(array_merge(['username' => $request->username, 'password' => $request->password, 'host' => $request->getHost()], config('modules.multisite_enabled') ? ['tenant_id' => tenant()->id ?? null] : []), $request->remember ?? false)) {
+        if (Auth::attemptWhen(array_merge(['username' => $request->username, 'password' => $request->password, 'host' => $request->getHost()], config('modules.multisite_enabled') ? ['tenant_id' => tenant()->id ?? null] : []), fn ($user) => SingleDevice::lepasYangLain($user), $request->boolean('remember'))) {
             $request->session()->regenerate();
             $user = Auth::user();
 
@@ -299,6 +302,7 @@ class LoginController extends Controller
     public function logout(Request $request)
     {
         abort_if($request->isMethod('get'), 404);
+        rescue(fn () => \Leazycms\Web\Support\PanelPush::lepas($request));
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

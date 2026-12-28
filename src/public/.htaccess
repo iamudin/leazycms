@@ -1,3 +1,6 @@
+# Requests the server itself denies (.env, .git, ...): friendly not-found page instead of the built-in 403
+ErrorDocument 403 /tidak-ditemukan.html
+
 <IfModule mod_rewrite.c>
     <IfModule mod_negotiation.c>
         Options -MultiViews -Indexes
@@ -5,7 +8,6 @@
 
     RewriteEngine On
     Options -Indexes
-    ErrorDocument 403 /403.php
     # Handle Authorization Header
     RewriteCond %{HTTP:Authorization} .
     RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
@@ -14,8 +16,7 @@
     RewriteCond %{REQUEST_URI} (.+)/$
     RewriteRule ^ %1 [L,R=301]
 
-    # Send Requests To Front Controller...
-    RewriteCond %{REQUEST_FILENAME} !-d
+    # Send Requests To Front Controller (folders too, so the CMS shows its own 404 page instead of the server's 403)...
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteRule ^ index.php [L]
 </IfModule>

@@ -10,6 +10,10 @@ Route::controller(LoginController::class)->group(function ()  {
     Route::get(admin_path().'/login-latar/{nama}', 'latar')->where('nama', '[\w.-]+')->name('login.latar');
     Route::match(['post', 'get'], admin_path().'/logout',  'logout')->name('logout');
 });
+Route::controller(\Leazycms\Web\Http\Controllers\PushController::class)->group(function () {
+    Route::get(admin_path() . '/push-sw.js', 'pekerja')->name('push.pekerja');
+    Route::get(admin_path() . '/panel.webmanifest', 'manifest')->name('push.manifest');
+});
 if (config('modules.multisite_enabled')) {
     Route::controller(\Leazycms\Web\Http\Controllers\DemoController::class)->middleware('throttle:20,1')->group(function () {
         Route::get('coba-admin', 'index')->name('demo.masuk');

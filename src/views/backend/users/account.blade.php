@@ -36,7 +36,7 @@
             @csrf
             <input type="hidden" name="bagian" value="perangkat">
             <h2><i class="fa fa-laptop" style="color:#0f766e" aria-hidden="true"></i>Perangkat</h2>
-            <label class="tnt-pilih mb-3"><input type="checkbox" name="allow_multi_login" value="1" @checked(get_option('allow_multi_login') == '1')><span><b>Boleh masuk di beberapa perangkat</b><span class="tnt-redup">Berlaku untuk akun admin website ini. Bila mati, masuk di perangkat baru akan mengeluarkan perangkat lama.</span></span></label>
+            <label class="tnt-pilih mb-3"><input type="checkbox" name="allow_multi_login" value="1" @checked(get_option('allow_multi_login') == '1')><span><b>Boleh masuk di beberapa perangkat</b><span class="tnt-redup">Berlaku untuk semua akun di website ini. Bila mati, masuk di perangkat baru akan mengeluarkan perangkat lama.</span></span></label>
             <div class="usr-kanan"><button type="submit" class="tnt-tombol tnt-tombol--utama">Simpan</button></div>
         </form>
     @endif

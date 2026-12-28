@@ -1182,14 +1182,23 @@ if (!function_exists('isNotInSession')) {
                 ? response()->json(['message' => 'Akun ini diblokir.'], 401)
                 : to_route('login')->with('error', 'Akun ini diblokir. Hubungi pengelola situs.'));
         }
+        // Keluar dari dashboard pelanggan juga menutup panel yang dibuka dari sana, di perangkat yang sama
+        if (\Leazycms\Web\Support\SingleDevice::panelDitutup($request)) {
+            $request->session()->forget('panel_dari');
+            \Illuminate\Support\Facades\Auth::logoutCurrentDevice();
+            throw new \Illuminate\Http\Exceptions\HttpResponseException($request->expectsJson()
+                ? response()->json(['message' => 'Anda sudah keluar dari dashboard. Silakan masuk lagi.'], 401)
+                : to_route('login')->with('error', 'Anda sudah keluar dari dashboard. Silakan masuk lagi.'));
+        }
         // Akun demo dipakai banyak pengunjung sekaligus
-        if (\Leazycms\Web\Support\DemoMode::aktif() || get_option('allow_multi_login') == $user->isAdmin()) {
+        if (\Leazycms\Web\Support\DemoMode::aktif() || get_option('allow_multi_login') == '1') {
             return;
         }
-        if ($user && md5(md5($request->session()->id())) != $user?->active_session) {
+        if (md5(md5($request->session()->id())) != $user->active_session && !\Leazycms\Web\Support\SingleDevice::diingat($request, $user)) {
             // Dihentikan di sini supaya halaman admin tidak ikut diproses tanpa pengguna. Sesi di perangkat yang sah tidak disentuh.
             $pesan = 'Sesi Anda sudah berakhir atau akun ini dipakai masuk di perangkat lain. Silakan masuk lagi.';
-            \Illuminate\Support\Facades\Auth::logout();
+            // Bukan logout(): itu mengganti token "Ingat saya" milik perangkat yang sah
+            \Illuminate\Support\Facades\Auth::logoutCurrentDevice();
             throw new \Illuminate\Http\Exceptions\HttpResponseException($request->expectsJson()
                 ? response()->json(['message' => $pesan], 401)
                 : to_route('login')->with('error', $pesan));

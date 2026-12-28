@@ -30,6 +30,10 @@ Route::controller(NotificationController::class)->prefix('notifications')->name(
     Route::post('read-all', 'markAll')->name('read_all');
     Route::post('{notification}/read', 'mark')->name('read');
 });
+Route::controller(\Leazycms\Web\Http\Controllers\PushController::class)->prefix('push')->name('push.')->middleware(['auth', 'throttle:30,1'])->group(function () {
+    Route::post('/', 'simpan')->name('simpan');
+    Route::post('hapus', 'hapus')->name('hapus');
+});
 Route::get('comments', [CommentController::class, 'index'])->name('comments');
 Route::post('comments', [CommentController::class, 'tindak'])->name('comments.tindak');
 Route::post('comments/{comment}/balas', [CommentController::class, 'balas'])->name('comments.balas');

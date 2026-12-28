@@ -18,6 +18,11 @@ class Notification extends Model
         'url',
         'is_read'
     ];
+    protected static function booted(): void
+    {
+        static::created(fn (self $n) => \Leazycms\Web\Support\PanelPush::siarkan($n));
+    }
+
     public function notificationable()
     {
         return $this->morphTo();

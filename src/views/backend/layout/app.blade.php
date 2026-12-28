@@ -59,6 +59,7 @@
     <meta name="mobile-web-app-capable" content="yes">
     <link rel="apple-touch-icon" sizes="180x180" href="{{ get_option('icon') ?? noimage() }}">
     <meta name="theme-color" content="#009688">
+    <link rel="manifest" href="{{ route('push.manifest', [], false) }}">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <!-- Main CSS-->
     <link rel="stylesheet" type="text/css" href="{{ url('backend/css/main.css') }}">

@@ -18,6 +18,10 @@
                 </form>
             @endif
         </div>
+        <div class="push-baris" data-push hidden>
+            <span>Notifikasi di perangkat ini<small></small></span>
+            <button type="button" class="push-saklar" role="switch" aria-checked="false" aria-label="Notifikasi di perangkat ini"></button>
+        </div>
         <div class="notif-panel__isi">
             @forelse($notifItems as $r)
                 <a @if($r->opensInPanel()) wire:navigate @endif class="notif-panel__item" href="{{ route('notifreader', $r->id) }}">
@@ -99,3 +103,4 @@
         };
     })();
 </script>
+@include('cms::backend.layout.push')

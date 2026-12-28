@@ -290,6 +290,7 @@ class CmsServiceProvider extends ServiceProvider
 
     public function boot(Kernel $kernel)
     {
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Auth\Events\Login::class, [\Leazycms\Web\Support\SingleDevice::class, 'tandai']);
 
         Schema::defaultStringLength(191);
         load_default_module();
