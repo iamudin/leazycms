@@ -173,6 +173,7 @@
 </div>
 @push('scripts')
     @include('cms::backend.layout.js')
+    @include('cms::backend.layout.sorot')
     @include('cms::backend.layout.formulir')
     <script>
         $(function () {

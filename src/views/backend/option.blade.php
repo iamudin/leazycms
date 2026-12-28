@@ -762,4 +762,5 @@
 @endpush
 
 @include('cms::backend.layout.js')
+@include('cms::backend.layout.sorot')
 @endsection

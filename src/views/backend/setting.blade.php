@@ -188,6 +188,7 @@
 </div>
 @push('scripts')
     @include('cms::backend.layout.js')
+    @include('cms::backend.layout.sorot')
     @if($bisa)
         @include('cms::backend.layout.formulir')
         @include('cms::backend.setting.skrip')

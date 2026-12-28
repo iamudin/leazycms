@@ -873,7 +873,7 @@ class WebController extends Controller
 
         $post = Post::selectedColumn()->with(['user', 'category'])->whereHas('tags', function ($query) use ($slug) {
             $query->where('slug', $slug)->whereStatus('publish');
-        })->published()->latest('created_at')->paginate(per_halaman());
+        })->whereIn('type', $this->typesWithDetail())->published()->latest('created_at')->paginate(per_halaman());
 
         $data = array(
             'index' => $post,
@@ -884,6 +884,13 @@ class WebController extends Controller
         }
         return view('cms::layouts.master', $data);
     }
+    /**
+     * Tipe post yang boleh muncul di daftar umum (author, tag): modulnya publik dan punya halaman detail.
+     */
+    private function typesWithDetail(): array
+    {
+        return collect(get_module())->where('public', true)->where('web.detail', true)->pluck('name')->all();
+    }
     public function author(Request $request, $u = null)
     {
         if ($u) {
@@ -893,8 +900,9 @@ class WebController extends Controller
             }
             config(['modules.page_name' => 'Author: ' . $user->name]);
             $data = [
-                // Hanya post yang terbit (sebelumnya draft ikut tampil di halaman publik author).
-                'index' => $user->posts()->published()->with(['user', 'category'])->latest('created_at')->paginate(10)
+                // Hanya post yang terbit (sebelumnya draft ikut tampil di halaman publik author) dan punya halaman
+                // sendiri: judul kiriman form tertutup adalah nomor pelacakannya, jadi tidak boleh terdaftar di sini.
+                'index' => $user->posts()->whereIn('type', $this->typesWithDetail())->published()->with(['user', 'category'])->latest('created_at')->paginate(10)
             ];
             return view('cms::layouts.master', $data);
         } else {

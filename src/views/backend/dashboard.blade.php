@@ -169,6 +169,8 @@
       </div>
     </div>
 
+    @include('cms::backend.dashboard-kebutuhan', ['butuh' => \Leazycms\Web\Support\TemplateNeeds::periksa($saya)])
+
     @if(count($type))
       @php
         // Kotak terakhir melebar bila perlu, supaya barisnya tidak menyisakan kotak kosong

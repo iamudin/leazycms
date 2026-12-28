@@ -685,6 +685,12 @@ add_option('template', [
     ['${3:Gambar Beranda}', 'file', 'image/png,image/jpeg,image/webp'],
 ]);
 PHP],
+            ['Himbauan: isi pengaturan', 'add_requirement', 'Tampil di Dashboard sampai admin mengisi opsi yang dibutuhkan template.', <<<'PHP'
+add_requirement('${1:Nomor WhatsApp}', '${2:whatsapp}', '${3:Supaya tombol pesan muncul di setiap produk.}');
+PHP],
+            ['Himbauan: tambah konten', 'add_requirement_module', 'Tampil di Dashboard sampai jumlah konten yang terbit cukup.', <<<'PHP'
+add_requirement('${1:Berita}', ['module' => '${2:berita}', 'min' => 3], '${3:Supaya bagian berita di beranda terisi penuh.}');
+PHP],
             ['Halaman publik dari Controller', 'add_route', 'Alamat baru yang ditangani Controller.', <<<'PHP'
 add_route('public', [
     'name' => '${1:nama.route}',

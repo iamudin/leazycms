@@ -162,6 +162,7 @@
 </div>
 @push('scripts')
     @include('cms::backend.layout.js')
+    @include('cms::backend.layout.sorot')
     @if($bisa)
     @include('cms::backend.layout.formulir')
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>

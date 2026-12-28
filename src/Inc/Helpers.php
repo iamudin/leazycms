@@ -1677,6 +1677,27 @@ if (!function_exists('add_snippet')) {
         config(['modules.editor_snippets' => $groups]);
     }
 }
+if (!function_exists('add_requirement')) {
+    /**
+     * Himbau admin website mengisi data yang dibutuhkan template. Tulis di modules.blade.php, satu baris per kebutuhan.
+     * Himbauannya tampil di Dashboard dengan tombol menuju isiannya, lalu hilang sendiri setelah diisi.
+     *
+     * add_requirement(nama, yang dibutuhkan, gunanya);
+     *
+     * Satu opsi              add_requirement('Nomor WhatsApp', 'whatsapp', 'Supaya tombol pesan muncul di setiap produk.');
+     * Cukup salah satu       add_requirement('Nomor kontak', 'whatsapp|telepon', 'Supaya pengunjung bisa menghubungi Anda.');
+     * Harus semuanya         add_requirement('Jam buka', ['jam_buka', 'jam_tutup'], 'Supaya tanda buka atau tutup muncul.');
+     * Jumlah konten terbit   add_requirement('Produk', ['module' => 'katalog', 'min' => 4], 'Supaya etalase di beranda terisi penuh.');
+     * Pemeriksaan sendiri    add_requirement('Peta', ['check' => fn() => (bool) get_option('latitude'), 'url' => admin_url('profile')], 'Supaya peta muncul.');
+     *
+     * Opsi boleh dari Setting, Profile, atau add_option(). Bila templatenya juga dipasang di CMS versi lama,
+     * bungkus dengan if (function_exists('add_requirement')) { ... }
+     */
+    function add_requirement(string $name, string|array $needs, string $benefit = '')
+    {
+        \Leazycms\Web\Support\TemplateNeeds::daftarkan($name, $needs, $benefit);
+    }
+}
 if (!function_exists('no_cache_for_route')) {
     function no_cache_for_route(array $array)
     {
