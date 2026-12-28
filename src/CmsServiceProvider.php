@@ -301,6 +301,8 @@ class CmsServiceProvider extends ServiceProvider
         $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\PreviewTemplate::class);
         // Isi berkas dari editor template: baris kosong di awal menentukan nomor baris, di akhir milik berkasnya
         \Illuminate\Foundation\Http\Middleware\TrimStrings::except('file_src');
+        // Sebelum RateLimit, yang memindai isi berkas: berkas raksasa tidak perlu dibaca dulu
+        $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\BatasUnggah::class);
         $kernel->appendMiddlewareToGroup('web', RateLimit::class);
         if (config('modules.multisite_enabled')) {
             $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\DemoGuard::class);

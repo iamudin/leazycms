@@ -650,10 +650,6 @@ class MediaManagerController extends Controller implements HasMiddleware
                 $errors[] = 'File tidak valid atau rusak.';
                 continue;
             }
-            if ($besar = MediaQuota::terlaluBesar((int) $file->getSize())) {
-                $errors[] = $besar;
-                continue;
-            }
 
             // Validasi sisa kuota tenant per file
             if ($diskInfo && !$diskInfo['is_unmetered']) {

@@ -71,9 +71,6 @@ class MediaQuota
     /** Alasan penolakan bila berkas sebesar $bytes tidak muat, atau null bila boleh. */
     public static function reject(int $bytes): ?string
     {
-        if ($besar = self::terlaluBesar($bytes)) {
-            return $besar;
-        }
         if (!config('modules.multisite_enabled') || is_main_domain() || !app()->has('tenant') || !($tenant = tenant())) {
             return null;
         }

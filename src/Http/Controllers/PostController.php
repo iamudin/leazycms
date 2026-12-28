@@ -756,7 +756,7 @@ class PostController extends Controller implements HasMiddleware
                     }
                 }
             ],
-            'media' => $request->hasFile('media') ? 'nullable|file|mimetypes:image/jpeg,image/png,image/webp,image/gif|max:' . intdiv(\Leazycms\Web\Support\MediaQuota::maxBytes(), 1024) : 'nullable|string',
+            'media' => $request->hasFile('media') ? 'nullable|file|mimetypes:image/jpeg,image/png,image/webp,image/gif' : 'nullable|string',
             'content' => [
                 'nullable',
                 function ($attribute, $value, $fail) {
