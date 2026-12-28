@@ -1,4 +1,4 @@
-@extends('cms::backend.layout.app', ['title' => 'Setting › Template › Edit'])
+@extends('cms::backend.layout.app', ['title' => 'Pengaturan › Template › Edit'])
 @section('content')
     @include('cms::backend.tenants.style')
     @include('cms::backend.posts.style')

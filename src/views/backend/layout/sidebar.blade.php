@@ -30,6 +30,16 @@
         width: 100% !important;
     }
 
+    /* Penanda isian penting yang belum lengkap */
+    .menu-belum {
+        flex: none;
+        width: 9px;
+        height: 9px;
+        margin-left: 8px;
+        border-radius: 50%;
+        background: #f5b301;
+    }
+
     .sidebar-list-header {
         display: flex;
         align-items: center;
@@ -54,6 +64,13 @@
 
     .treeview-header-title {
         display: none;
+    }
+
+    /* Lebar ikon disamakan supaya tulisan submenu lurus */
+    .app-sidebar .treeview-item .icon {
+        flex: none;
+        width: 20px;
+        text-align: center;
     }
 
     /* =========================================================================
@@ -279,6 +296,27 @@
                     href="{{ route('panel.dashboard') }}"><i class="app-menu__icon fa fa-dashboard "></i>
                     <span class="app-menu__label">Dashboard</span></a>
             </li>
+            @if ($userprofile->isAdmin() && Route::has('profile'))
+                {{-- Dulu bernama "Profile" di dalam Pengaturan; kata lamanya tetap bisa dicari --}}
+                <li>
+                    <a wire:navigate class="app-menu__item {{ active_item('profile') }}" href="{{ route('profile') }}"
+                        data-cari-juga="Profile Profil Organisasi Logo Alamat Kontak WhatsApp Telepon Media Sosial Visi Misi"><i class="app-menu__icon fa fa-building "></i>
+                        <span class="app-menu__label">Identitas Website</span>@if (\Leazycms\Web\Support\TemplateNeeds::identitasKurang())<span class="menu-belum" data-identitas-kurang title="Nama, logo, alamat, atau kontak belum diisi"><span class="sr-only">belum lengkap</span></span>@endif</a>
+                </li>
+            @endif
+            @php
+                $opsiTemplate = array_filter(config('modules.config.option', []), fn($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);
+                $opsiUtama = \Leazycms\Web\Support\OptionField::utama();
+            @endphp
+            @if ($opsiUtama)
+                {{-- Dulu memakai nama templatenya dan berada di kelompok KELOLA; nama lamanya tetap bisa dicari --}}
+                <li>
+                    <a wire:navigate class="app-menu__item {{ Request::is(admin_path() . '/option/' . str($opsiUtama)->slug()) ? 'active' : '' }}"
+                        href="{{ route('option', str($opsiUtama)->slug()) }}"
+                        data-cari-juga="{{ str($opsiUtama)->headline() }} Tema Template Option Beranda Tulisan Foto"><i class="app-menu__icon fa fa-desktop "></i>
+                        <span class="app-menu__label">Tampilan Website</span></a>
+                </li>
+            @endif
             @php
                 $modulesForSidebar = collect(get_module())->sortBy('position');
                 if (config('modules.multisite_enabled')) {
@@ -301,29 +339,53 @@
                 // Bagian yang ada di semua website dikumpulkan dalam satu menu; sisanya modul konten
                 $alamatAdmin = admin_path();
                 $kelolaSitus = $modulesForSidebar->whereIn('name', ['menu', 'page', 'banner'])
-                    ->sortBy(fn($m) => array_search($m->name, ['menu', 'page', 'banner']))
+                    ->sortBy(fn($m) => array_search($m->name, ['page', 'menu', 'banner']))
                     ->filter(fn($m) => Route::has($m->name))
-                    ->map(fn($m) => [$m->name === 'menu' ? 'Menu Navigasi' : (string) str($m->title)->title()->limit(20), $m->icon, route($m->name), (bool) active_item($m->name)])
+                    ->map(fn($m) => [$m->name === 'menu' ? 'Menu Navigasi' : (string) str($m->title)->title()->limit(20), $m->icon, route($m->name), (bool) active_item($m->name), ''])
                     ->values();
                 if ($userprofile->isAdmin()) {
                     foreach ([
-                        ['Media Manager', 'fa-picture-o', 'media-manager'],
+                        ['Foto dan Berkas', 'fa-picture-o', 'media-manager', 'Media Manager Gambar Dokumen Unggah Upload'],
                         ['Komentar', 'fa-comments', 'comments'],
                         ['Polling', 'fa-poll', 'polling'],
                         ['Tags', 'fa-hashtag', 'tags'],
-                    ] as [$nama, $ikon, $alamat]) {
-                        $kelolaSitus->push([$nama, $ikon, admin_url($alamat), Request::is($alamatAdmin . '/' . $alamat, $alamatAdmin . '/' . $alamat . '/*')]);
+                    ] as $m) {
+                        [$nama, $ikon, $alamat] = $m;
+                        $kelolaSitus->push([$nama, $ikon, admin_url($alamat), Request::is($alamatAdmin . '/' . $alamat, $alamatAdmin . '/' . $alamat . '/*'), $m[3] ?? '']);
                     }
                 }
                 $modulesForSidebar = $modulesForSidebar->whereNotIn('name', ['menu', 'page', 'banner']);
-                $opsiTemplate = array_filter(config('modules.config.option', []), fn($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);
+                unset($opsiTemplate[$opsiUtama]);
             @endphp
-            @if ($modulesForSidebar->isNotEmpty())
-            <li class="sidebar-list-header" title="Publikasi">
-                <i class="fa fa-globe" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; PUBLIKASI</span>
-            </li>
+            @if ($kelolaSitus->isNotEmpty())
+                <li class="treeview {{ $kelolaSitus->contains(fn($m) => $m[3]) ? 'is-expanded' : '' }}">
+                    <a title="Halaman, menu, foto, komentar, dan lainnya" class="app-menu__item" href="#" data-toggle="treeview"><i
+                            class="app-menu__icon fa fa-th-large"></i><span class="app-menu__label">Kelola Website</span><i
+                            class="treeview-indicator fa fa-chevron-right"></i></a>
+                    <ul class="treeview-menu">
+                        <li class="treeview-header-title">Kelola Website</li>
+                        @foreach ($kelolaSitus as [$nama, $ikon, $tautan, $aktif, $cariJuga])
+                            <li>
+                                <a wire:navigate class="treeview-item {{ $aktif ? 'active' : '' }}" href="{{ $tautan }}" @if ($cariJuga) data-cari-juga="{{ $cariJuga }}" @endif><i
+                                        class="icon fa {{ $ikon }}"></i> {{ $nama }}</a>
+                            </li>
+                        @endforeach
+                    </ul>
+                </li>
             @endif
-            @foreach ($modulesForSidebar as $row)
+            @foreach ($opsiTemplate as $k => $row)
+                <li>
+                    <a wire:navigate
+                        class="app-menu__item {{ Request::is(admin_path() . '/option/' . str($k)->slug()) ? 'active' : '' }}"
+                        href="{{ route('option', str($k)->slug()) }}"><i class="app-menu__icon fa fa-list-alt "></i>
+                        <span class="app-menu__label">{{ str($k)->headline()->limit(25) }}</span></a>
+                </li>
+            @endforeach
+            @foreach (\Leazycms\Web\Support\MenuGroups::susun($modulesForSidebar) as $kelompok)
+            <li class="sidebar-list-header" title="{{ $kelompok['title'] }}">
+                <i class="fa {{ $kelompok['icon'] }}" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; {{ mb_strtoupper($kelompok['title']) }}</span>
+            </li>
+            @foreach ($kelompok['isi'] as $row)
                 <li class="treeview {{ active_item($row->name) ? 'is-expanded' : '' }}">
                     <a title="{{ $row->description }}" class="app-menu__item" href="#" data-toggle="treeview"><i
                             class="app-menu__icon fa {{ $row->icon }}"></i><span
@@ -362,34 +424,6 @@
                     </ul>
                 </li>
             @endforeach
-            @if ($kelolaSitus->isNotEmpty() || $opsiTemplate)
-                <li class="sidebar-list-header" title="Kelola">
-                    <i class="fa fa-archive" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; KELOLA</span>
-                </li>
-            @endif
-            @if ($kelolaSitus->isNotEmpty())
-                <li class="treeview {{ $kelolaSitus->contains(fn($m) => $m[3]) ? 'is-expanded' : '' }}">
-                    <a title="Menu, halaman, media, komentar, dan lainnya" class="app-menu__item" href="#" data-toggle="treeview"><i
-                            class="app-menu__icon fa fa-th-large"></i><span class="app-menu__label">Kelola Website</span><i
-                            class="treeview-indicator fa fa-chevron-right"></i></a>
-                    <ul class="treeview-menu">
-                        <li class="treeview-header-title">Kelola Website</li>
-                        @foreach ($kelolaSitus as [$nama, $ikon, $tautan, $aktif])
-                            <li>
-                                <a wire:navigate class="treeview-item {{ $aktif ? 'active' : '' }}" href="{{ $tautan }}"><i
-                                        class="icon fa {{ $ikon }}"></i> {{ $nama }}</a>
-                            </li>
-                        @endforeach
-                    </ul>
-                </li>
-            @endif
-            @foreach ($opsiTemplate as $k => $row)
-                <li>
-                    <a wire:navigate
-                        class="app-menu__item {{ Request::is(admin_path() . '/option/' . str($k)->slug()) ? 'active' : '' }}"
-                        href="{{ route('option', str($k)->slug()) }}"><i class="app-menu__icon fa fa-list-alt "></i>
-                        <span class="app-menu__label">{{ str($k)->headline()->limit(25) }}</span></a>
-                </li>
             @endforeach
             @if (Auth::user()->isAdmin())
                 @if ($custom = config('modules.custom_menu'))
@@ -430,7 +464,7 @@
                     @if (count($standaloneMenus) > 0 || count($groupedPlugins) > 0)
                         <li class="sidebar-list-header" title="Plugin">
                             <i class="fa fa-puzzle-piece" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp;
-                                Plugin</span>
+                                PLUGIN</span>
                         </li>
 
                         @foreach ($standaloneMenus as $cs)
@@ -473,7 +507,7 @@
             @endif
             @if (Auth::user()->isAdmin())
                 <li class="sidebar-list-header" title="Administrator">
-                    <i class="fa fa-lock" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; Administrator</span>
+                    <i class="fa fa-lock" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; ADMINISTRATOR</span>
                 </li>
                 {{-- <li title="Webmail">
                     <a class="app-menu__item {{ active_item(['email']) }}" href="{{ route('email.index') }}"><i
@@ -481,7 +515,7 @@
                         <span class="app-menu__label">Webmail</span></a>
                 </li> --}}
                 <li
-                    class="treeview {{ active_item(['setting', 'appearance', 'cache', 'profile', 'plugins']) ? 'is-expanded' : '' }}">
+                    class="treeview {{ active_item(['setting', 'appearance', 'cache', 'plugins']) ? 'is-expanded' : '' }}">
                     <a class="app-menu__item" href="#" data-toggle="treeview"><i class="app-menu__icon fa fa-gear "></i><span
                             class="app-menu__label">Pengaturan</span><i class="treeview-indicator fa fa-chevron-right"></i>
                     </a>
@@ -489,18 +523,13 @@
                     <ul class="treeview-menu">
                         <li class="treeview-header-title">Pengaturan</li>
                         <li>
-                            <a wire:navigate class="treeview-item {{ active_item('profile') }}"
-                                href="{{ Route::has('profile') ? route('profile') : '#' }}"><i class="icon fa fa-building "></i>
-                                Profile </a>
+                            <a wire:navigate class="treeview-item {{ active_item('setting') }}" href="{{ route('setting') }}"><i
+                                    class="icon fa fa-sliders "></i> Umum</a>
                         </li>
 
                         <li>
                             <a wire:navigate class="treeview-item {{ active_item('appearance') }}"
                                 href="{{ route('appearance') }}"><i class="icon fa fa-brush "></i> Template</a>
-                        </li>
-                        <li>
-                            <a wire:navigate class="treeview-item {{ active_item('setting') }}" href="{{ route('setting') }}"><i
-                                    class="icon fa fa-globe "></i> Website</a>
                         </li>
                         @if (is_main_domain())
                             <li>

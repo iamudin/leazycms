@@ -150,10 +150,10 @@
                 var alamat = a.getAttribute('href');
                 if (!alamat || alamat === '#' || alamat.indexOf('javascript:') === 0 || ada[a.href]) { return; }
                 var induk = a.closest('.treeview'), label = induk && induk.querySelector('.app-menu__label');
-                var item = { judul: polos(a.textContent), ket: label ? polos(label.textContent) : '', url: a.href, spa: a.hasAttribute('wire:navigate') };
+                var item = { judul: polos((a.querySelector('.app-menu__label') || a).textContent), ket: label ? polos(label.textContent) : '', url: a.href, spa: a.hasAttribute('wire:navigate') };
                 var ikon = a.querySelector('i');
                 item.ikon = ikon ? (ikon.className.match(/fa-[\w-]+/g) || []).join(' ') : 'fa-angle-right';
-                var teks = (item.judul + ' ' + item.ket).toLowerCase();
+                var teks = (item.judul + ' ' + item.ket + ' ' + (a.dataset.cariJuga || '')).toLowerCase();
                 if (!item.judul || !kata.every(function (k) { return teks.indexOf(k) > -1; })) { return; }
                 ada[a.href] = 1;
                 item.awal = item.judul.toLowerCase().indexOf(kata[0]) > -1 ? 0 : 1;

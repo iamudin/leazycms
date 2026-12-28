@@ -253,7 +253,7 @@ return [
             'title' => 'Halaman',
             'description' => 'Menu Untuk Mengelola Halaman',
             'parent' => false,
-            'icon' => 'fa-file-code',
+            'icon' => 'fa-file-text',
             'route' => ['index', 'create', 'show', 'update', 'delete'],
             'datatable' => [
                 'custom_column' => false,
@@ -861,7 +861,7 @@ return [
             'title' => 'Banner',
             'description' => 'Menu Untuk Melihat Banner',
             'parent' => false,
-            'icon' => 'fa-image',
+            'icon' => 'fa-flag',
             'route' => ['index', 'create', 'show', 'update', 'delete'],
             'datatable' => [
                 'custom_column' => false,

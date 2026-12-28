@@ -1,4 +1,4 @@
-@extends('cms::backend.layout.app', ['title' => 'Setting › Website'])
+@extends('cms::backend.layout.app', ['title' => 'Pengaturan › Umum'])
 @section('content')
 @include('cms::backend.users.bersama')
 @include('cms::backend.posts.style')
@@ -13,7 +13,7 @@
     $faviconBoleh = $utama || ($multi && !get_option('favicon_for_all'));
     $favicon = $gambar('favicon') ?: (is_file(public_path('favicon.ico')) ? url('favicon.ico') . '?v=' . filemtime(public_path('favicon.ico')) : null);
     $bagian = array_filter([
-        'umum' => ['Umum', 'fa-id-card-o', '#2563eb', 'Nama, logo, dan identitas website'],
+        'umum' => ['Umum', 'fa-id-card-o', '#2563eb', 'Nama website, logo, dan jumlah konten per halaman'],
         'seo' => ['Pencarian Google', 'fa-search', '#15803d', 'Cara website tampil di mesin pencari'],
         'fitur' => ['Tampilan dan fitur', 'fa-magic', '#7c3aed', 'Tombol dan fitur yang dilihat pengunjung'],
         'login' => !($multi && env('LOGIN_FORM_REDIRECT_TO')) && !\Leazycms\Web\Support\LoginTheme::ikutUtama() ? ['Halaman login', 'fa-sign-in', '#be185d', 'Tata letak, latar, dan warna halaman masuk'] : null,
@@ -28,7 +28,7 @@
 @endphp
 @include('cms::backend.setting.gaya')
 <div class="tnt pos usr set">
-    <div class="tnt-atas"><div class="pos-kepala set-kepala"><i class="fa fa-gear" aria-hidden="true"></i><div><h1>Setting Website</h1><div class="tnt-redup">{{ request()->getHost() }}</div></div></div></div>
+    <div class="tnt-atas"><div class="pos-kepala set-kepala"><i class="fa fa-gear" aria-hidden="true"></i><div><h1>Pengaturan Umum</h1><div class="tnt-redup">{{ request()->getHost() }}</div></div></div></div>
     @include('cms::backend.layout.error')
     @if(!$bisa)
         <div class="tnt-kotak tnt-kosong"><i class="fa fa-lock" style="font-size:34px;color:#a9b6c6" aria-hidden="true"></i><p class="mt-3 mb-0">Pengaturan terkunci karena cache pengaturan sedang menyala. Matikan di bawah ini untuk mengubahnya.</p></div>
@@ -85,7 +85,6 @@
 
             <section class="tnt-bagian" id="set-fitur"><h2>{{ $bagian['fitur'][0] }}</h2><p class="tnt-redup">{{ $bagian['fitur'][3] }}</p>
                 <div class="set-daftar">
-                    @include('cms::backend.setting.saklar', ['nama' => 'float_btn_whatsapp', 'label' => 'Tombol WhatsApp melayang', 'bantuan' => get_option('whatsapp') ? 'Tombol chat di pojok layar, memakai nomor dari halaman Profile.' : 'Isi dulu nomor WhatsApp di halaman Profile supaya tombolnya muncul.', 'aktif' => $ya('float_btn_whatsapp')])
                     @include('cms::backend.setting.saklar', ['nama' => 'top_button', 'label' => 'Tombol kembali ke atas', 'bantuan' => 'Muncul saat pengunjung menggulir halaman.', 'aktif' => $ya('top_button')])
                     @include('cms::backend.setting.saklar', ['nama' => 'accessibility_widget', 'label' => 'Tombol aksesibilitas', 'bantuan' => 'Pengunjung bisa mengatur ukuran teks, kontras, dan pembaca suara.', 'aktif' => $ya('accessibility_widget')])
                     @include('cms::backend.setting.saklar', ['nama' => 'disable_search', 'label' => 'Matikan pencarian di website', 'bantuan' => 'Pengunjung tidak bisa mencari konten, dan halaman pencarian tidak ditemukan (404).', 'aktif' => $ya('disable_search')])

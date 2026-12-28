@@ -1,7 +1,7 @@
 {{-- Pengaturan cache, hanya untuk website tunggal. Tiap sakelar langsung berlaku, terpisah dari tombol Simpan pengaturan. --}}
 @php
     $cacheAda = [
-        'cache_config' => ['Cache pengaturan', 'fa-gear', '#2563eb', 'Pengaturan dibaca dari satu berkas jadi, jadi website lebih ringan. Selama menyala, halaman Setting dan Profile terkunci.', app()->configurationIsCached()],
+        'cache_config' => ['Cache pengaturan', 'fa-gear', '#2563eb', 'Pengaturan dibaca dari satu berkas jadi, jadi website lebih ringan. Selama menyala, Pengaturan Umum dan Identitas Website terkunci.', app()->configurationIsCached()],
         'cache_route' => ['Cache alamat halaman', 'fa-link', '#7c3aed', 'Daftar alamat halaman tidak disusun ulang tiap kunjungan. Selama menyala, alamat login tidak bisa diganti.', app()->routesAreCached()],
     ];
 @endphp
@@ -33,7 +33,7 @@
             i.addEventListener('change', function () {
                 var nyala = i.checked, balik = function () { i.checked = !nyala; }, isi = {}, tanda = document.querySelector('.set-belum');
                 if (sibuk) return balik();
-                var teks = i.dataset.cache === 'cache_config' ? (nyala ? 'Halaman Setting dan Profile akan terkunci sampai cache ini dimatikan.' : 'Halaman Setting dan Profile bisa diubah lagi.') : (nyala ? 'Alamat login tidak bisa diganti sampai cache ini dimatikan.' : 'Alamat login bisa diganti lagi.');
+                var teks = i.dataset.cache === 'cache_config' ? (nyala ? 'Pengaturan Umum dan Identitas Website akan terkunci sampai cache ini dimatikan.' : 'Pengaturan Umum dan Identitas Website bisa diubah lagi.') : (nyala ? 'Alamat login tidak bisa diganti sampai cache ini dimatikan.' : 'Alamat login bisa diganti lagi.');
                 if (tanda && !tanda.hidden) teks += ' Perubahan lain yang belum disimpan akan hilang.';
                 tanya((nyala ? 'Nyalakan ' : 'Matikan ') + i.dataset.judul.toLowerCase() + '?', teks, nyala ? 'Ya, nyalakan' : 'Ya, matikan', function () {
                     sibuk = i.disabled = true;

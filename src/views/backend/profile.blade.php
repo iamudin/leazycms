@@ -1,4 +1,4 @@
-@extends('cms::backend.layout.app', ['title' => 'Setting › Profile'])
+@extends('cms::backend.layout.app', ['title' => 'Identitas Website'])
 @section('content')
 @include('cms::backend.users.bersama')
 @include('cms::backend.posts.style')
@@ -9,7 +9,7 @@
     // Baris baru tersimpan sebagai <br>; dikembalikan jadi satu baris baru supaya tidak bertambah tiap disimpan
     $teks = fn ($k) => html_entity_decode(strip_tags(preg_replace('/<br\s*\/?>\r?\n?/i', "\n", (string) get_option($k))));
     $bagian = [
-        'identitas' => ['Identitas', 'fa-id-card-o', '#2563eb', 'Nama, logo, dan jam kerja organisasi Anda'],
+        'identitas' => ['Nama dan logo', 'fa-id-card-o', '#2563eb', 'Nama, logo, keterangan, dan jam kerja'],
         'visi' => ['Visi dan misi', 'fa-bullseye', '#7c3aed', 'Tujuan organisasi yang tampil di halaman profil'],
         'alamat' => ['Alamat dan peta', 'fa-map-marker', '#b42318', 'Supaya pengunjung mudah menemukan lokasi Anda'],
         'kontak' => ['Kontak', 'fa-phone', '#15803d', 'Cara pengunjung menghubungi Anda'],
@@ -61,17 +61,17 @@
 @endpush
 <div class="tnt pos usr set prf">
     <div class="tnt-atas">
-        <div class="pos-kepala set-kepala"><i class="fa fa-building-o" aria-hidden="true"></i><div><h1>Profile</h1><div class="tnt-redup">Identitas organisasi yang dipakai di seluruh website</div></div></div>
-        @if($bisa)<div class="prf-lengkap" id="prf-lengkap" data-penting='@json($penting)'><div><span>Kelengkapan profil</span><span data-persen></span></div><div class="tnt-meter"><span style="width:0"></span></div><div class="tnt-redup" data-kurang></div></div>@endif
+        <div class="pos-kepala set-kepala"><i class="fa fa-building-o" aria-hidden="true"></i><div><h1>Identitas Website</h1><div class="tnt-redup">Nama, logo, alamat, dan kontak yang tampil di seluruh website</div></div></div>
+        @if($bisa)<div class="prf-lengkap" id="prf-lengkap" data-penting='@json($penting)'><div><span>Kelengkapan data</span><span data-persen></span></div><div class="tnt-meter"><span style="width:0"></span></div><div class="tnt-redup" data-kurang></div></div>@endif
     </div>
     @include('cms::backend.layout.error')
     @if(!$bisa)
-        <div class="tnt-kotak tnt-kosong"><i class="fa fa-lock" style="font-size:34px;color:#a9b6c6" aria-hidden="true"></i><p class="mt-3">Profile terkunci karena cache pengaturan sedang menyala.</p><a wire:navigate href="{{ route('setting') }}#cache" class="tnt-tombol tnt-tombol--utama">Buka pengaturan cache</a></div>
+        <div class="tnt-kotak tnt-kosong"><i class="fa fa-lock" style="font-size:34px;color:#a9b6c6" aria-hidden="true"></i><p class="mt-3">Identitas website terkunci karena cache pengaturan sedang menyala.</p><a wire:navigate href="{{ route('setting') }}#cache" class="tnt-tombol tnt-tombol--utama">Buka pengaturan cache</a></div>
     @else
     <form method="POST" action="{{ route('profile') }}" class="tnt-atur" id="form-profil" enctype="multipart/form-data">
         @csrf
         @method('PUT')
-        <nav class="tnt-nav" aria-label="Bagian profile">
+        <nav class="tnt-nav" aria-label="Bagian identitas website">
             @foreach($bagian as $k => [$n, $ikon, $warna])<button type="button" data-bagian="{{ $k }}" class="{{ $loop->first ? 'kini' : '' }}"><i class="fa {{ $ikon }}" style="color:{{ $warna }}" aria-hidden="true"></i>{{ $n }}</button>@endforeach
         </nav>
         <div class="tnt-kotak">
@@ -118,14 +118,15 @@
                 <div class="tnt-dua">
                     @include('cms::backend.setting.isian', ['nama' => 'email', 'label' => 'Email resmi', 'jenis' => 'email', 'lambang' => 'fa fa-envelope', 'tinta' => '#2563eb', 'contoh' => 'nama@organisasi.go.id'])
                     @include('cms::backend.setting.isian', ['nama' => 'telepon', 'label' => 'Nomor telepon', 'jenis' => 'tel', 'lambang' => 'fa fa-phone', 'tinta' => '#475569', 'contoh' => '0766 123456'])
-                    <div>@include('cms::backend.setting.isian', ['nama' => 'whatsapp', 'label' => 'WhatsApp', 'jenis' => 'tel', 'lambang' => 'fa fa-whatsapp', 'tinta' => '#15803d', 'contoh' => '081234567890', 'bantuan' => 'Dipakai juga untuk tombol WhatsApp melayang di website.'])<a href="#" id="prf-wa" class="tnt-tombol mb-3" target="_blank" rel="noopener" hidden><i class="fa fa-external-link" aria-hidden="true"></i> Coba buka chat</a></div>
+                    <div>@include('cms::backend.setting.isian', ['nama' => 'whatsapp', 'label' => 'WhatsApp', 'jenis' => 'tel', 'lambang' => 'fa fa-whatsapp', 'tinta' => '#15803d', 'contoh' => '081234567890'])<a href="#" id="prf-wa" class="tnt-tombol mb-3" target="_blank" rel="noopener" hidden><i class="fa fa-external-link" aria-hidden="true"></i> Coba buka chat</a></div>
                 </div>
+                <div class="tnt-kolom prf-melayang"><input type="hidden" name="float_btn_whatsapp" value="N"><div class="set-daftar">@include('cms::backend.setting.saklar', ['nama' => 'float_btn_whatsapp', 'nilai' => 'Y', 'label' => 'Tampilkan tombol WhatsApp melayang', 'bantuan' => 'Tombol chat di pojok layar website.', 'aktif' => get_option('float_btn_whatsapp', 'N') === 'Y'])</div></div>
             </section>
 
             <section class="tnt-bagian" id="set-medsos"><h2>{{ $bagian['medsos'][0] }}</h2><p class="tnt-redup">{{ $bagian['medsos'][3] }}. Cukup tulis nama akunnya, misalnya @namaorganisasi.</p>
                 <div class="tnt-dua">
                     @foreach(['facebook' => ['Facebook', '#1877f2', 'https://facebook.com/'], 'instagram' => ['Instagram', '#d62976', 'https://instagram.com/'], 'twitter' => ['X (Twitter)', '#0f172a', 'https://x.com/'], 'youtube' => ['YouTube', '#dc2626', 'https://youtube.com/@']] as $k => [$n, $w, $dasar])
-                        <div class="prf-akun" data-dasar="{{ $dasar }}">@include('cms::backend.setting.isian', ['nama' => $k, 'label' => $n, 'lambang' => 'fa fa-' . $k, 'tinta' => $w, 'contoh' => $dasar . 'namaorganisasi'])</div>
+                        <div class="prf-akun" data-dasar="{{ $dasar }}">@include('cms::backend.setting.isian', ['nama' => $k, 'label' => $n, 'lambang' => 'fa fa-' . ($k === 'twitter' ? 'x-twitter' : $k), 'tinta' => $w, 'contoh' => $dasar . 'namaorganisasi'])</div>
                     @endforeach
                 </div>
             </section>
@@ -155,7 +156,7 @@
                 </div>
             </section>
 
-            <div class="tnt-simpan"><span class="set-belum" hidden><i class="fa fa-circle" style="font-size:9px" aria-hidden="true"></i> Ada perubahan yang belum disimpan</span><button type="submit" class="tnt-tombol tnt-tombol--utama" title="Ctrl+S"><i class="fa fa-check" aria-hidden="true"></i> Simpan profile</button></div>
+            <div class="tnt-simpan"><span class="set-belum" hidden><i class="fa fa-circle" style="font-size:9px" aria-hidden="true"></i> Ada perubahan yang belum disimpan</span><button type="submit" class="tnt-tombol tnt-tombol--utama" title="Ctrl+S"><i class="fa fa-check" aria-hidden="true"></i> Simpan</button></div>
         </div>
     </form>
     @endif
@@ -172,9 +173,9 @@
         $(function () {
             var form = document.getElementById('form-profil');
             var alat = LzFormulir(form, {
-                pesan: 'Profile disimpan.',
+                pesan: 'Identitas website disimpan.',
                 bagian: function (nama) { if (nama === 'alamat') form.dispatchEvent(new Event('peta-tampil')); },
-                tersimpan: function () { alat.segarkan().done(hitung); }
+                tersimpan: function () { alat.segarkan().done(function () { hitung(); penanda(); }); }
             });
             if (!alat) return;
             var isian = function (n) { return form.elements[n]; };
@@ -190,6 +191,11 @@
                 kotak.querySelector('[data-persen]').textContent = persen + '%';
                 kotak.querySelector('.tnt-meter span').style.width = persen + '%';
                 kotak.querySelector('[data-kurang]').innerHTML = kurang.length ? 'Belum diisi: ' + kurang.slice(0, 3).map(function (p) { return '<button type="button" class="tnt-tautan" data-ke="' + p[2] + '" data-isian="' + p[0].split(',')[0] + '">' + p[1] + '</button>'; }).join(', ') + (kurang.length > 3 ? ', dan ' + (kurang.length - 3) + ' lainnya' : '') : 'Semua data penting sudah terisi.';
+            }
+            /* Titik kuning di menu ikut hilang begitu data pentingnya tersimpan */
+            function penanda() {
+                var titik = document.querySelector('[data-identitas-kurang]');
+                if (titik && @json(\Leazycms\Web\Support\TemplateNeeds::IDENTITAS_PENTING).every(terisi)) titik.remove();
             }
             kotak.addEventListener('click', function (e) {
                 var b = e.target.closest('[data-ke]');
@@ -217,6 +223,7 @@
                 var n = isian('whatsapp').value.replace(/\D/g, '').replace(/^0/, '62');
                 wa.hidden = n.length < 9;
                 wa.href = 'https://wa.me/' + n;
+                form.querySelector('.prf-melayang small').textContent = n ? 'Tombol chat di pojok layar website.' : 'Isi dulu nomor WhatsApp supaya tombolnya muncul.';
             };
             isian('whatsapp').addEventListener('input', tautanWa);
             tautanWa();

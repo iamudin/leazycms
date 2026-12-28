@@ -1,4 +1,4 @@
-@extends('cms::backend.layout.app', ['title' => 'Media Manager'])
+@extends('cms::backend.layout.app', ['title' => 'Foto dan Berkas'])
 
 @section('content')
     <style>
@@ -716,7 +716,7 @@
             <div class="d-flex justify-content-between align-items-center flex-wrap" style="gap: 12px;">
                 <div>
                     <h3 class="mm-header-title mb-1">
-                        <i class="fa fa-picture-o text-primary mr-2"></i> Media Manager
+                        <i class="fa fa-picture-o text-primary mr-2"></i> Foto dan Berkas
                     </h3>
                     <p class="text-muted mb-0" style="font-size: 13px;">
                         Kelola seluruh media gambar, dokumen, dan berkas dengan tampilan kotak atau daftar, pengelompokan ekstensi,

@@ -43,7 +43,7 @@
     <div class="tnt-kotak blk-info">
         <i class="fa {{ $otomatis ? 'fa-shield' : 'fa-exclamation-triangle' }}" style="color:{{ $otomatis ? '#15803d' : '#b45309' }}" aria-hidden="true"></i>
         <div><b>Pemblokiran otomatis {{ $otomatis ? 'menyala' : 'mati' }}</b><div class="tnt-redup">{{ $otomatis ? 'Pengunjung yang berulang kali membuka alamat berisi kata terlarang diblokir sendiri oleh sistem.' : 'Saat ini hanya alamat di daftar ini yang ditolak. Serangan baru tidak diblokir otomatis.' }}</div></div>
-        <a wire:navigate href="{{ route('setting') }}#keamanan" class="tnt-tombol"><i class="fa fa-gear" aria-hidden="true"></i> Atur di Setting</a>
+        <a wire:navigate href="{{ route('setting') }}#keamanan" class="tnt-tombol"><i class="fa fa-gear" aria-hidden="true"></i> Atur di Pengaturan</a>
     </div>
     <section class="tnt-kotak blk-tambah" id="blk-tambah" hidden>
         <h2>Blokir alamat IP</h2>

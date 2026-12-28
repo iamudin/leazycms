@@ -11,7 +11,7 @@
     $simpanan = get_option($kunci);
     $isiKini = $simpanan !== null && $simpanan !== '' ? $simpanan : $bawaan;
     $isiKini = is_scalar($isiKini) ? $isiKini : '';
-    $sebut = (string) str($field[0] ?? '')->headline();
+    $sebut = \Leazycms\Web\Support\OptionField::label((string) ($field[0] ?? ''));
     $tolong = $rinci['helper'] ?? null;
 @endphp
 @if($jenisIsi === 'toggle')

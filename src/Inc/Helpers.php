@@ -1690,12 +1690,34 @@ if (!function_exists('add_requirement')) {
      * Jumlah konten terbit   add_requirement('Produk', ['module' => 'katalog', 'min' => 4], 'Supaya etalase di beranda terisi penuh.');
      * Pemeriksaan sendiri    add_requirement('Peta', ['check' => fn() => (bool) get_option('latitude'), 'url' => admin_url('profile')], 'Supaya peta muncul.');
      *
-     * Opsi boleh dari Setting, Profile, atau add_option(). Bila templatenya juga dipasang di CMS versi lama,
+     * Opsi boleh dari Identitas Website, Pengaturan Umum, atau add_option(). Bila templatenya juga dipasang di CMS versi lama,
      * bungkus dengan if (function_exists('add_requirement')) { ... }
      */
     function add_requirement(string $name, string|array $needs, string $benefit = '')
     {
         \Leazycms\Web\Support\TemplateNeeds::daftarkan($name, $needs, $benefit);
+    }
+}
+if (!function_exists('add_menu_group')) {
+    /**
+     * Buat kelompok menu sendiri di sidebar panel. Tulis di modules.blade.php, lalu pilih dari modulnya dengan kunci 'group'.
+     *
+     * add_menu_group('akademik', 'Akademik', 'fa-graduation-cap', 2);
+     * add_module(['name' => 'jadwal-ujian', 'group' => 'akademik', ...]);
+     *
+     * Kelompok bawaan: 'masuk' (Dari Pengunjung, posisi 1) dan 'isi' (Isi Website, posisi 2). Tanpa 'group', modul yang punya
+     * isian admin_only masuk ke 'masuk', selebihnya ke 'isi'. Kelompok tanpa menu tidak ditampilkan. Kunci bawaan boleh
+     * didaftarkan lagi untuk mengganti judulnya. Bila templatenya juga dipasang di CMS versi lama, bungkus dengan
+     * if (function_exists('add_menu_group')) { ... }
+     *
+     * @param string $key kunci yang dipakai di 'group'
+     * @param string $title judul di sidebar
+     * @param string $icon ikon Font Awesome
+     * @param int $position urutan kelompok, kecil lebih atas
+     */
+    function add_menu_group(string $key, string $title, string $icon = 'fa-folder-o', int $position = 3)
+    {
+        \Leazycms\Web\Support\MenuGroups::daftarkan($key, $title, $icon, $position);
     }
 }
 if (!function_exists('no_cache_for_route')) {

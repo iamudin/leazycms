@@ -541,7 +541,7 @@ if(!is_main_domain()){
                         ]);
                         // Unggahan gagal tidak boleh mengosongkan berkas yang sudah ada
                         if (!$value) {
-                            $gagal[$key] = str($fieldName)->headline() . ' gagal diunggah. Periksa jenis dan ukuran berkasnya.';
+                            $gagal[$key] = \Leazycms\Web\Support\OptionField::label((string) $fieldName) . ' gagal diunggah. Periksa jenis dan ukuran berkasnya.';
                             continue;
                         }
                         $option->updateOrCreate(['name' => $key], ['value' => $value, 'autoload' => 1]);
@@ -580,7 +580,7 @@ if(!is_main_domain()){
 
             if ($request->expectsJson()) {
                 return $gagal
-                    ? response()->json(['message' => 'Pengaturan lain tersimpan, tetapi ada berkas yang gagal diunggah.', 'errors' => array_map(fn($pesan) => [$pesan], $gagal)], 422)
+                    ? response()->json(['message' => 'Pengaturan lain tersimpan, tetapi ada berkas yang gagal diunggah.', 'sebagian' => true, 'errors' => array_map(fn($pesan) => [$pesan], $gagal)], 422)
                     : response()->json(['message' => 'Pengaturan berhasil disimpan.']);
             }
 
@@ -679,6 +679,10 @@ if(!is_main_domain()){
                     $fid = $option->updateOrCreate(['name' => $key], ['value' => $value, 'autoload' => 1]);
                 }
             }
+            // Formulir yang tidak membawa sakelar ini tidak boleh mematikan tombolnya
+            if ($request->has('float_btn_whatsapp')) {
+                $option->updateOrCreate(['name' => 'float_btn_whatsapp'], ['value' => $request->input('float_btn_whatsapp') === 'Y' ? 'Y' : 'N', 'autoload' => 1]);
+            }
             if (app()->has('tenant')) {
                 DB::table('options')->whereNull('tenant_id')->whereIn('name', $data)->delete();
                 cache()->forget("tenant:master:" . parse_url(config('app.url'), PHP_URL_HOST) . ":options");
@@ -693,7 +697,7 @@ if(!is_main_domain()){
                 ]);
             }
 
-            return back()->with('success', 'Profile berhasil diupdate!');
+            return back()->with('success', 'Identitas website disimpan.');
         }
         return view('cms::backend.profile');
     }
@@ -742,7 +746,6 @@ if(!is_main_domain()){
             ['Default JQuery Min', 'default_jquery'],
             ['Jump To Top Button', 'top_button'],
             ['Widget Aksesibilitas', 'accessibility_widget'],
-            ['Float Button Whatsapp', 'float_btn_whatsapp'],
             ['Disable Pencarian Konten', 'disable_search'],
         ), is_main_domain() ? [['Brand Footer Watermark', 'footer_brand_status']] : []);
         $data['security'] = array(

@@ -86,7 +86,14 @@
                 notif(aman(o.pesan || r.message || 'Tersimpan.'), 'success');
                 if (o.tersimpan) o.tersimpan(r);
             }).fail(function (x) {
-                var d = x.responseJSON || {}, sisa = d.errors ? alat.salah(d.errors) : [x.status === 419 ? 'Sesi Anda habis. Muat ulang halaman lalu simpan lagi.' : (x.status === 413 ? 'Berkas terlalu besar untuk server ini.' : (d.message || 'Server tidak menjawab. Coba lagi.'))];
+                var d = x.responseJSON || {};
+                /* Isian lain sudah tersimpan; berkasnya diambil lagi dari server supaya tidak terunggah dua kali */
+                if (d.sebagian) {
+                    alat.tandai(false);
+                    notif(aman(d.message), 'danger');
+                    return alat.segarkan().always(function () { alat.salah(d.errors); });
+                }
+                var sisa = d.errors ? alat.salah(d.errors) : [x.status === 419 ? 'Sesi Anda habis. Muat ulang halaman lalu simpan lagi.' : (x.status === 413 ? 'Berkas terlalu besar untuk server ini.' : (d.message || 'Server tidak menjawab. Coba lagi.'))];
                 notif(aman(sisa.length ? sisa.join(' ') : 'Belum tersimpan. Periksa isian yang ditandai.'), 'danger');
             }).always(function () { tombol.disabled = false; tombol.innerHTML = awal; });
         });

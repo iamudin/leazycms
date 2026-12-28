@@ -13,12 +13,21 @@ use Leazycms\Web\Models\User;
  */
 class TemplateNeeds
 {
-    /** Isian di Setting › Profile. */
+    /** Isian di menu Identitas Website (rute profile). */
     public const PROFIL = ['logo_organisasi', 'nama_organisasi', 'keterangan_organisasi', 'singkatan_organisasi', 'kelurahan', 'kecamatan',
         'kabupaten', 'provinsi', 'alamat', 'telepon', 'email', 'latitude', 'longitude', 'youtube', 'facebook', 'instagram', 'twitter',
         'whatsapp', 'jam_kerja_organisasi', 'visi', 'misi', 'welcome_speech'];
-    /** Isian di Setting › Setting. */
+    /** Isian di Pengaturan › Umum (rute setting). */
     public const SETTING = ['site_title', 'site_description', 'site_meta_keyword', 'site_meta_description', 'logo', 'favicon', 'preview'];
+
+    /** Tanpa ini pengunjung tidak tahu website siapa dan cara menghubunginya; menunya diberi titik kuning. */
+    public const IDENTITAS_PENTING = ['nama_organisasi', 'logo_organisasi', 'alamat', 'whatsapp,telepon,email'];
+
+    public static function identitasKurang(): bool
+    {
+        return !DemoMode::aktif() && collect(self::IDENTITAS_PENTING)
+            ->contains(fn ($k) => collect(explode(',', $k))->every(fn ($o) => !is_scalar($n = get_option($o)) || trim((string) $n) === ''));
+    }
 
     /**
      * Disimpan di container, bukan di config: isinya boleh berupa fungsi, dan fungsi di config membuat
@@ -37,7 +46,7 @@ class TemplateNeeds
     }
 
     /**
-     * Keadaan kebutuhan template untuk pengguna ini. Hanya admin yang bisa mengisi Profile dan Setting,
+     * Keadaan kebutuhan template untuk pengguna ini. Hanya admin yang bisa mengisi Identitas Website dan Pengaturan,
      * dan pengunjung akun demo tidak bisa mengubahnya, jadi keduanya tidak dihimbau.
      *
      * @return array{jumlah: int, kurang: array<int, array{nama: string, manfaat: string, url: ?string, tombol: string, kini: ?string}>}

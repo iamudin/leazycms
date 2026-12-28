@@ -691,6 +691,14 @@ PHP],
             ['Himbauan: tambah konten', 'add_requirement_module', 'Tampil di Dashboard sampai jumlah konten yang terbit cukup.', <<<'PHP'
 add_requirement('${1:Berita}', ['module' => '${2:berita}', 'min' => 3], '${3:Supaya bagian berita di beranda terisi penuh.}');
 PHP],
+            ['Kelompok menu di sidebar', 'add_menu_group', 'Judul kelompok baru di panel admin. Pilih dari modulnya dengan kunci group.', <<<'PHP'
+add_menu_group('${1:akademik}', '${2:Akademik}', '${3:fa-graduation-cap}', ${4:2});
+PHP],
+            ['Pindahkan modul ke kelompok menu', 'module_group', 'Kelompok bawaan: masuk (Dari Pengunjung) dan isi (Isi Website).', <<<'PHP'
+use_module([
+    '${1:berita}' => ['active' => true, 'group' => '${2:isi}'],
+]);
+PHP],
             ['Halaman publik dari Controller', 'add_route', 'Alamat baru yang ditangani Controller.', <<<'PHP'
 add_route('public', [
     'name' => '${1:nama.route}',

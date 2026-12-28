@@ -69,6 +69,11 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.6.0/css/all.min.css"
         integrity="sha512-Kc323vGBEqzTmouAECnVceyQqyqdsSiqLQISBL29aUW4U/M7pSPA/gEUZQqv1cwx4OnYxTxve5UMg5GT6L4JJg=="
         crossorigin="anonymous" referrerpolicy="no-referrer">
+    <!-- Ikon merek ada di font tersendiri; tanpa ini class "fa fa-whatsapp" hanya tampil sebagai kotak -->
+    <style>
+        .fa:is(.fa-facebook, .fa-facebook-f, .fa-facebook-square, .fa-facebook-messenger, .fa-instagram, .fa-twitter, .fa-x-twitter, .fa-youtube, .fa-youtube-play, .fa-tiktok, .fa-whatsapp, .fa-telegram, .fa-linkedin, .fa-linkedin-in, .fa-pinterest, .fa-threads, .fa-google, .fa-google-drive, .fa-google-play, .fa-github, .fa-android, .fa-apple, .fa-chrome, .fa-windows, .fa-linux, .fa-wordpress, .fa-paypal, .fa-spotify) { font-family: "Font Awesome 6 Brands"; font-weight: 400; }
+        .fa.fa-youtube-play::before { content: "\f167"; }
+    </style>
     <!-- Select2 css -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/select2@4.0.13/dist/css/select2.min.css">
 

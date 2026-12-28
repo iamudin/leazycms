@@ -1,4 +1,4 @@
-@extends('cms::backend.layout.app', ['title' => 'Setting › Template'])
+@extends('cms::backend.layout.app', ['title' => 'Pengaturan › Template'])
 @section('content')
 @include('cms::backend.users.bersama')
 @include('cms::backend.posts.style')
@@ -103,7 +103,7 @@
                 <form method="post" action="{{ route('appearance') }}" class="m-0" data-tanya="Perbarui template ke {{ $versiBaru }}?" data-teks="Berkas template diganti dengan versi baru. Perubahan kode yang Anda buat sendiri akan tertimpa." data-ya="Ya, perbarui">@csrf<input type="hidden" name="act" value="updatetemplate"><button type="submit" class="tnt-tombol"><i class="fa fa-refresh" style="color:#15803d" aria-hidden="true"></i> Perbarui ke {{ $versiBaru }}</button></form>
             @endif
             @foreach($opsiLain as $k => $v)
-                <a wire:navigate href="{{ route('option', str($k)->slug()) }}" class="tnt-tombol"><i class="fa fa-list-alt" style="color:#0f766e" aria-hidden="true"></i> {{ str($k)->headline() }}</a>
+                <a wire:navigate href="{{ route('option', str($k)->slug()) }}" class="tnt-tombol"><i class="fa {{ $k === \Leazycms\Web\Support\OptionField::utama() ? 'fa-desktop' : 'fa-list-alt' }}" style="color:#0f766e" aria-hidden="true"></i> {{ \Leazycms\Web\Support\OptionField::namaMenu((string) $k) }}</a>
             @endforeach
             @if($terpasang || $bolehUnggah)<button type="button" class="tnt-tombol" id="tpl-buka" aria-expanded="{{ $aktif ? 'false' : 'true' }}" aria-controls="tpl-ganti"><i class="fa fa-exchange" style="color:#2563eb" aria-hidden="true"></i> {{ $aktif ? 'Ganti' : 'Pilih' }} template</button>@endif
         </div>
