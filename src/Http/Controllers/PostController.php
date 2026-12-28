@@ -567,7 +567,8 @@ class PostController extends Controller implements HasMiddleware
             }
         }
 
-        if ($blankexists = query()->onType($type)->whereStatus('draft')->whereBelongsTo($request->user())->where('title', null)->first()) {
+        if ($blankexists = query()->onType($type)->whereStatus('draft')->whereBelongsTo($request->user())->where('title', null)
+            ->when(\Leazycms\Web\Support\DemoMode::aktif(), fn($q) => $q->whereIn('id', \Illuminate\Support\Facades\DB::table('demo_items')->select('item_id')->where('jenis', 'post')))->first()) {
             $newpost = $blankexists;
         } else {
             $newpost = $request->user()->posts()->create([
@@ -1032,6 +1033,10 @@ class PostController extends Controller implements HasMiddleware
     }
     public function recache($type)
     {
+        // Menu dan banner disimpan di cache bersama, sedangkan data demo hanya untuk pembuatnya
+        if (\Leazycms\Web\Support\DemoMode::aktif()) {
+            return;
+        }
 
 
         if ($type == 'menu') {

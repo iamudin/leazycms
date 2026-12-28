@@ -207,6 +207,9 @@ document.addEventListener("lazybeforeunveil", function(e){
                         $footer = $brandFooterHtml . $footer;
                     }
                 }
+                if (\Leazycms\Web\Support\DemoMode::aktif()) {
+                    $footer .= view('cms::demo.tombol')->render();
+                }
                 if (strpos($content, 'error-code') === false) {
                     $content = preg_replace(
                         '/<\/body>/i',

@@ -1,4 +1,9 @@
 {{-- Menyimpan formulir modul tanpa memuat ulang, dipakai form biasa dan form menu. --}}
+@if(\Leazycms\Web\Support\DemoMode::aktif() && !\Leazycms\Web\Support\DemoMode::milikSaya('post', $post->id))
+<script>
+    $(function () { $('.editorForm').on('submit', function (e) { e.preventDefault(); notif(@json(\Leazycms\Web\Support\DemoMode::TERKUNCI), 'warning'); }); });
+</script>
+@else
 <script>
     $(function () {
         var form = document.querySelector('.editorForm');
@@ -267,3 +272,4 @@
         $(form).on('input', '[name=custom_slug]', function () { this.value = this.value.toLowerCase().replace(/[\s_]+/g, '-').replace(/[^a-z0-9-]/g, '').replace(/--+/g, '-').replace(/^-/, ''); });
     });
 </script>
+@endif

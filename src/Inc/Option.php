@@ -165,7 +165,10 @@ if (!function_exists('disallow_option_key')) {
             'bebas_iklan',
             'master_ads',
             'master_tenant_notice',
-            'allow_multi_login'
+            'allow_multi_login',
+            'akun_demo',
+            'demo_menit',
+            'demo_tautan'
         ];
 
         // 1. Jika parameter adalah ARRAY: Daftarkan/tambahkan key secara dinamis

@@ -613,10 +613,17 @@ class Post extends BaseModel
 
     private function getCached($cacheKey, array $tags, \Closure $callback)
     {
-
+        // Pengunjung demo punya data sendiri, jadi hasilnya tidak diambil dari atau disimpan ke cache bersama
+        $demo = \Leazycms\Web\Support\DemoMode::lewatiCache();
+        if ($demo) {
+            $cacheKey .= ':demo:' . \Leazycms\Web\Support\DemoMode::sesi();
+        }
 
         if (array_key_exists($cacheKey, self::$requestCache)) {
             return self::$requestCache[$cacheKey];
+        }
+        if ($demo) {
+            return self::$requestCache[$cacheKey] = $callback();
         }
 
         try {

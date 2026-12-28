@@ -531,6 +531,9 @@
 
 
     <main class="app-content">
+        @if(\Leazycms\Web\Support\DemoMode::aktif())
+            @include('cms::backend.layout.demo')
+        @endif
 
 
 

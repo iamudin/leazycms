@@ -302,6 +302,10 @@ class CmsServiceProvider extends ServiceProvider
         // Isi berkas dari editor template: baris kosong di awal menentukan nomor baris, di akhir milik berkasnya
         \Illuminate\Foundation\Http\Middleware\TrimStrings::except('file_src');
         $kernel->appendMiddlewareToGroup('web', RateLimit::class);
+        if (config('modules.multisite_enabled')) {
+            $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\DemoGuard::class);
+            \Leazycms\Web\Support\DemoMode::pasang();
+        }
 
         $this->registerResources();
         \Leazycms\Web\Support\SpaNavigate::registerTemplateMarker();
@@ -313,6 +317,7 @@ class CmsServiceProvider extends ServiceProvider
             InstallCommand::class,
             \Leazycms\Web\Commands\RunBackupCommand::class,
             \Leazycms\Web\Commands\RestoreBackupCommand::class,
+            \Leazycms\Web\Commands\CleanDemoCommand::class,
             \Leazycms\Web\Commands\RegisterCloudCommand::class,
             RouteListBlock::class,
             ResetPassword::class,
@@ -327,6 +332,9 @@ class CmsServiceProvider extends ServiceProvider
         \Illuminate\Foundation\Http\Middleware\PreventRequestsDuringMaintenance::except([admin_path() . '/backup', admin_path() . '/backup/*']);
         // Perintahnya sendiri yang memutuskan aktif atau tidak dan jamnya, jadi bisa diatur dari panel
         $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, fn ($jadwal) => $jadwal->command('cms:backup:run --otomatis')->everyThirtyMinutes());
+        if (config('modules.multisite_enabled')) {
+            $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, fn ($jadwal) => $jadwal->command('cms:demo:bersihkan')->everyFiveMinutes()->withoutOverlapping(10));
+        }
         $this->log_viewer();
         $this->handle500();
         $this->handle403();

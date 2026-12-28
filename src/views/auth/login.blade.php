@@ -56,6 +56,7 @@
         .kode img { flex: none; width: 130px; height: 44px; object-fit: fill; border: 1px solid var(--garis); border-radius: 8px; background: #f5f7fa; }
         .kode .ikon { flex: none; width: 40px; }
         .kode input { flex: 1; min-width: 0; }
+        .coba { display: block; margin-top: 14px; padding: 13px 18px; border-radius: 10px; background: #fff; color: #1b2a3a; font-weight: 600; text-align: center; text-decoration: none; box-shadow: 0 1px 3px rgba(15, 30, 50, .18); transition: background .15s; } .coba:hover { background: #eef3f9; }
         .kaki { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; }
         .ingat { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer; }
         .ingat input { width: 17px; height: 17px; margin: 0; accent-color: var(--aksen); }
@@ -204,6 +205,9 @@
             <button type="submit" class="masuk" id="tombol-masuk">Masuk</button>
         </div>
     </form>
+    @if(!$contoh && \Leazycms\Web\Support\DemoMode::aktif())
+        <a href="{{ route('demo.masuk') }}" class="coba">Coba panel admin tanpa kata sandi</a>
+    @endif
 
     <div class="bawah">
         <a href="{{ url('/') }}">&larr; Kembali ke situs</a>

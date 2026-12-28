@@ -4,6 +4,7 @@
 --}}
 @php
     $lihat = $lihat ?? false;
+    $terkunci = \Leazycms\Web\Support\DemoMode::aktif() && !\Leazycms\Web\Support\DemoMode::milikSaya('post', $post->id);
     $menuNav = $post->type === 'menu';
     $kata = $menuNav
         ? ['terbit' => 'Tampil', 'draf' => 'Disembunyikan', 'terbitkan' => 'Tampilkan', 'keDraf' => 'Sembunyikan', 'simpanDraf' => 'Simpan saja']
@@ -11,7 +12,7 @@
     $terbit = $post->status === 'publish';
     $baru = !$terbit && blank($post->title);
     $saya = auth()->user();
-    $bolehHapus = !$lihat && Route::has($post->type . '.destroyer') && ($saya->isAdmin() || !$saya->hasRole($post->type, 'delete', true));
+    $bolehHapus = !$lihat && !$terkunci && Route::has($post->type . '.destroyer') && ($saya->isAdmin() || !$saya->hasRole($post->type, 'delete', true));
     $alamatWeb = $module->web->detail && $module->public && $terbit && filled($post->title)
         ? (config('modules.multisite_enabled') && $post->tenant ? 'https://' . $post->tenant->domain . '/' . $post->url : url($post->url ?? '/')) : null;
     $berkasTampilan = View::exists('template.' . template() . '.' . $post->type . '.' . $post->slug);
@@ -46,10 +47,12 @@
             @if($saya->isAdmin() || !$saya->hasRole($post->type, 'update', true))<a wire:navigate href="{{ route($post->type . '.edit', $post->id) }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-pencil" aria-hidden="true"></i> Edit</a>@endif
         @else
             <input type="hidden" name="status" id="frm-nilai-status" value="{{ $terbit ? 'publish' : 'draft' }}">
+            @if($terkunci)<span class="tnt-tombol" aria-disabled="true" style="cursor:default"><i class="fa fa-lock" aria-hidden="true"></i> Data contoh, hanya bisa dilihat</span>@else
             <div class="frm-simpan">
                 <button type="button" class="tnt-tombol" data-simpan="draft" data-saat-draf="{{ $kata['simpanDraf'] }}" data-saat-terbit="{{ $kata['keDraf'] }}"><i class="fa fa-pencil-square-o" aria-hidden="true"></i> <span>{{ $terbit ? $kata['keDraf'] : $kata['simpanDraf'] }}</span></button>
                 <button type="button" class="tnt-tombol tnt-tombol--utama" data-simpan="publish" data-saat-draf="{{ $kata['terbitkan'] }}" data-saat-terbit="Simpan perubahan"><i class="fa fa-check" aria-hidden="true"></i> <span>{{ $terbit ? 'Simpan perubahan' : $kata['terbitkan'] }}</span></button>
             </div>
+            @endif
         @endif
     </div>
 </div>

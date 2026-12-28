@@ -1182,7 +1182,8 @@ if (!function_exists('isNotInSession')) {
                 ? response()->json(['message' => 'Akun ini diblokir.'], 401)
                 : to_route('login')->with('error', 'Akun ini diblokir. Hubungi pengelola situs.'));
         }
-        if (get_option('allow_multi_login') == $user->isAdmin()) {
+        // Akun demo dipakai banyak pengunjung sekaligus
+        if (\Leazycms\Web\Support\DemoMode::aktif() || get_option('allow_multi_login') == $user->isAdmin()) {
             return;
         }
         if ($user && md5(md5($request->session()->id())) != $user?->active_session) {

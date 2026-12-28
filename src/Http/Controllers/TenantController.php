@@ -12,11 +12,13 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Leazycms\Web\Models\Option;
 use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Models\Theme;
 use Leazycms\Web\Models\User;
 use Leazycms\Web\Services\TenantRemover;
+use Leazycms\Web\Support\DemoMode;
 use Leazycms\Web\Support\SiteCategory;
 
 class TenantController extends Controller implements HasMiddleware
@@ -181,6 +183,7 @@ class TenantController extends Controller implements HasMiddleware
         ], [
             'admin_password.regex' => 'Password admin harus minimal 8 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol.',
         ]);
+        $this->periksaDemo($request);
 
         $domain = normalize_domain($request->domain);
         $parkedDomain = normalize_domain($request->parked_domain);
@@ -408,6 +411,9 @@ class TenantController extends Controller implements HasMiddleware
         $request->validate($rules, [
             'admin_password.regex' => 'Password admin harus minimal 8 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol.',
         ]);
+        $demoLama = !$isMainDomain && DB::table('options')->where('tenant_id', $tenant->id)->where('name', 'akun_demo')->value('value') === '1';
+        $demoMati = $demoLama && $request->has('options.akun_demo') && $request->input('options.akun_demo') !== '1';
+        $this->periksaDemo($request, $demoMati);
 
         $oldDomain = $tenant->domain;
         $domain = normalize_domain($request->domain);
@@ -573,6 +579,11 @@ class TenantController extends Controller implements HasMiddleware
 
         // Save Options
         $this->saveTenantOptions($tenant, $request);
+        if ($demoMati) {
+            // Pengunjung yang masih masuk dikeluarkan oleh DemoGuard; "ingat saya" mereka dibatalkan di sini
+            DB::table('users')->where('tenant_id', $tenant->id)->update(['remember_token' => Str::random(60), 'active_session' => null]);
+            DemoMode::bersihkan($tenant->id, true, DemoMode::BATAS_TENANT);
+        }
 
         // Handle Custom Domain / Parked Domain jika berubah
         if ($oldParkedDomain !== $newParkedDomain) {
@@ -724,6 +735,19 @@ class TenantController extends Controller implements HasMiddleware
             ])
             ->delete();
     }
+    private function periksaDemo(Request $request, bool $dimatikan = false): void
+    {
+        $request->validate(['options.demo_menit' => ['sometimes', Rule::in(DemoMode::MENIT)], 'options.akun_demo' => ['sometimes', 'in:0,1'], 'options.demo_tautan' => ['nullable', 'string', 'max:255', 'url:http,https']], [
+            'options.demo_tautan.*' => 'Tautan harus berupa alamat lengkap yang diawali https://',
+        ]);
+        if ($request->input('options.akun_demo') === '1' && !DemoMode::siap()) {
+            throw ValidationException::withMessages(['options.akun_demo' => 'Tabel data demo belum ada. Jalankan "php artisan migrate" dulu.']);
+        }
+        if ($dimatikan && !$request->filled('admin_password')) {
+            throw ValidationException::withMessages(['admin_password' => 'Isi password baru untuk mematikan akun demo, karena password lamanya mungkin sudah diketahui orang lain.']);
+        }
+    }
+
     private function saveTenantOptions($tenant, $request)
     {
 
@@ -731,6 +755,11 @@ class TenantController extends Controller implements HasMiddleware
             self::deleteOptionsDefault();
         }
         $options = $request->input('options', []);
+        if ($tenant->domain === parse_url(config('app.url'), PHP_URL_HOST)) {
+            unset($options['akun_demo'], $options['demo_menit'], $options['demo_tautan']);
+        } elseif (($options['akun_demo'] ?? null) === '1') {
+            $options['allow_multi_login'] = '1';
+        }
         if ($request->has('allow_multi_login') && !isset($options['allow_multi_login'])) {
             $options['allow_multi_login'] = $request->allow_multi_login ? "1" : "0";
         }

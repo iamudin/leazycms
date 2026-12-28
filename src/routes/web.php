@@ -78,7 +78,7 @@ Route::get('lz-track/{module}/{post}/pdf', [WebController::class, 'trackPdf'])->
 
 Route::match(['get', 'post'], '/{slug}', [WebController::class, 'detail'])
     ->where('slug', '(?!(?:' . implode('|', array_merge(
-        [admin_path(), 'search', 'tags', 'log-viewer', 'author', 'sitemap.xml', 'favicon.icon', 'logo.webp', 'stats.webp', 'lz-tts', 'form-submit', 'lz-track'],
+        [admin_path(), 'search', 'tags', 'log-viewer', 'author', 'sitemap.xml', 'favicon.icon', 'logo.webp', 'stats.webp', 'lz-tts', 'form-submit', 'lz-track', 'coba-admin'],
         $modules->pluck('name')->toArray()
     )) . ')$)[a-zA-Z0-9-_]+')
     ->middleware(['public', TrackVisitor::class]);

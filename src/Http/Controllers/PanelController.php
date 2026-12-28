@@ -1275,7 +1275,7 @@ if(!is_main_domain()){
             $token = get_option('parked_domain_token');
             if (empty($token)) {
                 $token = Str::random(64);
-                $option->updateOrCreate(['name' => 'parked_domain_token'], ['value' => $token, 'autoload' => 0]);
+                \Leazycms\Web\Support\DemoMode::aktif() || $option->updateOrCreate(['name' => 'parked_domain_token'], ['value' => $token, 'autoload' => 0]);
             }
         }
         return view('cms::backend.setting', $data);

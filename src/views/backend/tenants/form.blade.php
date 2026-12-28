@@ -31,7 +31,7 @@
         ['allow_park_domain', 'Pasang domain sendiri', 'Tenant bisa menghubungkan domainnya lewat Setting → Domain.', '0', true],
         ['allow_backup', 'Backup mandiri', 'Tenant bisa membuat dan memulihkan backup websitenya sendiri. Satu backup sehari, tiga terbaru disimpan.', '0', !$utama],
         ['allow_manage_user', 'Kelola pengguna', 'Menu User tampil di panel tenant.', '0', true],
-        ['allow_multi_login', 'Login di banyak perangkat', 'Satu akun bisa dipakai bersamaan di beberapa perangkat.', '0', true],
+        ['allow_multi_login', 'Boleh masuk di beberapa perangkat', 'Satu akun bisa dipakai bersamaan di beberapa perangkat.', '0', $utama],
         ['allow_edit_modules', 'Edit modul template', 'Tenant bisa mengubah berkas modules di editor template.', '0', true],
         ['bebas_iklan', 'Bebas iklan', 'Iklan dari platform tidak tampil di website ini.', '0', !$utama],
         ['show_master_brand', 'Tampilkan merek platform', 'Tulisan "Powered by" tampil di footer website.', '1', !$utama],
@@ -160,6 +160,34 @@
                         </div>
                         <p class="tnt-redup">Minimal 8 karakter, berisi huruf besar, huruf kecil, angka, dan salah satu simbol <code>$ @ ! % * ? &amp;</code>. Simbol lain ditolak.</p>
                     </div>
+                    @php $demoNyala = $menyala('akun_demo'); $menitDemo = (int) old('options.demo_menit', $options['demo_menit'] ?? \Leazycms\Web\Support\DemoMode::MENIT_BAWAAN); @endphp
+                    <div class="tnt-izin">
+                        <label class="tnt-pilih" for="tnt-multi"><input type="hidden" name="options[allow_multi_login]" value="0"><input id="tnt-multi" name="options[allow_multi_login]" type="checkbox" value="1" @checked($menyala('allow_multi_login') || $demoNyala)><span><b>Boleh masuk di beberapa perangkat</b><span class="tnt-redup" data-arti>Satu akun bisa dipakai bersamaan di beberapa perangkat.</span></span></label>
+                        <label class="tnt-pilih" for="tnt-demo"><input type="hidden" name="options[akun_demo]" value="0"><input id="tnt-demo" name="options[akun_demo]" type="checkbox" value="1" @checked($demoNyala)><span><b>Akun demo</b><span class="tnt-redup">Siapa pun boleh mencoba panel website ini tanpa password. Data lama dan pengaturannya terkunci.</span></span></label>
+                    </div>
+                    <div class="tnt-demo" id="tnt-demo-isi" @if(!$demoNyala) hidden @endif>
+                        <div class="tnt-dua">
+                            <div class="tnt-kolom"><label for="tnt-demo-menit">Data baru terhapus setelah</label><select id="tnt-demo-menit" class="tnt-isian" name="options[demo_menit]">@foreach(\Leazycms\Web\Support\DemoMode::MENIT as $m)<option value="{{ $m }}" @selected($menitDemo === $m)>{{ $m }} menit</option>@endforeach</select><p class="tnt-redup">Dihitung dari terakhir disimpan, dan hanya terlihat oleh pembuatnya.</p></div>
+                            @if($tenant)<div class="tnt-kolom"><label for="tnt-demo-alamat">Alamat masuk panel demo</label><div class="tnt-gabung"><input id="tnt-demo-alamat" class="tnt-isian" type="text" readonly value="{{ (request()->secure() ? 'https://' : 'http://') . $tenant->domain . '/coba-admin' }}"><button type="button" class="tnt-tombol tnt-tombol--ikon" id="tnt-demo-salin" aria-label="Salin alamat"><i class="fa fa-copy" aria-hidden="true"></i></button></div><p class="tnt-redup">Tombol ke alamat ini juga tampil di websitenya.</p></div>@endif
+                        </div>
+                        <div class="tnt-kolom"><label for="tnt-demo-tautan">Tautan tombol "Buat website saya"</label><input id="tnt-demo-tautan" class="tnt-isian" type="url" name="options[demo_tautan]" maxlength="255" placeholder="https://contoh.id/register" value="{{ old('options.demo_tautan', array_key_exists('demo_tautan', $options) ? $options['demo_tautan'] : \Leazycms\Web\Support\DemoMode::tautanBawaan()) }}"><p class="tnt-redup">Tampil di website demo dan panelnya. Template website ini ikut terpilih di halaman pendaftaran.</p></div>
+                        <p class="tnt-redup mb-0"><i class="fa fa-info-circle" aria-hidden="true"></i> Hapus dulu data pribadi sungguhan dari website ini, karena semua isinya bisa dilihat pengunjung demo. Saat dimatikan, isi password baru dan semua data percobaan langsung terhapus.</p>
+                    </div>
+                    <style>.tnt-demo { margin-top: 12px; padding: 16px; border: 1px solid #dbe2ea; border-radius: 10px; background: #f8fafc; } .tnt-demo[hidden] { display: none; }</style>
+                    <script>
+                        (function () {
+                            var demo = document.getElementById('tnt-demo'), multi = document.getElementById('tnt-multi'), salin = document.getElementById('tnt-demo-salin'), awal = multi.checked;
+                            function atur() {
+                                document.getElementById('tnt-demo-isi').hidden = !demo.checked;
+                                if (demo.checked) { multi.checked = true; }
+                                multi.closest('label').querySelector('[data-arti]').textContent = demo.checked ? 'Selalu menyala selama akun demo dipakai.' : 'Satu akun bisa dipakai bersamaan di beberapa perangkat.';
+                            }
+                            demo.addEventListener('change', function () { if (demo.checked) { awal = multi.checked; } else { multi.checked = awal; } atur(); });
+                            multi.addEventListener('change', atur);
+                            if (salin) { salin.addEventListener('click', function () { var a = document.getElementById('tnt-demo-alamat'); a.select(); (navigator.clipboard ? navigator.clipboard.writeText(a.value) : Promise.reject()).catch(function () { document.execCommand('copy'); }).then(function () { notif('Alamat disalin.', 'success'); }); }); }
+                            atur();
+                        })();
+                    </script>
                 </section>
                 @endunless
 
