@@ -3110,9 +3110,10 @@ if (!function_exists('init_brand_footer')) {
 }
 
 if (!function_exists('page_name')) {
-    function page_name($name)
+    /** Judul halaman, dan bila diisi, meta description-nya. Tanpa deskripsi dipakai kalimat bawaan "Lihat ... di ...". */
+    function page_name($name, $description = null)
     {
-        config(['modules.page_name' => $name]);
+        config(['modules.page_name' => $name, 'modules.page_description' => $description]);
     }
 }
 if (!function_exists('plugin_page_name')) {
@@ -3190,7 +3191,7 @@ if (!function_exists('init_meta_header')) {
                 $pn = $get_page_name ? $get_page_name . $page : null;
             }
             $data = [
-                'description' => $pn ? 'Lihat ' . $pn . ' di ' . $site_title : (!request()->is('/') ? 'Halaman tidak ditemukan' : ($site_meta_description ?? $site_desc)),
+                'description' => config('modules.page_description') ?: ($pn ? 'Lihat ' . $pn . ' di ' . $site_title : (!request()->is('/') ? 'Halaman tidak ditemukan' : ($site_meta_description ?? $site_desc))),
                 'title' => $pn ? $pn : (!request()->is('/') ? 'Halaman tidak ditemukan' : $site_title . ($site_desc ? ' - ' . $site_desc : '')),
                 'keywords' => $site_meta_keyword,
                 'thumbnail' => url(get_option('preview') && media_exists(get_option('preview')) ? get_option('preview') : noimage()),

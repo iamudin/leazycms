@@ -2,6 +2,7 @@
 
 namespace Leazycms\Web\Support;
 
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Leazycms\FLC\Models\File;
 use Leazycms\Web\Models\Option;
@@ -9,6 +10,27 @@ use Leazycms\Web\Models\Option;
 /** Batas ruang media sebuah tenant. Dipakai semua jalur unggah, bukan hanya Media Manager. */
 class MediaQuota
 {
+    /** Ukuran satu berkas bila domain utama belum mengaturnya di Setting (opsi max_upload_mb). */
+    public const BAWAAN_MB = 20;
+
+    /** Ukuran terbesar satu berkas. Diatur domain utama untuk semua tenant, dan tidak pernah melebihi batas PHP di server. */
+    public static function maxBytes(): int
+    {
+        // Dibaca dari opsi domain utama, bukan get_option(): tenant tidak boleh menimpanya
+        $mb = (int) (config('modules.multisite_enabled') ? (app()->bound('default.options') ? app('default.options')['max_upload_mb'] ?? 0 : 0) : get_option('max_upload_mb'));
+        $maks = (int) min(($mb > 0 ? $mb : self::BAWAAN_MB) * 1048576, UploadedFile::getMaxFilesize());
+
+        return DemoMode::aktif() ? min($maks, DemoMode::MAKS_KB * 1024) : $maks;
+    }
+
+    /** Alasan penolakan bila satu berkas terlalu besar, atau null bila boleh. */
+    public static function terlaluBesar(int $bytes): ?string
+    {
+        $maks = self::maxBytes();
+
+        return $bytes > $maks ? 'Ukuran berkas ' . size_as_kb($bytes) . ', sedangkan batasnya ' . size_as_kb($maks) . ' per berkas.' : null;
+    }
+
     /** Pemakaian tiap disk penyimpanan, untuk pengelola website utama. Nama bucket dan kunci tidak ikut. */
     public static function disks($files): array
     {
@@ -49,6 +71,9 @@ class MediaQuota
     /** Alasan penolakan bila berkas sebesar $bytes tidak muat, atau null bila boleh. */
     public static function reject(int $bytes): ?string
     {
+        if ($besar = self::terlaluBesar($bytes)) {
+            return $besar;
+        }
         if (!config('modules.multisite_enabled') || is_main_domain() || !app()->has('tenant') || !($tenant = tenant())) {
             return null;
         }

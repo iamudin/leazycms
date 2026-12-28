@@ -213,7 +213,7 @@
                                     <i class="fa fa-cloud-upload"></i>
                                 </div>
                                 <div class="dropzone-title">Tarik &amp; lepaskan berkas di sini</div>
-                                <div class="dropzone-desc">Maksimal {{ size_as_kb((int) \Illuminate\Http\UploadedFile::getMaxFilesize()) }} per berkas, bisa beberapa sekaligus</div>
+                                <div class="dropzone-desc">Maksimal {{ size_as_kb(\Leazycms\Web\Support\MediaQuota::maxBytes()) }} per berkas, bisa beberapa sekaligus</div>
                                 <button type="button" class="btn btn-primary px-4" id="btn-trigger-upload" style="border-radius: 10px;">
                                     <i class="fa fa-folder-open mr-1"></i> Pilih Berkas
                                 </button>
@@ -1074,8 +1074,8 @@
             $('#g-upload-alert').html('<i class="fa fa-spinner fa-spin"></i> Memproses gambar...').removeClass('alert-danger').addClass('alert-info').show();
 
             let allowedExts = $('#globalMediaModal').data('allowedExts');
-            let maxSizeBytes = {{ \Illuminate\Http\UploadedFile::getMaxFilesize() }};
-            let maxSizeMB = (maxSizeBytes / 1024 / 1024).toFixed(2);
+            let maxSizeBytes = {{ \Leazycms\Web\Support\MediaQuota::maxBytes() }};
+            let maxSizeMB = +(maxSizeBytes / 1024 / 1024).toFixed(2);
             let invalidFiles = [];
             selectedFilesForUpload = [];
             $('#g-pre-upload-list').empty();

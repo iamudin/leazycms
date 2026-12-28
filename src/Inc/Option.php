@@ -162,6 +162,7 @@ if (!function_exists('disallow_option_key')) {
             'allow_park_domain',
             'allow_backup',
             'max_image_width',
+            'max_upload_mb',
             'bebas_iklan',
             'master_ads',
             'master_tenant_notice',

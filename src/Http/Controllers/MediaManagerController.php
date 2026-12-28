@@ -607,9 +607,6 @@ class MediaManagerController extends Controller implements HasMiddleware
     {
         abort_if(!Auth::check(), 403);
 
-        $maxSizeBytes = \Illuminate\Http\UploadedFile::getMaxFilesize();
-        $maxSizeKB = floor($maxSizeBytes / 1024);
-
         $request->validate([
             'media' => 'required',
         ]);
@@ -651,6 +648,10 @@ class MediaManagerController extends Controller implements HasMiddleware
         foreach ($files as $file) {
             if (!$file || !$file->isValid()) {
                 $errors[] = 'File tidak valid atau rusak.';
+                continue;
+            }
+            if ($besar = MediaQuota::terlaluBesar((int) $file->getSize())) {
+                $errors[] = $besar;
                 continue;
             }
 

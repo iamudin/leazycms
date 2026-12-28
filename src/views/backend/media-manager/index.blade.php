@@ -1753,6 +1753,7 @@
             var mmUploadQueue = [];
             var mmPreparing = false;
             var mmSending = false;
+            var MM_MAX_BYTES = {{ \Leazycms\Web\Support\MediaQuota::maxBytes() }};
 
             // Memilih file hanya memasukkannya ke antrean. Pengiriman dimulai lewat tombol Upload Sekarang.
             async function handleFileUpload(fileList) {
@@ -1807,7 +1808,10 @@
                         } catch (e) { /* file asli tetap dikirim */ }
                         item.size = item.file.size;
                     }
-                    item.state = 'siap';
+                    // Ditolak sejak di antrean, supaya tidak menunggu terkirim dulu baru ketahuan terlalu besar
+                    let besar = item.size > MM_MAX_BYTES;
+                    if (besar) item.message = 'Terlalu besar, maksimal ' + formatFileSize(MM_MAX_BYTES);
+                    item.state = besar ? 'gagal' : 'siap';
                     mmRenderUpload(item);
                 }
                 mmPreparing = false;

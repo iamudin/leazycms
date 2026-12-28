@@ -1192,6 +1192,13 @@ if(!is_main_domain()){
                             : ['value' => $maxWidth, 'autoload' => 1]
                         );
                 }
+                if ($request->has('max_upload_mb')) {
+                    $maksUnggah = (int) $request->input('max_upload_mb');
+                    DB::table('options')->updateOrInsert(
+                        ['name' => 'max_upload_mb'] + (app()->has('tenant') ? ['tenant_id' => null] : []),
+                        ['value' => $maksUnggah > 0 ? min($maksUnggah, 2048) : \Leazycms\Web\Support\MediaQuota::BAWAAN_MB, 'autoload' => 1]
+                    );
+                }
                 if ($request->site_maintenance) {
                     $match = ['name' => 'site_maintenance'];
                     if (app()->has('tenant')) {
