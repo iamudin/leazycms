@@ -223,10 +223,15 @@ class Post extends BaseModel
         $this->attributes['content'] = $value;
     }
 
-    /**
-     * Accessor untuk $detail->content (Ultra-High Performance)
-     */
     public function getContentAttribute($value)
+    {
+        return \Leazycms\Web\Support\PageExtras::tandai($this, $this->isiTampil($value));
+    }
+
+    /**
+     * Isi untuk $detail->content (Ultra-High Performance)
+     */
+    private function isiTampil($value)
     {
         if (empty($value)) {
             return $value;

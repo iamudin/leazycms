@@ -823,7 +823,8 @@ class PostController extends Controller implements HasMiddleware
         }
         $data['short_content'] = isset($data['content']) && strlen($data['content']) > 0 ? short_content($data['content']) : null;
         $post->tags()->sync($request->tags, true);
-        $data['allow_comment'] = isset($request->allow_comment) ? 'Y' : 'N';
+        // Sakelarnya tidak selalu ditampilkan, jadi pilihan yang lama dipertahankan
+        $data['allow_comment'] = $request->allow_comment === 'Y' ? 'Y' : ($request->has('atur_komentar') ? 'N' : ($post->allow_comment ?: 'N'));
 
         if ($pp = $module->form->post_parent) {
             if ($pid = $request->parent_id) {
@@ -1116,6 +1117,11 @@ class PostController extends Controller implements HasMiddleware
     public function datatable(Request $req)
     {
         $maindomain = is_main_domain();
+        // Balasan tidak dihitung, sama seperti di jendela komentarnya
+        $hitungKomentar = [
+            'comments' => fn($q) => $q->whereNull('parent_id'),
+            'comments as komentar_menunggu' => fn($q) => $q->whereNull('parent_id')->where('status', 'draft'),
+        ];
         $data = $req->user()->isAdmin() || !$req->user()->hasRole(get_post_type(), 'admin', true)
             ? Post::selectedColumn()
                 ->with([
@@ -1131,7 +1137,7 @@ class PostController extends Controller implements HasMiddleware
                     'parent.parent.parent:id,title,type,parent_id',
                 ])
                 ->withTenant()
-                ->withCount('comments')
+                ->withCount($hitungKomentar)
                 ->whereType(get_post_type())
                 ->whereIn('status', ['publish', 'draft'])
             : Post::selectedColumn()
@@ -1146,7 +1152,7 @@ class PostController extends Controller implements HasMiddleware
                     'parent.parent:id,title,type,parent_id',
                     'parent.parent.parent:id,title,type,parent_id',
                 ])
-                ->withCount('comments')
+                ->withCount($hitungKomentar)
                 ->withTenant()
                 ->whereType(get_post_type())
                 ->whereIn('status', ['publish', 'draft'])
@@ -1330,8 +1336,11 @@ class PostController extends Controller implements HasMiddleware
             if ($row->tags && $row->tags->isNotEmpty()) {
                 $ket[] = '<span>' . $row->tags->take(3)->map(fn($t) => '#' . $aman($t->name))->implode(' ') . ($row->tags->count() > 3 ? ' +' . ($row->tags->count() - 3) : '') . '</span>';
             }
-            if ($row->allow_comment == 'Y') {
-                $ket[] = '<button type="button" class="pos-tanda" onclick="show_comment(' . (int) $row->id . ')" title="Lihat komentar"><i class="fa fa-comment-o"></i> ' . (int) $row->comments_count . '</button>';
+            // Tetap muncul selama ada komentar, walaupun kolomnya sudah ditutup. Yang bukan pemilik tulisan tidak bisa membukanya
+            if (($row->allow_comment == 'Y' || $row->comments_count) && CommentController::bolehKelola($row, request()->user())) {
+                $tunggu = (int) $row->komentar_menunggu;
+                $ket[] = '<button type="button" class="pos-tanda' . ($tunggu ? ' pos-tanda--baru' : '') . '" onclick="show_comment(' . (int) $row->id . ')" title="' . ($tunggu ? $tunggu . ' komentar menunggu diperiksa' : 'Lihat dan balas komentar') . '"><i class="fa fa-comment-o" aria-hidden="true"></i> '
+                    . ($tunggu ? $tunggu . ' komentar baru' : (int) $row->comments_count . '<span class="sr-only"> komentar</span>') . '</button>';
             }
             if ($current_module->web->detail && $row->shortcut && $row->status == 'publish') {
                 $ket[] = '<button type="button" class="pos-tanda" data-salin="' . e(url($row->shortcut)) . '" title="Dibuka lewat tautan pendek. Klik untuk menyalin tautannya"><i class="fa fa-qrcode"></i> ' . (int) $row->shortcut_counter . '</button>';

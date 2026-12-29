@@ -14,6 +14,7 @@ use Leazycms\Web\Models\PollingOption;
 use Leazycms\Web\Models\PollingResponse;
 use Leazycms\Web\Models\PollingTopic;
 use Leazycms\Web\Models\Tenant;
+use Leazycms\Web\Support\PollingPlacement;
 
 class PollingController extends Controller implements HasMiddleware
 {
@@ -106,6 +107,7 @@ class PollingController extends Controller implements HasMiddleware
             'keyword' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9_-]+$/'],
             'duration' => 'required|integer|min:1|max:5256000',
             'status' => 'required|in:draft,publish',
+            'tampil' => ['nullable', Rule::in([...array_keys(PollingPlacement::TEMPAT), 'template'])],
             'opsi' => 'nullable|array|max:30',
             'opsi.*.id' => 'nullable|integer',
             'opsi.*.nama' => 'nullable|string|max:255',
@@ -149,9 +151,10 @@ class PollingController extends Controller implements HasMiddleware
         if ($opsi->pluck('nama')->map(fn($n) => mb_strtolower($n))->duplicates()->isNotEmpty()) {
             throw ValidationException::withMessages(['opsi_ada' => 'Ada pilihan jawaban yang sama. Setiap pilihan harus berbeda.']);
         }
-        unset($data['opsi']);
+        $tampil = $data['tampil'] ?? null;
+        unset($data['opsi'], $data['tampil']);
 
-        return DB::transaction(function () use ($request, $data, $polling, $opsi, $kelola) {
+        $polling = DB::transaction(function () use ($request, $data, $polling, $opsi, $kelola) {
             $polling ? $polling->update($data) : $polling = PollingTopic::create($data);
             if (!$kelola) {
                 return $polling;
@@ -166,6 +169,11 @@ class PollingController extends Controller implements HasMiddleware
 
             return $polling;
         });
+        if ($tampil) {
+            PollingPlacement::simpan($polling, $tampil);
+        }
+
+        return $polling;
     }
 
     private function gambar(Request $request, PollingOption $baris, string $isian): void
@@ -193,6 +201,7 @@ class PollingController extends Controller implements HasMiddleware
             $this->buangPilihan($polling->options()->get());
             $polling->delete();
         });
+        PollingPlacement::simpan($polling, null);
     }
 
     public function store(Request $request)

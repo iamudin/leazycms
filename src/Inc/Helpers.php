@@ -961,22 +961,15 @@ if (!function_exists('polling_form')) {
     {
         $data = \Leazycms\Web\Models\PollingTopic::milikSitus()->with('options')->whereKeyword($keyword)->whereStatus('publish')->first();
         if ($data) {
+            \Leazycms\Web\Support\PageExtras::pollingTampil((string) $keyword);
             $cookieValue = request()->cookie('polling_' . $keyword);
-            if (empty($cookieValue)) {
-                return View::make('cms::backend.polling.web.form', compact('data'));
-            } else {
-                $optionIds = $data->options->pluck('id')->toArray();
-                $totalVotes = \Leazycms\Web\Models\PollingResponse::whereIn('polling_option_id', $optionIds)->count();
+            $data->options->loadCount('responses');
+            $totalVotes = $data->options->sum('responses_count');
+            $options = $data->options->each(fn($o) => $o->percentage = $totalVotes ? (int) round($o->responses_count / $totalVotes * 100) : 0);
+            // Suara hanya bisa diganti di kunjungan yang sama, selama sesinya masih mengingat suara itu
+            $bolehGanti = request()->hasSession() && session()->has('polling_suara.' . $data->id);
 
-                $options = $data->options->map(function ($option) use ($totalVotes) {
-                    $votes = \Leazycms\Web\Models\PollingResponse::where('polling_option_id', $option->id)->count();
-                    $option->votes = $votes;
-                    $option->percentage = $totalVotes > 0 ? round(($votes / $totalVotes) * 100, 1) : 0;
-                    return $option;
-                });
-
-                return View::make('cms::backend.polling.web.result', compact('data', 'options', 'totalVotes', 'cookieValue'));
-            }
+            return View::make('cms::backend.polling.web.form', compact('data', 'options', 'totalVotes', 'cookieValue', 'bolehGanti'));
         }
     }
 }

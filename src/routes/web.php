@@ -23,9 +23,8 @@ foreach ($modules as $modul) {
             if ($modul->form->post_parent) {
                 Route::get('/' . $modul->form->post_parent[1] . '/{slug?}', 'post_parent');
             }
-            if ($modul->web->api) {
-                Route::match(['get', 'post'], 'api/{id?}', 'api');
-            }
+            // Dibuka atau ditutup di Pengaturan > Akses API; kunjungannya tidak dihitung sebagai pengunjung
+            Route::get('api/{id?}', \Leazycms\Web\Http\Controllers\ApiController::class)->where('id', '[A-Za-z0-9_-]+')->withoutMiddleware(TrackVisitor::class);
             if ($modul->web->detail) {
                 Route::match(['get', 'post'], '/{slug}', 'detail');
             }
@@ -72,6 +71,7 @@ if ($webroute = get_non_domain_routes()) {
 Route::match(['get', 'post'], '/', [WebController::class, 'home'])->name('home')->middleware(['public', TrackVisitor::class]);
 Route::get('logo.webp', [Leazycms\Web\Http\Controllers\VisitorStatsController::class, 'logoGenerator'])->name('logo');
 Route::post('pollingentry/submit', [WebController::class, 'pollingsubmit'])->name('pollingsubmit')->middleware('throttle:20,1');
+Route::get('polling/{keyword}', [WebController::class, 'polling'])->where('keyword', '[a-z0-9_-]+')->name('polling.tampil')->middleware(['public', TrackVisitor::class]);
 Route::post('form-submit/{module}', [WebController::class, 'formSubmit'])->name('post.form.submit')->middleware(['public', TrackVisitor::class, 'throttle:20,1']);
 Route::match(['get', 'post'], 'lz-track/{module}', [WebController::class, 'track'])->name('post.track')->middleware(['public', TrackVisitor::class, 'throttle:30,1']);
 Route::get('lz-track/{module}/{post}/pdf', [WebController::class, 'trackPdf'])->name('post.track.pdf')->whereNumber('post')->middleware(['public', 'throttle:10,1']);

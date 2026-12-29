@@ -61,6 +61,8 @@
                         $total = $p->options->sum('responses_count');
                         $kode = '{' . "{ polling_form('{$p->keyword}') }" . '}';
                         $akhir = $p->options->max('responses_max_created_at');
+                        $letak = \Leazycms\Web\Support\PollingPlacement::class;
+                        $tampil = $letak::untuk($p);
                     @endphp
                     <article class="pol" data-baris>
                         <div class="pol-atas"><h2><a wire:navigate href="{{ route('polling.edit', $p->id) }}">{{ $p->title }}</a></h2>
@@ -68,13 +70,17 @@
                         <div class="pol-suara"><strong>{{ $angka($total) }}</strong> suara @if($akhir)· terakhir {{ \Carbon\Carbon::parse($akhir)->locale('id')->diffForHumans() }}@endif @if($website)<br><i class="fa fa-globe" aria-hidden="true"></i> {{ $p->tenant->domain ?? 'Website utama' }}@endif</div>
                         <div class="pol-tengah">@include('cms::backend.polling.hasil')</div>
                         <div class="pol-kaki">
-                            <div class="pol-kunci" title="Kata kunci untuk memasang polling di template">Kata kunci: <code>{{ $p->keyword }}</code></div>
+                            <div class="pol-kunci">@if($p->status === 'publish')Tampil di: <strong>{{ $letak::TEMPAT[$tampil] ?? 'Diatur template' }}</strong>@else Belum tampil @endif</div>
                             <div class="tnt-aksi">
                                 <a wire:navigate href="{{ route('polling.edit', $p->id) }}" class="tnt-tombol"><i class="fa fa-pencil" style="color:#2563eb" aria-hidden="true"></i> Ubah</a>
                                 <div class="dropdown">
                                     <button type="button" class="tnt-tombol tnt-tombol--ikon" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Aksi lain untuk {{ $p->title }}"><i class="fa fa-ellipsis-v" aria-hidden="true"></i></button>
                                     <div class="dropdown-menu dropdown-menu-right">
-                                        <button type="button" class="dropdown-item" data-salin="{{ $kode }}"><i class="fa fa-code" aria-hidden="true"></i> Salin kode pemasangan</button>
+                                        @if($p->status === 'publish')
+                                            <a class="dropdown-item" href="{{ $letak::lihat($p) }}" target="_blank" rel="noopener"><i class="fa fa-external-link" aria-hidden="true"></i> Lihat di website</a>
+                                            <button type="button" class="dropdown-item" data-salin="{{ $letak::alamat($p) }}"><i class="fa fa-link" aria-hidden="true"></i> Salin tautan</button>
+                                        @endif
+                                        <button type="button" class="dropdown-item" data-salin="{{ $kode }}"><i class="fa fa-code" aria-hidden="true"></i> Salin kode untuk template</button>
                                         @if($total)<button type="button" class="dropdown-item bahaya" data-aksi="nol" data-id="{{ $p->id }}" data-tanya="Kosongkan semua suara?" data-teks="{{ $angka($total) }} suara dihapus permanen. Pertanyaan dan pilihannya tetap ada." data-ya="Ya, kosongkan"><i class="fa fa-eraser" aria-hidden="true"></i> Kosongkan suara</button>@endif
                                         <button type="button" class="dropdown-item bahaya" data-aksi="hapus" data-id="{{ $p->id }}" data-tanya="Hapus polling ini?" data-teks="Pertanyaan, pilihan, dan {{ $angka($total) }} suaranya dihapus permanen."><i class="fa fa-trash" aria-hidden="true"></i> Hapus</button>
                                     </div>

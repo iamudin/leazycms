@@ -12,6 +12,7 @@ use Leazycms\FLC\Models\Comment;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Models\User;
+use Leazycms\Web\Support\PublicComments;
 
 /** Komentar pengunjung. Admin mengelola semuanya, pengguna lain hanya komentar pada kontennya sendiri. */
 class CommentController extends Controller implements HasMiddleware
@@ -68,7 +69,61 @@ class CommentController extends Controller implements HasMiddleware
             'jumlah' => $jumlah,
             'saring' => $saring,
             'website' => $semuaWebsite ? Tenant::orderBy('domain')->pluck('domain', 'id') : null,
+            'tempat' => $user->isAdmin() ? PublicComments::pilihan() : null,
+            'baru' => PublicComments::baru(),
+            'tulisan' => PublicComments::namaModul(),
         ]);
+    }
+
+    /** Komentar satu tulisan, untuk jendela di daftar modul. Dibuka pada yang menunggu diperiksa bila ada. */
+    public function tulisan(Request $request, Post $post)
+    {
+        abort_unless(self::bolehKelola($post, $request->user()), 403, 'Akses terbatas');
+        $dasar = fn() => $this->milik($request->user())->whereNull('parent_id')
+            ->where('commentable_type', $post->getMorphClass())->where('commentable_id', $post->id);
+        $jumlah = $dasar()->selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
+        $jumlah['sampah'] = $dasar()->onlyTrashed()->count();
+
+        $status = $request->query('status');
+        if (!in_array($status, ['draft', 'publish', 'semua', 'sampah'], true)) {
+            $status = $jumlah->get('draft', 0) ? 'draft' : 'semua';
+        }
+        $halaman = fn(?int $ke = null) => $dasar()
+            ->when($status === 'sampah', fn($q) => $q->onlyTrashed())
+            ->when(in_array($status, ['draft', 'publish'], true), fn($q) => $q->where('status', $status))
+            ->with(['childs' => fn($q) => $q->oldest('id')])->latest('id')->paginate(10, ['*'], 'page', $ke);
+        $komentar = $halaman();
+        // Isi halaman terakhir bisa habis setelah ditampilkan atau dihapus
+        if ($komentar->isEmpty() && $komentar->currentPage() > 1) {
+            $komentar = $halaman($komentar->lastPage());
+        }
+
+        return response()->view('cms::backend.comments.tulisan', [
+            'post' => $post,
+            'komentar' => $komentar->appends(['status' => $status]),
+            'jumlah' => $jumlah,
+            'status' => $status,
+            'menunggu' => $status === 'draft' ? $dasar()->where('status', 'draft')->limit(100)->pluck('id')->all() : [],
+        ]);
+    }
+
+    /** Di mana pengunjung boleh berkomentar, dan apakah komentar baru langsung tampil. Berlaku untuk website yang sedang dibuka saja. */
+    public function tempat(Request $request)
+    {
+        admin_only();
+        $isi = $request->validate(['tempat' => ['required_without:baru', Rule::in(PublicComments::PILIHAN)], 'baru' => [Rule::in(PublicComments::BARU)]]);
+        if (isset($isi['baru'])) {
+            PublicComments::simpanBaru($isi['baru']);
+
+            return response()->json(['message' => $isi['baru'] === 'tampil' ? 'Komentar baru langsung tampil di website.' : 'Komentar baru menunggu Anda periksa.']);
+        }
+        PublicComments::simpan($isi['tempat']);
+
+        return response()->json(['message' => [
+            'tidak' => 'Kolom komentar dimatikan.',
+            'pilihan' => 'Kolom komentar tampil di tulisan yang Anda pilih.',
+            'semua' => 'Kolom komentar tampil di semua tulisan.',
+        ][$isi['tempat']]]);
     }
 
     public function tindak(Request $request)

@@ -36,13 +36,22 @@ Route::controller(\Leazycms\Web\Http\Controllers\PushController::class)->prefix(
 });
 Route::get('comments', [CommentController::class, 'index'])->name('comments');
 Route::post('comments', [CommentController::class, 'tindak'])->name('comments.tindak');
+Route::post('comments/tempat', [CommentController::class, 'tempat'])->name('comments.tempat');
 Route::post('comments/{comment}/balas', [CommentController::class, 'balas'])->name('comments.balas');
-Route::get('comments-get/{post?}', [PanelController::class, 'get_comments'])->name('comments.get');
+Route::get('comments-get/{post}', [CommentController::class, 'tulisan'])->whereNumber('post')->name('comments.get');
 Route::get('global-media-list', [PanelController::class, 'globalMediaList'])->name('global.media.list');
 Route::controller(\Leazycms\Web\Http\Controllers\BlockedIpController::class)->prefix('security/blocked-ip')->group(function () {
     Route::get('/', 'index')->name('blocked-ip');
     Route::post('/', 'store')->name('blocked-ip.store');
     Route::post('tindak', 'tindak')->name('blocked-ip.tindak');
+});
+Route::controller(\Leazycms\Web\Http\Controllers\ApiAccessController::class)->prefix('api-akses')->name('api-akses')->group(function () {
+    Route::get('/', 'index');
+    Route::post('/', 'tindak')->name('.tindak');
+    Route::post('kunci', 'simpanKunci')->middleware('throttle:30,1')->name('.kunci');
+    Route::post('ip', 'ipBebas')->name('.ip');
+    Route::get('data/{modul}', 'modul')->name('.modul');
+    Route::post('data/{modul}', 'simpanModul')->name('.modul.simpan');
 });
 Route::match(['get', 'post'], 'print/posts', [PostController::class, 'printPosts'])->name('print.posts');
 Route::match(['get', 'post'], 'print/post/{id}', [PostController::class, 'printDetail'])->name('post.print_detail');

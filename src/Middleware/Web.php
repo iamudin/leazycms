@@ -137,6 +137,9 @@ class Web
                     );
                 }
             }
+            if (!is_custom_web_route_matched()) {
+                $content = \Leazycms\Web\Support\PageExtras::sisipkan($content);
+            }
             $content = preg_replace_callback('/<img\s+([^>]*?)src=["\']([^"\']*?)["\']([^>]*?)>/', function ($matches) use ($request) {
                 $fullTag = $matches[0];
                 if (strpos($fullTag, 'no-lazy') !== false || strpos($fullTag, 'eager') !== false || strpos($fullTag, 'fetchpriority') !== false) {

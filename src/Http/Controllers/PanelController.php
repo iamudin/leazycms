@@ -341,21 +341,6 @@ class PanelController extends Controller implements HasMiddleware
             ->limit(10)
             ->get();
     }
-    /**
-     * Admin boleh mengelola semua komentar; user lain hanya komentar pada post miliknya.
-     */
-    function get_comments(Request $request, Post $post)
-    {
-        abort_if(!CommentController::bolehKelola($post, $request->user()), 403, 'Akses terbatas');
-        $comments = $post->comments()->latest()->paginate(2);
-        return response()->json([
-            'title' => $post->title,
-            'comments' => $comments->items(),
-            'current_page' => $comments->currentPage(),
-            'last_page' => $comments->lastPage(),
-            'total' => $comments->total()
-        ]);
-    }
     protected function toDashboard($request)
     {
         if (!$request->segment(2))
@@ -750,7 +735,6 @@ if(!is_main_domain()){
         ), is_main_domain() ? [['Brand Footer Watermark', 'footer_brand_status']] : []);
         $data['security'] = array(
 
-            ['Allow IP', '0.0.0.0,0.0.1.0,..,..'],
             ['Filter Request Client', 'Aktifkan / Nonaktifkan'],
             ['Forbidden Keyword', 'Judi Online, Gacor, xxx, other'],
             ['Time Limit Login', 'default 10 times'],
@@ -793,13 +777,6 @@ if(!is_main_domain()){
                     }
 
 
-
-                    if ($key == 'allow_ip' && $value) {
-                        $ips = array_map('trim', explode(',', $value));
-                        foreach ($ips as $ip) {
-                            removeIpFromBlacklist($ip);
-                        }
-                    }
 
                     if ($key != 'block_ip') {
                         if (config('modules.multisite_enabled') && !is_main_domain() && function_exists('disallow_option_key') && disallow_option_key($key)) {

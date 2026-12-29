@@ -438,6 +438,11 @@ class CmsServiceProvider extends ServiceProvider
             config(['log-viewer.timezone' => config('modules.timezone')]);
         }
         Config::set('auth.providers.users.model', 'Leazycms\Web\Models\User');
+        // Sesi dan cookie masuk dipakai bersama semua website, sedangkan di domain utama data pengguna tidak disaring per tenant.
+        // Tanpa ini, sesi admin sebuah tenant yang dibawa ke domain utama diterima sebagai admin utama.
+        Auth::provider('eloquent', fn ($app, array $config) => (new \Illuminate\Auth\EloquentUserProvider($app['hash'], $config['model']))
+            ->withQuery(fn ($q) => config('modules.multisite_enabled') && app()->has('tenant') && $q->getModel() instanceof \Leazycms\Web\Models\User
+                ? $q->where($q->getModel()->getTable() . '.tenant_id', tenant()->id) : $q));
 
         if (
             !config('modules.multisite_enabled') && DB::connection()->getDatabaseName() &&

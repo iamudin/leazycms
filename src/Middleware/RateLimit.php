@@ -271,7 +271,7 @@ class RateLimit
         }
         $this->logging_request($request);
         $this->dangerous_request($request);
-        if (!in_array($request->segment(1), ['favicon.ico', 'logo.webp', 'stats.webp', 'stats.png', 'stats.jpg', 'captcha-image', admin_path()]) && !$request->ajax() && app()->environment('production') && !Route::is('stream') && !Route::is('captcha') && !\Leazycms\Web\Support\TemplatePreview::active()) {
+        if (!in_array($request->segment(1), ['favicon.ico', 'logo.webp', 'stats.webp', 'stats.png', 'stats.jpg', 'captcha-image', admin_path()]) && !$request->ajax() && app()->environment('production') && !Route::is('stream') && !Route::is('captcha') && !\Leazycms\Web\Support\TemplatePreview::active() && !\Leazycms\Web\Support\ApiAccess::jalur($request)) {
             ratelimiter($request, get_option('time_limit_reload'));
         }
         forbidden($request);

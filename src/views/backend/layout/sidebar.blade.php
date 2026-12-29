@@ -515,7 +515,7 @@
                         <span class="app-menu__label">Webmail</span></a>
                 </li> --}}
                 <li
-                    class="treeview {{ active_item(['setting', 'appearance', 'cache', 'plugins']) ? 'is-expanded' : '' }}">
+                    class="treeview {{ active_item(['setting', 'appearance', 'cache', 'plugins', 'api-akses']) ? 'is-expanded' : '' }}">
                     <a class="app-menu__item" href="#" data-toggle="treeview"><i class="app-menu__icon fa fa-gear "></i><span
                             class="app-menu__label">Pengaturan</span><i class="treeview-indicator fa fa-chevron-right"></i>
                     </a>
@@ -536,6 +536,12 @@
                                 <a wire:navigate class="treeview-item {{ active_item(val: 'plugins') }}"
                                     href="{{ route('admin.plugins') }}"><i class="icon fa fa-plug "></i>
                                     Plugin</a>
+                            </li>
+                        @endif
+                        @if (\Leazycms\Web\Support\ApiAccess::boleh())
+                            <li>
+                                <a wire:navigate class="treeview-item {{ active_item('api-akses') }}"
+                                    href="{{ route('api-akses') }}"><i class="icon fa fa-code "></i> Akses API</a>
                             </li>
                         @endif
                     </ul>

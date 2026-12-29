@@ -47,6 +47,8 @@
     .pos-sematan { color: #c2410c; font-size: 13px; }
     .pos-tanda { padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
     .pos-tanda:hover { color: var(--tnt-utama); }
+    .pos-tanda--baru { padding: 1px 9px; border-radius: 99px; background: #fdf0d5; color: #7a4a00; font-weight: 600; }
+    .pos-tanda--baru:hover { background: #fbe3b3; color: #7a4a00; }
     .pos-waktu, .pos-angka { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .pos-deret { display: flex; gap: 4px; justify-content: flex-end; }
     .pos-aksi { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; color: #475569 !important; font-size: 15px; cursor: pointer; text-decoration: none !important; }

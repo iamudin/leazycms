@@ -27,30 +27,57 @@ class WebController extends Controller
             'answer' => 'required|integer',
         ]);
 
-        $polling = PollingTopic::select('id', 'keyword', 'duration')->find((int) $request->topic);
+        $polling = PollingTopic::milikSitus()->where('status', 'publish')->select('id', 'keyword', 'duration')->find((int) $request->topic);
         // Cookie dicek berdasarkan keyword polling dari DB (sebelumnya memakai input user,
         // sehingga cek "sudah memilih" bisa dilewati), dan opsi harus milik topik tsb.
         $optionValid = $polling && \Leazycms\Web\Models\PollingOption::where('id', (int) $request->answer)
             ->where('polling_topic_id', $polling->id)
             ->exists();
-        if ($polling && $optionValid && empty($request->cookie('polling_' . $polling->keyword))) {
-            PollingResponse::create([
+        if (!$polling || !$optionValid) {
+            return response('', 404);
+        }
+
+        $cookieName = 'polling_' . $polling->keyword;
+        $kunciSesi = 'polling_suara.' . $polling->id;
+        $sudah = filled($request->cookie($cookieName));
+        // Ganti jawaban: hanya suara yang dikirim dari sesi ini, dan hanya selama masa memilihnya belum lewat
+        $suara = $sudah && $request->session()->has($kunciSesi)
+            ? PollingResponse::whereKey($request->session()->get($kunciSesi))
+                ->whereIn('polling_option_id', \Leazycms\Web\Models\PollingOption::where('polling_topic_id', $polling->id)->select('id'))->first()
+            : null;
+        if ($sudah && !$suara) {
+            return response((string) polling_form($polling->keyword));
+        }
+
+        if ($suara) {
+            $suara->update(['polling_option_id' => (int) $request->answer]);
+        } else {
+            $suara = PollingResponse::create([
                 'polling_option_id' => (int) $request->answer,
                 'ip' => $request->ip(),
                 'reference' => mb_substr(strip_tags((string) $request->headers->get('referer')), 0, 255),
             ]);
-            $cookieName = 'polling_' . $polling->keyword;
-            $cookieValue = (string) (int) $request->answer;
-            $duration = (int) ($polling->duration ?: 1440);
-
-            // Set cookie in request so polling_form can read it
-            $request->cookies->set($cookieName, $cookieValue);
-
-            $html = polling_form($polling->keyword);
-
-            return response($html)
-                ->cookie($cookieName, $cookieValue, $duration);
+            $request->session()->put($kunciSesi, $suara->id);
         }
+        $cookieValue = (string) (int) $request->answer;
+        // Set cookie in request so polling_form can read it
+        $request->cookies->set($cookieName, $cookieValue);
+
+        return response((string) polling_form($polling->keyword))
+            ->cookie($cookieName, $cookieValue, (int) ($polling->duration ?: 1440));
+    }
+
+    /** Halaman satu polling. Dibuka lewat tautan yang disalin dari panel, menu, atau WhatsApp. */
+    public function polling(string $keyword)
+    {
+        $polling = PollingTopic::milikSitus()->where('keyword', $keyword)->where('status', 'publish')->first();
+        $isi = $polling ? trim((string) polling_form($keyword)) : '';
+        if ($isi === '') {
+            return app(\Leazycms\Web\Http\Controllers\NotFoundController::class)->error404();
+        }
+        page_name($polling->title, Str::limit(\Leazycms\Web\Support\PollingPlacement::keterangan($polling), 155) ?: 'Pilih jawaban Anda dan lihat hasilnya.');
+
+        return view('cms::layouts.polling', compact('polling', 'isi'));
     }
 
     public function formSubmit(Request $request, $module)
@@ -825,25 +852,6 @@ class WebController extends Controller
         return view('cms::layouts.master');
     }
 
-    public function api(Request $req, Post $post, $id = null)
-    {
-        $allowIp = get_option('allow_ip');
-        if (empty($allowIp) || ($allowIp && !in_array(get_client_ip(), explode(",", $allowIp)))) {
-            return app(\Leazycms\Web\Http\Controllers\NotFoundController::class)->error404();
-        }
-        if ($id) {
-            return response([
-                'code' => 200,
-                'status' => "success",
-                'data' => $post->selectedColumn()->with('user')->whereStatus('publish')->findOrFail($id)
-            ], 200);
-        }
-        return response([
-            'code' => 200,
-            'status' => "success",
-            'data' => $post->index(get_post_type(), true)
-        ], 200);
-    }
     public function index(Post $post)
     {
         $modul = current_module();
@@ -936,12 +944,18 @@ class WebController extends Controller
         }
 
         if ($request->ajax() && $request->isMethod('post')) {
-            if ($detail->allow_comment !== 'Y') {
+            if (!\Leazycms\Web\Support\PublicComments::terbuka($detail, $modul)) {
                 return response()->json(['error' => 'Closed', 'message' => 'Komentar ditutup.'], 403);
             }
             $request->validate([
-                'name' => 'required',
-                'captcha' => 'required|min:5|max:5'
+                'name' => 'required|string',
+                'email' => 'nullable|string',
+                'comment_content' => 'nullable|string|required_without:comment_meta',
+                'captcha' => 'required|string|min:5|max:5'
+            ], [
+                'name.*' => 'Isi nama Anda.',
+                'comment_content.*' => 'Tulis komentarnya dulu.',
+                'captcha.*' => 'Ketik 5 huruf dan angka pada gambar.',
             ]);
             if ($request->captcha && !captcha_check($request->captcha)) {
                 $request->session()->regenerateToken();
@@ -967,10 +981,10 @@ class WebController extends Controller
             }
 
             $comment = $detail->addComment([
-                'name' => strip_tags(substr($request->name, 0, 20)),
-                'email' => strip_tags(substr($request->email, 0, 50) ?? null),
+                'name' => strip_tags(mb_substr($request->name, 0, 50)),
+                'email' => strip_tags(mb_substr((string) $request->email, 0, 50)),
                 'ip' => get_client_ip(),
-                'content' => nl2br(strip_tags(substr($request->comment_content, 0, 500) ?? null)),
+                'content' => nl2br(strip_tags(mb_substr((string) $request->comment_content, 0, 500))),
                 'link' => $this->safeCommentLink($request->link),
                 'comment_meta' => $meta,
             ]);
@@ -986,8 +1000,19 @@ class WebController extends Controller
                 }
                 $comment->update(['comment_meta' => $meta]);
             }
+            $status = \Leazycms\Web\Support\PublicComments::statusBaru($comment->name . ' ' . $request->comment_content, $request->link, array_filter($meta) || $commentFiles);
+            $comment->update(['status' => $status]);
+            $tampil = $status === 'publish';
+            rescue(fn() => \Leazycms\Web\Models\Notification::create([
+                'title' => $tampil ? 'Komentar baru' : 'Komentar baru menunggu diperiksa',
+                'message' => $comment->name . ' berkomentar pada "' . Str::limit($detail->title, 60) . '".',
+                'type' => 'komentar',
+                'url' => route('comments', ['status' => $status]),
+                'is_read' => false,
+                'user_id' => null,
+            ]));
             $request->session()->regenerateToken();
-            return response()->json(['error' => 'None'], 200);
+            return response()->json(['error' => 'None', 'tampil' => $tampil], 200);
 
         }
         if ($detail->slug != $name) {
@@ -1069,6 +1094,7 @@ class WebController extends Controller
             }
         }
 
+        \Leazycms\Web\Support\PageExtras::siapkan($detail, $modul);
         if (View::exists('template.' . template() . '.' . $detail->type . '.' . $detail->slug)) {
             return view('template.' . template() . '.' . $detail->type . '.' . $detail->slug, $data);
         }

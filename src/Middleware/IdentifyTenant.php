@@ -44,6 +44,8 @@ class IdentifyTenant
             // Jangan redirect request backend/admin, api, livewire, captcha
             if (
                 (!$adminPrefix || $firstSegment !== $adminPrefix)
+                // Alamat {modul}/api: kunci di header hilang bila permintaannya dialihkan ke domain lain
+                && $request->segment(2) !== 'api'
                 && !in_array($firstSegment, ['api', 'captcha', 'livewire', '_debugbar', 'sanctum'])
             ) {
                 $parkedDomain = Cache::rememberForever(

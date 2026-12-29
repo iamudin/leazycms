@@ -140,7 +140,7 @@
                     @include('cms::backend.setting.saklar', ['nama' => 'frame_embed', 'label' => 'Boleh ditampilkan di dalam website lain', 'bantuan' => 'Bila mati, website lain tidak bisa memuat halaman Anda dalam bingkai (iframe). Lebih aman dimatikan.', 'aktif' => $ya('frame_embed')])
                 </div>
                 @include('cms::backend.setting.isian', ['nama' => 'forbidden_keyword', 'label' => 'Kata terlarang tambahan', 'contoh' => 'judi, gacor', 'bantuan' => 'Pisahkan dengan koma. Kata umum berbahaya sudah disaring dari bawaan.'])
-                @include('cms::backend.setting.isian', ['nama' => 'allow_ip', 'label' => 'IP yang boleh memakai API', 'contoh' => '203.0.113.10,203.0.113.11', 'bantuan' => 'Untuk akses data lewat API. Pisahkan dengan koma tanpa spasi. Kosong berarti API tertutup.'])
+                <p class="tnt-redup">Izin mengambil data lewat API diatur di <a wire:navigate href="{{ route('api-akses') }}">Pengaturan → Akses API</a>.</p>
                 <h3><i class="fa fa-ban" style="color:#b42318" aria-hidden="true"></i>Cegah pengunjung menyalin</h3>
                 <p class="tnt-redup">Yang dinyalakan akan diblokir di website. Ini hanya mempersulit, tidak benar-benar mencegah penyalinan.</p>
                 <div class="set-daftar set-daftar--dua">

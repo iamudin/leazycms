@@ -8,6 +8,13 @@
     $status = $polling->status ?? 'publish';
     $kode = $polling ? '{' . "{ polling_form('{$polling->keyword}') }" . '}' : '';
     $suara = $pilihan->sum('responses_count');
+    $letak = \Leazycms\Web\Support\PollingPlacement::class;
+    $tampil = $polling ? ($letak::untuk($polling) ?? 'template') : 'beranda';
+    $tempat = [
+        'beranda' => ['Beranda', 'Di bagian bawah halaman depan'],
+        'tulisan' => ['Di bawah tulisan', 'Setelah isi setiap berita atau artikel'],
+        'tautan' => ['Hanya lewat tautan', 'Untuk dibagikan di WhatsApp atau dipasang di menu'],
+    ] + ($tampil === 'template' ? ['template' => ['Diatur template', 'Muncul di tempat yang disediakan template']] : []);
 @endphp
 @push('styles')
 <style>
@@ -28,12 +35,21 @@
     .pol textarea.tnt-isian { min-height: 84px; resize: vertical; }
     .pol-kode { display: block; margin: 0 0 10px; padding: 10px 12px; border-radius: 8px; background: #0f172a; color: #e2e8f0; font-size: 13px; overflow-wrap: anywhere; }
     .pol .tnt-simpan { border: 1px solid var(--tnt-garis); border-radius: 12px; }
+    .pol-pembuat summary { font-weight: 700; cursor: pointer; }
+    .pol-pembuat[open] summary { margin-bottom: 12px; }
+    .pol-pembuat summary i { margin: 0 6px; }
     @media (max-width: 991px) { .pol-atur { grid-template-columns: minmax(0, 1fr); } }
 </style>
 @endpush
 <div class="tnt pos usr pol">
     <div class="tnt-atas">
         <div class="pos-kepala pol-kepala"><a wire:navigate href="{{ route('polling') }}" class="tnt-tombol tnt-tombol--ikon" title="Kembali ke daftar polling" aria-label="Kembali ke daftar polling"><i class="fa fa-arrow-left" aria-hidden="true"></i></a><i class="fa fa-bar-chart" aria-hidden="true"></i><div><h1>{{ $polling ? 'Ubah Polling' : 'Buat Polling' }}</h1><div class="tnt-redup">{{ $polling ? number_format($suara, 0, ',', '.') . ' suara masuk' : 'Satu pertanyaan dengan beberapa pilihan jawaban' }}</div></div></div>
+        @if($polling && $status === 'publish')
+            <div class="tnt-aksi">
+                <a href="{{ $letak::lihat($polling) }}" target="_blank" rel="noopener" class="tnt-tombol"><i class="fa fa-external-link" style="color:#15803d" aria-hidden="true"></i> Lihat di website</a>
+                <button type="button" class="tnt-tombol" data-salin="{{ $letak::alamat($polling) }}"><i class="fa fa-link" style="color:#2563eb" aria-hidden="true"></i> Salin tautan</button>
+            </div>
+        @endif
     </div>
     <form method="post" data-kirim action="{{ $polling ? route('polling.update', $polling->id) : route('polling.store') }}" id="pol-form">
         @csrf
@@ -44,7 +60,8 @@
                 <section class="tnt-kotak usr-bagian">
                     <h2><i class="fa fa-question-circle" style="color:#c2570c" aria-hidden="true"></i> Pertanyaan</h2>
                     <div class="tnt-kolom"><label for="pol-judul">Pertanyaan</label><input class="tnt-isian" id="pol-judul" name="title" maxlength="255" value="{{ $polling->title ?? '' }}" placeholder="Contoh: Bagaimana pelayanan kami?" autocomplete="off"></div>
-                    <div class="tnt-kolom mb-0"><label for="pol-ket">Catatan <span class="tnt-redup">(boleh kosong)</span></label><textarea class="tnt-isian" id="pol-ket" name="description" maxlength="1000" placeholder="Untuk Anda sendiri, tidak tampil di formulir polling">{{ $polling->description ?? '' }}</textarea></div>
+                    <div class="tnt-kolom mb-0"><label for="pol-ket">Keterangan <span class="tnt-redup">(boleh kosong)</span></label><textarea class="tnt-isian" id="pol-ket" name="description" maxlength="1000" placeholder="Contoh: Jawaban Anda membantu kami memperbaiki pelayanan.">{{ $polling->description ?? '' }}</textarea>
+                        <p class="tnt-redup">Tampil di bawah pertanyaan.@if($polling && filled($polling->description) && $letak::keterangan($polling) === '') <strong>Isi ini sebelumnya catatan pribadi dan akan terlihat pengunjung setelah disimpan. Kosongkan bila hanya untuk Anda.</strong>@endif</p></div>
                 </section>
                 <section class="tnt-kotak usr-bagian">
                     <h2><i class="fa fa-list-ul" style="color:#2563eb" aria-hidden="true"></i> Pilihan jawaban</h2>
@@ -53,7 +70,7 @@
                         @for($i = $pilihan->count(); $i < 2; $i++) @include('cms::backend.polling.pilihan', ['o' => null, 'kunci' => 'n' . $i]) @endfor
                     </div>
                     <template id="pol-baru">@include('cms::backend.polling.pilihan', ['o' => null, 'kunci' => '__KUNCI__'])</template>
-                    <div class="tnt-kolom mb-0"><input type="hidden" name="opsi_ada" value="1"><button type="button" class="tnt-tombol" id="pol-tambah"><i class="fa fa-plus" style="color:#2563eb" aria-hidden="true"></i> Tambah pilihan</button><p class="tnt-redup">Tekan Enter untuk pilihan berikutnya, geser untuk mengurutkan. Gambar hanya muncul bila template Anda mendukungnya.</p></div>
+                    <div class="tnt-kolom mb-0"><input type="hidden" name="opsi_ada" value="1"><button type="button" class="tnt-tombol" id="pol-tambah"><i class="fa fa-plus" style="color:#2563eb" aria-hidden="true"></i> Tambah pilihan</button><p class="tnt-redup">Tekan Enter untuk pilihan berikutnya, geser untuk mengurutkan. Bila diberi gambar, pilihan tampil sebagai kartu foto.</p></div>
                 </section>
             </div>
             <div>
@@ -63,18 +80,21 @@
                         <label class="tnt-pilih"><input type="radio" name="status" value="publish" @checked($status === 'publish')><span><b>Tampil</b><span class="tnt-redup">Pengunjung bisa memilih</span></span></label>
                         <label class="tnt-pilih"><input type="radio" name="status" value="draft" @checked($status !== 'publish')><span><b>Draf</b><span class="tnt-redup">Tidak terlihat di website</span></span></label>
                     </div></div>
+                    <div class="tnt-kolom"><span class="tnt-label">Tampilkan di</span><div class="tnt-izin">
+                        @foreach($tempat as $kunci => [$nama, $ket])<label class="tnt-pilih"><input type="radio" name="tampil" value="{{ $kunci }}" @checked($tampil === $kunci)><span><b>{{ $nama }}</b><span class="tnt-redup">{{ $ket }}</span></span></label>@endforeach
+                    </div></div>
                     <div class="tnt-kolom mb-0"><label for="pol-lama">Boleh memilih lagi setelah</label><div class="tnt-gabung"><input type="number" min="1" class="tnt-isian" id="pol-lama" value="{{ $menit / $satuan }}"><select class="tnt-isian" id="pol-satuan" aria-label="Satuan waktu" style="flex:0 0 110px">@foreach([1 => 'Menit', 60 => 'Jam', 1440 => 'Hari'] as $k => $n)<option value="{{ $k }}" @selected($satuan === $k)>{{ $n }}</option>@endforeach</select></div><p class="tnt-redup">Selama itu, pengunjung yang sudah memilih hanya melihat hasilnya.</p></div>
                 </section>
-                <section class="tnt-kotak usr-bagian">
-                    <h2><i class="fa fa-code" style="color:#0f766e" aria-hidden="true"></i> Pasang di website</h2>
+                <details class="tnt-kotak usr-bagian pol-pembuat">
+                    <summary><i class="fa fa-code" style="color:#0f766e" aria-hidden="true"></i> Untuk pembuat template</summary>
                     @if($polling)
-                        <p class="tnt-redup">Polling muncul di tempat template memanggil kata kuncinya. Tempel kode ini di berkas template bila belum terpasang.</p>
+                        <p class="tnt-redup">Tempel kode ini di berkas template bila ingin menaruh polling di tempat lain.</p>
                         <code class="pol-kode">{{ $kode }}</code>
-                        <button type="button" class="tnt-tombol" id="pol-salin"><i class="fa fa-copy" aria-hidden="true"></i> Salin kode</button>
+                        <button type="button" class="tnt-tombol" data-salin="{{ $kode }}"><i class="fa fa-copy" aria-hidden="true"></i> Salin kode</button>
                     @else
-                        <div class="tnt-kolom mb-0"><label for="pol-kunci">Kata kunci <span class="tnt-redup">(boleh kosong)</span></label><input class="tnt-isian" id="pol-kunci" name="keyword" maxlength="60" placeholder="Dibuat otomatis dari pertanyaan" autocomplete="off"><p class="tnt-redup">Isi hanya bila template Anda sudah menentukan kata kuncinya. Tidak bisa diubah setelah disimpan.</p></div>
+                        <div class="tnt-kolom mb-0"><label for="pol-kunci">Kata kunci <span class="tnt-redup">(boleh kosong)</span></label><input class="tnt-isian" id="pol-kunci" name="keyword" maxlength="60" placeholder="Dibuat otomatis dari pertanyaan" autocomplete="off"><p class="tnt-redup">Isi hanya bila template sudah menentukan kata kuncinya. Tidak bisa diubah setelah disimpan.</p></div>
                     @endif
-                </section>
+                </details>
             </div>
         </div>
         <div class="tnt-simpan"><a wire:navigate href="{{ route('polling') }}" class="tnt-tombol">Batal</a><button type="submit" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-check" aria-hidden="true"></i> Simpan polling</button></div>
@@ -110,11 +130,9 @@
             var hitung = function () { form.elements.duration.value = lama.value ? Math.round(lama.value * satuan.value) : ''; };
             lama.addEventListener('input', hitung);
             satuan.addEventListener('change', hitung);
-            var salin = document.getElementById('pol-salin');
-            if (salin) salin.addEventListener('click', function () {
-                var kode = form.querySelector('.pol-kode'), pilih = getSelection();
-                pilih.selectAllChildren(kode);
-                (navigator.clipboard ? navigator.clipboard.writeText(kode.textContent) : Promise.resolve(document.execCommand('copy'))).then(function () { pilih.removeAllRanges(); notif('Kode sudah disalin.', 'success'); }, function () { document.execCommand('copy'); notif('Kode sudah disalin.', 'success'); });
+            $(form).closest('.pol').on('click', '[data-salin]', function () {
+                var teks = this.dataset.salin, manual = function () { var t = document.createElement('textarea'); t.value = teks; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
+                (navigator.clipboard ? navigator.clipboard.writeText(teks).catch(manual) : Promise.resolve(manual())).then(function () { notif('Sudah disalin.', 'success'); });
             });
         });
     </script>

@@ -154,7 +154,7 @@ class CreateModuleCommand extends Command
         $this->info("\n--- 🌐 Pengaturan Halaman Web Publik ---");
         $webIndex = $this->confirm("Buat rute halaman arsip/daftar publik (/{$slug})?", true);
         $webDetail = $this->confirm("Buat rute halaman detail publik (/{$slug}/slug-item)?", true);
-        $webApi = $this->confirm("Aktifkan REST API publik (/api/v1/{$slug})?", true);
+        $webApi = $this->confirm("Aktifkan API untuk modul ini (/{$slug}/api, butuh kunci akses)?", true);
         $webHistory = $this->confirm("Aktifkan navigasi Next / Previous postingan?", true);
 
         // 8. Rakit array add_module

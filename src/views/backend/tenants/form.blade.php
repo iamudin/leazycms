@@ -30,6 +30,7 @@
     $izin = [
         ['allow_park_domain', 'Pasang domain sendiri', 'Tenant bisa menghubungkan domainnya lewat Setting → Domain.', '0', true],
         ['allow_backup', 'Backup mandiri', 'Tenant bisa membuat dan memulihkan backup websitenya sendiri. Satu backup sehari, tiga terbaru disimpan.', '0', !$utama],
+        ['allow_api', 'Akses API (premium)', 'Tenant bisa membuat kunci supaya aplikasi lain mengambil isi websitenya. Bila dimatikan, semua kuncinya langsung tidak berlaku.', '0', !$utama],
         ['allow_manage_user', 'Kelola pengguna', 'Menu User tampil di panel tenant.', '0', true],
         ['allow_multi_login', 'Boleh masuk di beberapa perangkat', 'Satu akun bisa dipakai bersamaan di beberapa perangkat.', '0', $utama],
         ['allow_edit_modules', 'Edit modul template', 'Tenant bisa mengubah berkas modules di editor template.', '0', true],

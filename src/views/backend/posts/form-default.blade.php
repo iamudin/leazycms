@@ -299,13 +299,17 @@
                                 <i class="fa fa-copy copy text-danger pointer ml-1" title="Klik untuk menyalin kode" data-copy="{{ dec64($post->password) }}" style="cursor:pointer;"></i>
                             @endif
                         </div>
+                        {{-- Hanya berpengaruh bila di halaman Komentar dipilih "Tulisan yang saya pilih" --}}
+                        @if(\Leazycms\Web\Support\PublicComments::pilihan() === 'pilihan')
                         <div class="custom-control custom-switch mb-2">
+                            <input type="hidden" name="atur_komentar" value="1">
                             <input type="checkbox" class="custom-control-input" id="switch-comment" name="allow_comment" value="Y"
                                 {{ $post && $post->allow_comment == 'Y' ? 'checked=checked' : '' }}>
                             <label class="custom-control-label font-weight-600" for="switch-comment">
-                                Izinkan Komentar {!! help('Jika dicentang, maka pengunjung bisa mengirim komentar pada postingan ini') !!}
+                                Izinkan Komentar {!! help('Pengunjung bisa berkomentar di bawah tulisan ini. Komentar tampil setelah Anda periksa di menu Komentar') !!}
                             </label>
                         </div>
+                        @endif
                     @endif
 
                     <div class="custom-control custom-switch mb-1">

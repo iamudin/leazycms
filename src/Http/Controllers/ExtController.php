@@ -363,8 +363,10 @@ class ExtController extends Controller
         return Response::json([
             'status' => 'success',
             'token' => $newToken,
-            'url' => url('captcha-image/' . $newToken . '.webp')
-        ]);
+            'url' => url('captcha-image/' . $newToken . '.webp'),
+            // Halaman yang di-cache membawa token lama, jadi formulirnya meminta yang baru di sini
+            'csrf' => csrf_token(),
+        ])->header('Cache-Control', 'no-store, private');
     }
 
     public function generate_captcha($session = null)
