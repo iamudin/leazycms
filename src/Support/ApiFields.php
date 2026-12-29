@@ -30,6 +30,7 @@ class ApiFields
         $tambah('url', 'Alamat tanpa domain', 'Utama');
         $tambah('description', 'Ringkasan', 'Utama');
         if (!empty($form->editor)) {
+            $tambah('short_content', 'Cuplikan isi (20 kata pertama)', 'Utama', false);
             $tambah('content', 'Isi lengkap', 'Utama');
         }
         $tambah('created_at', 'Waktu dibuat', 'Utama');
@@ -115,6 +116,8 @@ class ApiFields
             'id' => (int) $post->id,
             'title', 'slug', 'url', 'description', 'media_description' => $post->getRawOriginal($isian),
             'link' => $post->link,
+            // Tulisan lama atau hasil impor belum tentu punya cuplikan tersimpan
+            'short_content' => $post->getRawOriginal('short_content') ?: (short_content((string) $post->getRawOriginal('content')) ?: null),
             'content' => self::isi((string) $post->getRawOriginal('content'), $post),
             'created_at', 'updated_at' => $post->$isian?->toJSON(),
             'media' => $post->media ?: null,
