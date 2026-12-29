@@ -31,7 +31,7 @@ class BannerPosition
     /** Sama dengan recache_banner(): slug kategorinya. Kosong berarti belum tampil di mana pun. */
     public static function milik(Post $banner): string
     {
-        return (string) $banner->category?->slug;
+        return self::kunci($banner->category?->slug);
     }
 
     public static function label(string $posisi): string
@@ -53,8 +53,9 @@ class BannerPosition
             foreach (Finder::create()->files()->in($folder)->name('*.php')->contains('get_banner')->sortByName() as $berkas) {
                 $isi = preg_replace('/\{\{--.*?--\}\}/s', '', $berkas->getContents());
                 $tidakTentu = $tidakTentu || preg_match('/\bget_banner\(\s*[^\s\'")]/', $isi);
-                preg_match_all('/\bget_banner\(\s*([\'"])([\w-]+)\1\s*(?:,\s*([^\s)]+))?/', $isi, $cocok, PREG_SET_ORDER);
+                preg_match_all('/\bget_banner\(\s*([\'"])([\w -]+)\1\s*(?:,\s*([^\s)]+))?/', $isi, $cocok, PREG_SET_ORDER);
                 foreach ($cocok as $c) {
+                    $c[2] = self::kunci($c[2]);
                     $lama = $hasil[$c[2]] ?? ['jumlah' => 1, 'tempat' => []];
                     $batas = !isset($c[3]) ? 1 : (ctype_digit($c[3]) ? max(1, (int) $c[3]) : null);
                     $hasil[$c[2]] = [
@@ -129,9 +130,9 @@ class BannerPosition
     public static function kategori(string $posisi, ?int $tenant = null): int
     {
         $tenant = config('modules.multisite_enabled') ? $tenant : null;
-        $ada = Category::whereType('banner')->when($tenant, fn ($q) => $q->where('tenant_id', $tenant))->where('slug', $posisi)->value('id');
+        $ada = Category::whereType('banner')->when($tenant, fn ($q) => $q->where('tenant_id', $tenant))->orderBy('id')->get(['id', 'slug'])->first(fn ($k) => self::kunci($k->slug) === $posisi);
         if ($ada) {
-            return (int) $ada;
+            return (int) $ada->id;
         }
         $baru = (new Category())->forceFill(['type' => 'banner', 'name' => (string) str($posisi)->replace('-', ' ')->title(), 'slug' => $posisi, 'url' => 'banner/category/' . $posisi, 'status' => 'publish'] + ($tenant ? ['tenant_id' => $tenant] : []));
         $baru->save();

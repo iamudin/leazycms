@@ -859,8 +859,8 @@ class PostController extends Controller implements HasMiddleware
             $data = $request->validate($post_field);
             if ($post->type === 'menu' && $request->filled('posisi_menu')) {
                 $posisi = MenuPosition::kunci($request->input($request->input('posisi_menu') === '__lain' ? 'posisi_lain' : 'posisi_menu'));
-                if (!preg_match(MenuPosition::POLA, $posisi)) {
-                    throw \Illuminate\Validation\ValidationException::withMessages(['posisi_lain' => 'Nama posisi hanya boleh huruf, angka, spasi, dan tanda hubung.']);
+                if (!preg_match(MenuPosition::POLA, $posisi) && ($posisi === '' || !isset(MenuPosition::buatan($post, [])[$posisi]))) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['posisi_lain' => 'Isi nama posisi dengan huruf atau angka, maksimal 60.']);
                 }
             }
             if ($post->type === 'banner') {
@@ -1081,9 +1081,14 @@ class PostController extends Controller implements HasMiddleware
             $data['data_loop'] = $datanya;
             if (get_post_type() == 'menu') {
                 $fixd = json_decode($request->menu_json, true);
-                $mnews = [];
-                processMenu($fixd, $datanya, $mnews);
-                $data['data_loop'] = $mnews;
+                if (is_array($fixd)) {
+                    $mnews = [];
+                    processMenu($fixd, $datanya, $mnews);
+                    $data['data_loop'] = $mnews;
+                } else {
+                    // Susunannya tidak terkirim, misalnya skrip halaman gagal dimuat. Menu yang dikosongkan mengirim "[]".
+                    unset($data['data_loop']);
+                }
             }
         }
         $data['password'] = $request->password ? (!empty($post->password) ? $post->password : rtrim(enc64(rand(0000, 9999)), '=')) : null;
@@ -1107,6 +1112,55 @@ class PostController extends Controller implements HasMiddleware
         $this->recache(get_post_type(), $post->tenant_id);
 
         return back()->with('success', $module->title . ' Berhasil diperbarui');
+    }
+
+    /** Mengganti nama atau menghapus posisi menu buatan sendiri. Posisi dari template tidak bisa diubah di sini. */
+    public function posisiMenu(Request $request, Post $post)
+    {
+        abort_unless($post->type === 'menu', 404);
+        $this->authorizePostWrite($request, $post);
+        $isi = $request->validate(['aksi' => 'required|in:ubah,hapus', 'posisi' => 'required|string|max:255', 'nama' => 'nullable|string|max:255']);
+        $posisi = MenuPosition::kunci($isi['posisi']);
+        $diTemplate = MenuPosition::template($post->tenant_id ? (int) $post->tenant_id : null);
+        $buatan = MenuPosition::buatan($post, $diTemplate);
+        $tolak = fn(string $pesan) => response()->json(['message' => $pesan], 422);
+        if (!isset($buatan[$posisi])) {
+            return $tolak('Posisi ini sudah tidak ada. Muat ulang halamannya.');
+        }
+        $lain = MenuPosition::lainnya($post)->get();
+        $pemakai = $lain->filter(fn($m) => MenuPosition::milik($m) === $posisi);
+
+        if ($isi['aksi'] === 'hapus') {
+            if ($pemakai->isNotEmpty()) {
+                return $tolak('Posisi ini masih dipakai menu ' . $pemakai->pluck('title')->join(', ', ' dan ') . '. Pindahkan dulu ke posisi lain.');
+            }
+            if (!$buatan[$posisi]['tersimpan']) {
+                return $tolak('Posisi ini berasal dari nama menu. Pilih posisi lain, lalu simpan.');
+            }
+            MenuPosition::hapus($post, $posisi);
+        } else {
+            $nama = MenuPosition::kunci($isi['nama'] ?? '');
+            if (!preg_match(MenuPosition::POLA, $nama)) {
+                return $tolak('Isi nama posisi dengan huruf atau angka, maksimal 60.');
+            }
+            if ($nama !== $posisi) {
+                if (in_array($nama, $diTemplate, true) || isset($buatan[$nama])) {
+                    return $tolak('Posisi "' . $nama . '" sudah ada. Pilih saja di daftar.');
+                }
+                if ($dipakai = $lain->first(fn($m) => MenuPosition::milik($m) === $nama)) {
+                    return $tolak('Nama itu sudah dipakai menu ' . $dipakai->title . '.');
+                }
+                // Penulis yang hanya boleh mengurus menunya sendiri tidak ikut memindahkan menu orang lain
+                $terbatas = !$request->user()->isAdmin() && $request->user()->hasRole('menu', 'admin', true);
+                if ($terbatas && $pemakai->contains(fn($m) => (int) $m->user_id !== (int) $request->user()->id)) {
+                    return $tolak('Posisi ini juga dipakai menu milik pengguna lain, jadi hanya admin yang bisa mengubahnya.');
+                }
+                MenuPosition::gantiNama($post, $posisi, $nama);
+            }
+        }
+        $this->recache('menu', $post->tenant_id);
+
+        return response()->json(['html' => view('cms::backend.posts.menu-posisi', ['post' => $post->fresh('category')])->render()]);
     }
 
     /** Posisi yang dipilih (null bila tidak dikirim). Gambar, posisi, dan tujuannya wajib lengkap hanya saat ditampilkan. */

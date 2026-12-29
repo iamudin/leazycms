@@ -233,7 +233,9 @@
                 // Balasan yang benar adalah halaman ini lagi; selain itu berarti dialihkan, misalnya ke halaman masuk
                 if (typeof balasan !== 'string' || balasan.indexOf('id="nestable3"') < 0) return batal({ status: 401 });
                 aman = potret;
-                kunciNama(new DOMParser().parseFromString(balasan, 'text/html'));
+                var halaman = new DOMParser().parseFromString(balasan, 'text/html');
+                kunciNama(halaman);
+                if (window.gambarPosisi) gambarPosisi(halaman);
                 kabar.textContent = 'Tersimpan';
                 setTimeout(function () { if (kabar.textContent === 'Tersimpan') kabar.textContent = ''; }, 2500);
                 jadi();

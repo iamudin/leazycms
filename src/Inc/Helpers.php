@@ -3163,7 +3163,9 @@ if (!function_exists('clean_url')) {
 if (!function_exists('get_menu')) {
     function get_menu($name)
     {
-        $name = strtolower($name);
+        // Cache lama masih memakai nama apa adanya, jadi nama aslinya ikut dicari
+        $asli = strtolower($name);
+        $name = \Leazycms\Web\Support\MenuPosition::kunci($name);
         static $menus = [];
         static $recached = [];
         $cacheKey = get_current_host() . ':menu';
@@ -3184,15 +3186,15 @@ if (!function_exists('get_menu')) {
         // Cek apakah menu dengan nama $name ada
         if (
             !$needsRecache &&
-            !array_key_exists($name, $menus[$cacheKey] ?? [])
+            !array_key_exists($name, $menus[$cacheKey] ?? []) && !array_key_exists($asli, $menus[$cacheKey] ?? [])
         ) {
             $menuQuery = \Leazycms\Web\Models\Post::query()
                 ->whereType('menu')
                 ->whereStatus('publish')
-                ->where(function ($q) use ($name) {
-                    $q->where('slug', $name)
-                        ->orWhereHas('category', function ($q2) use ($name) {
-                            $q2->where('name', $name);
+                ->where(function ($q) use ($name, $asli) {
+                    $q->whereIn('slug', [$name, $asli])
+                        ->orWhereHas('category', function ($q2) use ($name, $asli) {
+                            $q2->where(fn ($q3) => $q3->whereIn('name', [$name, $asli])->orWhere('slug', $name));
                         });
                 });
             if (config('modules.multisite_enabled')) {
@@ -3214,7 +3216,7 @@ if (!function_exists('get_menu')) {
             $menus[$cacheKey] = Cache::get($cacheKey, []);
         }
 
-        $menu = $menus[$cacheKey][$name] ?? [];
+        $menu = $menus[$cacheKey][$name] ?? $menus[$cacheKey][$asli] ?? [];
         $menuIndex = [];
         foreach ($menu as $item) {
             $menuIndex[$item['menu_id'] ?? 0] = [
@@ -3387,7 +3389,7 @@ if (!function_exists('recache_menu')) {
 
         $menuArray = [];
         foreach ($menu->get() as $item) {
-            $key = $item->category ? strtolower($item->category->name) : strtolower($item->slug);
+            $key = \Leazycms\Web\Support\MenuPosition::milik($item);
             $menuArray[$key] = is_string($item->data_loop) ? json_decode($item->data_loop, true) : $item->data_loop;
         }
 
@@ -3469,6 +3471,8 @@ if (!function_exists('banner_here')) {
 if (!function_exists('get_banner')) {
     function get_banner($name, $limit = 1)
     {
+        // "Banner Tengah" dan "banner-tengah" adalah posisi yang sama
+        $baku = \Leazycms\Web\Support\BannerPosition::kunci($name);
         static $requestCache = [];
         static $recached = [];
         $cacheKey = get_current_host() . ':banner';
@@ -3490,14 +3494,14 @@ if (!function_exists('get_banner')) {
         // Cek apakah banner dengan nama $name ada
         if (
             !$needsRecache &&
-            !array_key_exists($name, $requestCache[$cacheKey] ?? [])
+            !array_key_exists($name, $requestCache[$cacheKey] ?? []) && !array_key_exists($baku, $requestCache[$cacheKey] ?? [])
         ) {
             $bannerQuery = \Leazycms\Web\Models\Post::query()
                 ->select('id')
                 ->whereType('banner')
                 ->whereStatus('publish')
-                ->whereHas('category', function ($query) use ($name) {
-                    $query->where('slug', $name);
+                ->whereHas('category', function ($query) use ($name, $baku) {
+                    $query->whereIn('slug', [$name, $baku]);
                 });
             if (config('modules.multisite_enabled')) {
                 $bannerQuery->whereTenantId(tenant()->id);
@@ -3518,7 +3522,7 @@ if (!function_exists('get_banner')) {
             $requestCache[$cacheKey] = cache()->get($cacheKey) ?? [];
         }
 
-        $banners = $requestCache[$cacheKey][$name] ?? null;
+        $banners = $requestCache[$cacheKey][$name] ?? $requestCache[$cacheKey][$baku] ?? null;
 
         if (!$banners) {
             return $limit > 1 ? [] : null;

@@ -94,7 +94,7 @@
                         @if ($penuh)
                             <small class="awas">Posisi ini sudah penuh. Agar banner ini terlihat, sembunyikan yang lain atau majukan urutannya di daftar banner.</small>
                         @elseif (!$info)
-                            <small class="awas">Template yang dipakai tampaknya tidak menampilkan posisi "{{ $p }}", jadi bannernya mungkin tidak terlihat.</small>
+                            <small class="awas">Template yang dipakai tampaknya tidak menampilkan posisi ini, jadi bannernya mungkin tidak terlihat.</small>
                         @endif
                     </span>
                 </label>
@@ -108,8 +108,8 @@
             </label>
             <div class="bnr-lain form-group">
                 <label class="soft-label" for="bnr-posisi-lain">Nama posisi</label>
-                <input type="text" class="form-control" id="bnr-posisi-lain" name="posisi_lain" maxlength="60" placeholder="Contoh: banner-tengah">
-                <p class="tnt-redup mt-2 mb-0">Sama dengan nama yang ditulis di template: <code>get_banner('banner-tengah')</code></p>
+                <input type="text" class="form-control" id="bnr-posisi-lain" name="posisi_lain" maxlength="60" placeholder="Contoh: Banner tengah">
+                <p class="tnt-redup mt-2 mb-0" data-nama-dari="bnr-posisi-lain" hidden>Disimpan dengan nama <b></b></p>
             </div>
         </fieldset>
         @if ($post->pinned === 'Y')<input type="hidden" name="pinned" value="Y">@endif
@@ -168,6 +168,7 @@
 @push('scripts')
     @include('cms::backend.layout.js')
     @include('cms::backend.posts.form-simpan')
+    @include('cms::backend.posts.posisi-nama-skrip')
     <script>
     $(function () {
         var el = function (id) { return document.getElementById(id); }, form = document.querySelector('.editorForm');

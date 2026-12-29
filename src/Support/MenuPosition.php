@@ -13,14 +13,15 @@ use Symfony\Component\Finder\Finder;
  */
 class MenuPosition
 {
-    /** Yang boleh dipakai sebagai nama posisi. */
-    public const POLA = '/^[a-z0-9][a-z0-9 _-]{0,59}$/';
+    /** Bentuk baku nama posisi, sama untuk menu dan banner. */
+    public const POLA = '/^(?=.{1,60}$)[a-z0-9]+(-[a-z0-9]+)*$/D';
 
     private const NAMA = ['header' => 'Header (menu atas)', 'footer' => 'Footer (menu bawah)', 'menu-atas' => 'Menu paling atas', 'top-nav' => 'Menu paling atas'];
 
+    /** "Menu Samping", "menu_samping", dan "menu-samping" adalah posisi yang sama: menu-samping. */
     public static function kunci(?string $nama): string
     {
-        return strtolower(trim((string) $nama));
+        return str((string) $nama)->slug()->toString() ?: strtolower(trim((string) $nama));
     }
 
     /** Sama dengan recache_menu(): nama kategori, atau slug bila tanpa kategori. */
@@ -74,6 +75,63 @@ class MenuPosition
             ->mapWithKeys(fn ($m) => [self::milik($m) => (string) $m->title])->all();
     }
 
+    /**
+     * Posisi yang tidak ada di template: dibuat sendiri lewat "Posisi lain", atau berasal dari nama menu ini.
+     *
+     * @param array<int,string> $diTemplate
+     * @return array<string,array{tersimpan:bool,pemakai:array<int,string>}>
+     */
+    public static function buatan(Post $menu, array $diTemplate): array
+    {
+        $dariNama = $menu->category_id && $menu->category ? '' : self::kunci($menu->slug);
+        $hasil = self::kumpulan($menu)->orderBy('name')->pluck('name')->map(self::kunci(...))->filter()->unique()
+            ->reject(fn ($p) => in_array($p, $diTemplate, true))
+            ->mapWithKeys(fn ($p) => [$p => ['tersimpan' => $p !== $dariNama, 'pemakai' => []]])->all();
+        if ($dariNama !== '' && !in_array($dariNama, $diTemplate, true)) {
+            $hasil[$dariNama] ??= ['tersimpan' => false, 'pemakai' => []];
+        }
+        foreach (self::lainnya($menu)->get() as $m) {
+            if (isset($hasil[$p = self::milik($m)])) {
+                $hasil[$p]['pemakai'][] = (string) ($m->title ?: 'Tanpa nama');
+            }
+        }
+
+        return $hasil;
+    }
+
+    /** Menu lain di situs yang sama, termasuk yang disembunyikan. */
+    public static function lainnya(Post $menu)
+    {
+        return Post::query()->whereType('menu')->where('id', '!=', $menu->id)
+            ->when(config('modules.multisite_enabled'), fn ($q) => $q->where('tenant_id', $menu->tenant_id))
+            ->with('category:id,name')->select(['id', 'title', 'slug', 'category_id', 'user_id']);
+    }
+
+    /** Kategori menu milik situs pemilik menu ini. */
+    private static function kumpulan(Post $menu)
+    {
+        return Category::query()->whereType('menu')->when(config('modules.multisite_enabled'), fn ($q) => $q->where('tenant_id', $menu->tenant_id));
+    }
+
+    /** Mengganti nama posisi. Menu lain yang memakainya ikut pindah. */
+    public static function gantiNama(Post $menu, string $lama, string $baru): void
+    {
+        $isi = ['name' => $baru, 'slug' => str($baru)->slug()->toString(), 'url' => 'menu/category/' . str($baru)->slug()];
+        $berubah = self::kumpulan($menu)->get()->filter(fn ($k) => self::kunci($k->name) === $lama)->each(fn ($k) => $k->forceFill($isi)->save())->count();
+        // Posisi yang berasal dari nama menunya belum punya kategori
+        if (!$berubah || self::milik($menu->load('category')) === $lama) {
+            Post::query()->whereKey($menu->id)->update(['category_id' => self::kategori($baru, (string) $menu->slug, $menu)]);
+        }
+    }
+
+    /** Menu yang tadinya di posisi ini kembali memakai posisi dari namanya sendiri. */
+    public static function hapus(Post $menu, string $posisi): void
+    {
+        $kategori = self::kumpulan($menu)->get()->filter(fn ($k) => self::kunci($k->name) === $posisi);
+        Post::withTrashed()->whereType('menu')->whereIn('category_id', $kategori->modelKeys())->update(['category_id' => null]);
+        $kategori->each->delete();
+    }
+
     /** Nomor kategori untuk menaruh menu di posisi ini; null bila sudah sama dengan slug-nya. */
     public static function kategori(string $posisi, string $slug, Post $menu): ?int
     {
@@ -81,9 +139,8 @@ class MenuPosition
             return null;
         }
         $tenant = config('modules.multisite_enabled') ? $menu->tenant_id : null;
-        $ada = Category::whereType('menu')->when($tenant, fn ($q) => $q->where('tenant_id', $tenant))->whereRaw('LOWER(name) = ?', [$posisi])->value('id');
-        if ($ada) {
-            return (int) $ada;
+        if ($ada = self::kumpulan($menu)->orderBy('id')->get(['id', 'name'])->first(fn ($k) => self::kunci($k->name) === $posisi)) {
+            return (int) $ada->id;
         }
         $baru = (new Category())->forceFill(['type' => 'menu', 'name' => $posisi, 'slug' => str($posisi)->slug()->toString(), 'url' => 'menu/category/' . str($posisi)->slug(), 'status' => 'publish'] + ($tenant ? ['tenant_id' => $tenant] : []));
         $baru->save();

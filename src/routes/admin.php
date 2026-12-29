@@ -71,6 +71,9 @@ foreach (get_module() as $value) {
 
             Route::get($value->name . '/{id}/edit', 'edit')->name($value->name . '.edit');
             Route::put($value->name . '/{post}/edit', 'update')->name($value->name . '.update');
+            if ($value->name === 'menu') {
+                Route::post('menu/{post}/posisi', 'posisiMenu')->name('menu.posisi');
+            }
         }
 
         if (in_array('delete', $value->route)) {

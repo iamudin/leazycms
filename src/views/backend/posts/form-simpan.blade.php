@@ -110,8 +110,8 @@
             if (menyimpan) return jadwalkan();
             if (nilaiStatus.value === 'publish') return cadangkan();
             var judul = form.querySelector('textarea[name=title], input[type=text][name=title]');
-            // Belum layak disimpan: judul kurang, alamat sedang diubah, ada berkas atau baris yang belum lengkap
-            if (judul && judul.value.replace(/\s+/g, '').length < 5 || form.querySelector('[name=custom_slug]')
+            // Belum layak disimpan: judul kurang, alamat atau nama posisi sedang diketik, ada berkas atau baris yang belum lengkap
+            if (judul && judul.value.replace(/\s+/g, '').length < 5 || form.querySelector('[name=custom_slug], [value=__lain]:checked')
                 || $('input[type=file]', form).filter(function () { return this.files.length; }).length || barisKurang()) return;
             simpan(null, true);
         }
@@ -158,7 +158,7 @@
         }
 
         function segarkan(baru, auto) {
-            $('[data-segar]').each(function () { if (auto && this.id === 'post-url-bar') return; var n = baru.getElementById(this.id); if (n) { this.innerHTML = n.innerHTML; if (n.hasAttribute('style')) this.setAttribute('style', n.getAttribute('style')); else this.removeAttribute('style'); } });
+            $('[data-segar]').each(function () { if (auto && ['post-url-bar', 'susun-posisi'].indexOf(this.id) >= 0) return; var n = baru.getElementById(this.id); if (n) { this.innerHTML = n.innerHTML; if (n.hasAttribute('style')) this.setAttribute('style', n.getAttribute('style')); else this.removeAttribute('style'); } });
             var judul = document.querySelector('#title-box-container input[name=title]'), judulBaru = baru.querySelector('#title-box-container input[name=title]');
             if (judul && judulBaru) judul.value = judulBaru.value;
 

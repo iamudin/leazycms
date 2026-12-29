@@ -34,6 +34,8 @@
         <script src="{{asset('backend/js/jquery.nestable.js')}}"></script>
         @include('cms::backend.layout.js')
         @include('cms::backend.posts.form-simpan')
+        @include('cms::backend.posts.posisi-nama-skrip')
+        @include('cms::backend.posts.menu-posisi-skrip')
     @endpush
     @include('cms::backend.posts.menu-isian')
 @endsection
