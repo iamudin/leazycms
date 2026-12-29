@@ -97,7 +97,7 @@
             @forelse($modul as $m)
                 <article class="api api--modul">
                     <span class="api-ikon {{ $m->buka ? 'api-ikon--buka' : '' }}"><i class="fa {{ $m->ikon }}" aria-hidden="true"></i></span>
-                    <div><b>{{ $m->judul }}</b><small><code>{{ url($m->nama . '/api') }}</code></small><small>{{ count($m->kolom) }} kunci dikirim, {{ $m->jumlah }} data per halaman{{ $m->diatur ? '' : ' (bawaan)' }}</small></div>
+                    <div><b>{{ $m->judul }}</b><small><code>{{ url($m->nama . '/api') }}</code></small><small>{{ count($m->kolom) }} data di daftar, {{ count($m->detail) }} di detail, {{ $m->jumlah }} data per halaman{{ $m->diatur ? '' : ' (bawaan)' }}</small></div>
                     <div class="tnt-aksi">
                         <label class="pos-saklar"><input type="checkbox" data-id="m:{{ $m->nama }}" @checked($m->buka) aria-label="Buka {{ $m->judul }} lewat API"><span aria-hidden="true"></span><b>{{ $m->buka ? 'Dibuka' : 'Ditutup' }}</b></label>
                         <a wire:navigate href="{{ route('api-akses.modul', $m->nama) }}" class="tnt-tombol"><i class="fa fa-sliders" style="color:#6d28d9" aria-hidden="true"></i> Atur data</a>

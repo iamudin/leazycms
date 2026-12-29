@@ -26,7 +26,7 @@ class ApiController extends Controller
             return $this->galat(404, 'Data ini tidak dibuka lewat API.');
         }
 
-        $kolom = $setelan['kolom'];
+        $kolom = $setelan[$id !== null ? 'detail' : 'kolom'];
         // Tulisan berkata sandi tidak ikut: isinya memang tidak untuk umum
         $dasar = Post::query()->with(ApiFields::relasi($kolom))->withTenant()->onType($nama)->published()
             ->where(fn ($q) => $q->whereNull('password')->orWhere('password', ''));
@@ -39,7 +39,7 @@ class ApiController extends Controller
 
         $teks = fn (string $k) => is_string($request->query($k)) ? trim($request->query($k)) : '';
         $jumlah = (int) $teks('limit');
-        $daftar = $dasar
+        $daftar = ApiFields::ambilKolom($dasar, $kolom)
             ->when($teks('category') !== '', fn ($q) => $q->whereHas('category', fn ($q) => $q->where('slug', $teks('category'))))
             ->when($teks('q') !== '', fn ($q) => $q->where('title', 'like', '%' . addcslashes(mb_substr($teks('q'), 0, 100), '%_\\') . '%'))
             ->latest('created_at')->latest('id')

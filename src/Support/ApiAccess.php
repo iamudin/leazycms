@@ -55,20 +55,28 @@ class ApiAccess
             ->reject(fn ($m) => disallow_modules($m->name))->keyBy('name')->all();
     }
 
-    /** @return array{buka: bool, jumlah: int, kolom: array<string, string>, diatur: bool} */
+    /**
+     * "kolom" untuk daftar, "detail" untuk satu data. Pengaturan lama hanya punya "kolom", dan tetap berlaku untuk keduanya.
+     *
+     * @return array{buka: bool, jumlah: int, kolom: array<string, string>, detail: array<string, string>, diatur: bool}
+     */
     public static function setelan(object $modul): array
     {
         $isi = self::baca(self::OPSI_MODUL)[$modul->name] ?? [];
         // Isian yang sudah dihapus dari modulnya tidak ikut lagi
-        $kolom = isset($isi['kolom']) && is_array($isi['kolom'])
-            ? array_filter(array_intersect_key($isi['kolom'], ApiFields::katalog($modul)), fn ($k) => is_string($k) && preg_match(self::POLA_KUNCI, $k))
-            : null;
+        $katalog = ApiFields::katalog($modul);
+        $sah = fn ($kolom) => is_array($kolom)
+            ? array_filter(array_intersect_key($kolom, $katalog), fn ($k) => is_string($k) && preg_match(self::POLA_KUNCI, $k))
+            : [];
+        $kolom = $sah($isi['kolom'] ?? null);
+        $detail = $sah($isi['kolom_detail'] ?? $isi['kolom'] ?? null);
 
         return [
             'buka' => (bool) ($isi['buka'] ?? !empty($modul->web->api)),
             'jumlah' => min(self::MAKS_JUMLAH, max(1, (int) ($isi['jumlah'] ?? self::JUMLAH))),
-            'kolom' => $kolom ?: ApiFields::bawaan($modul),
-            'diatur' => (bool) $kolom,
+            'kolom' => $kolom ?: ApiFields::bawaan($modul, false),
+            'detail' => $detail ?: ApiFields::bawaan($modul, true),
+            'diatur' => $kolom || $detail,
         ];
     }
 

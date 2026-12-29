@@ -30,7 +30,7 @@ class ApiFields
         $tambah('url', 'Alamat tanpa domain', 'Utama');
         $tambah('description', 'Ringkasan', 'Utama');
         if (!empty($form->editor)) {
-            $tambah('short_content', 'Cuplikan isi (20 kata pertama)', 'Utama', false);
+            $tambah('short_content', 'Cuplikan isi (20 kata pertama)', 'Utama');
             $tambah('content', 'Isi lengkap', 'Utama');
         }
         $tambah('created_at', 'Waktu dibuat', 'Utama');
@@ -79,10 +79,29 @@ class ApiFields
         return is_string($nilai) ? trim(strip_tags($nilai)) : '';
     }
 
-    /** @return array<string, string> isian => nama kunci, untuk modul yang belum diatur */
-    public static function bawaan(object $modul): array
+    /** Daftar memakai cuplikan karena isi lengkap banyak tulisan sekaligus terlalu berat; detail sebaliknya. */
+    public static function awal(string $id, array $isian, bool $detail): bool
     {
-        return collect(self::katalog($modul))->where('awal', true)->map(fn ($i) => $i['kunci'])->all();
+        return $isian['awal'] && $id !== ($detail ? 'short_content' : 'content');
+    }
+
+    /** @return array<string, string> isian => nama kunci, untuk modul yang belum diatur */
+    public static function bawaan(object $modul, bool $detail): array
+    {
+        return collect(self::katalog($modul))->filter(fn ($i, $id) => self::awal((string) $id, $i, $detail))->map(fn ($i) => $i['kunci'])->all();
+    }
+
+    /** Isi lengkap hanya dibaca dari basis data bila dikirim, atau bila cuplikannya belum tersimpan. */
+    public static function ambilKolom($query, array $kolom)
+    {
+        $query->selectedColumn();
+        if (isset($kolom['content'])) {
+            $query->addSelect('content');
+        } elseif (isset($kolom['short_content'])) {
+            $query->selectRaw("case when short_content is null or short_content = '' then content end as content");
+        }
+
+        return $query;
     }
 
     /** Relasi yang perlu diambil sekaligus, supaya tidak ditanyakan satu per satu ke basis data. */

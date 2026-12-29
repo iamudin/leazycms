@@ -2,14 +2,27 @@
 @section('content')
 @include('cms::backend.users.bersama')
 @include('cms::backend.posts.style')
-@php $alamat = url($modul->name . '/api'); @endphp
+@php
+    $alamat = url($modul->name . '/api');
+    $bagian = [
+        'daftar' => ['judul' => 'Daftar', 'ket' => 'Banyak data sekaligus', 'alamat' => $alamat, 'kolom' => $setelan['kolom']],
+        'detail' => ['judul' => 'Detail', 'ket' => 'Satu data yang dibuka', 'alamat' => $alamat . '/' . ($idContoh ?? 1), 'kolom' => $setelan['detail']],
+    ];
+@endphp
 @push('styles')
 <style>
     .apm-kepala > i { background: #ece9fe !important; color: #6d28d9 !important; }
     .apm-atur { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 34vw, 480px); gap: 16px; align-items: start; }
     .apm-atur > * { min-width: 0; }
-    .apm-atas { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
-    .usr-bagian .apm-atas h2 { margin: 0; }
+    .apm-tab { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 14px 0; padding: 4px; border-radius: 12px; background: #eef2f6; }
+    .apm-tab button { min-height: 52px; padding: 7px 14px; border: 0; border-radius: 9px; background: transparent; color: #475569; text-align: left; cursor: pointer; }
+    .apm-tab button[aria-selected=true] { background: #fff; color: var(--tnt-utama); box-shadow: 0 1px 3px rgba(15, 23, 42, .14); }
+    .apm-tab button:focus-visible { outline: 2px solid var(--tnt-utama); outline-offset: 1px; }
+    .apm-tab b, .apm-tab small { display: block; }
+    .apm-tab b { font-size: 15px; }
+    .apm-tab small { color: #475569; font-size: 13px; }
+    .apm-setel { justify-content: flex-end; }
+    .apm-setel + .apm-grup { margin-top: 4px; }
     .apm-grup { margin: 20px 0 6px; color: var(--tnt-redup); font-size: 13px; font-weight: 700; }
     .apm-baris { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: center; padding: 7px 0; border-top: 1px solid #eef2f6; }
     .apm-baris label { display: flex; gap: 10px; align-items: center; min-height: 36px; margin: 0; font-size: 14px; font-weight: 600; cursor: pointer; overflow-wrap: anywhere; }
@@ -35,25 +48,33 @@
         @csrf
         <div class="apm-atur">
             <section class="tnt-kotak usr-bagian">
-                <div class="apm-atas"><h2>Data yang dikirim</h2><div class="tnt-aksi"><button type="button" class="tnt-tautan" data-setel="semua">Pilih semua</button><button type="button" class="tnt-tautan" data-setel="awal">Kembalikan bawaan</button></div></div>
-                <p class="tnt-redup">Centang yang boleh keluar. Nama kunci di kanan bisa diganti sesuai kebutuhan aplikasi; titik berarti bertingkat.</p>
-                @foreach(collect($katalog)->groupBy('grup', true) as $grup => $isian)
-                    <div class="apm-grup">{{ $grup }}</div>
-                    @foreach($isian as $id => $i)
-                        @php $aktif = isset($setelan['kolom'][$id]); @endphp
-                        <div class="apm-baris" data-isian="{{ $id }}" data-awal="{{ $i['awal'] ? 1 : 0 }}" data-kunci="{{ $i['kunci'] }}">
-                            <label><input type="checkbox" name="pakai[]" value="{{ $id }}" @checked($aktif)><span>{{ $i['label'] }}@if($i['pribadi']) <span class="tnt-cap tnt-cap--suspended">Data pribadi</span>@endif</span></label>
-                            <input type="text" class="tnt-isian" name="nama[{{ $id }}]" value="{{ $setelan['kolom'][$id] ?? $i['kunci'] }}" maxlength="190" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nama kunci untuk {{ $i['label'] }}" @disabled(!$aktif)>
-                        </div>
+                <h2>Data yang dikirim</h2>
+                <p class="tnt-redup">Daftar dan detail diatur sendiri-sendiri. Centang yang boleh keluar; nama kunci di kanan bisa diganti, dan titik berarti bertingkat.</p>
+                <div class="apm-tab" role="tablist" aria-label="Bagian API">
+                    @foreach($bagian as $b => $x)<button type="button" role="tab" id="apm-tab-{{ $b }}" aria-controls="apm-{{ $b }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}" @if(!$loop->first) tabindex="-1" @endif data-tab="{{ $b }}"><b>{{ $x['judul'] }}</b><small>{{ $x['ket'] }}</small></button>@endforeach
+                </div>
+                @foreach($bagian as $b => $x)
+                <div class="apm-panel" role="tabpanel" id="apm-{{ $b }}" aria-labelledby="apm-tab-{{ $b }}" data-panel="{{ $b }}" data-alamat="{{ $x['alamat'] }}" @if(!$loop->first) hidden @endif>
+                    <div class="tnt-aksi apm-setel"><button type="button" class="tnt-tautan" data-setel="semua">Pilih semua</button><button type="button" class="tnt-tautan" data-setel="awal">Kembalikan bawaan</button></div>
+                    @foreach(collect($katalog)->groupBy('grup', true) as $grup => $isian)
+                        <div class="apm-grup">{{ $grup }}</div>
+                        @foreach($isian as $id => $i)
+                            @php $aktif = isset($x['kolom'][$id]); @endphp
+                            <div class="apm-baris" data-isian="{{ $id }}" data-awal="{{ \Leazycms\Web\Support\ApiFields::awal((string) $id, $i, $b === 'detail') ? 1 : 0 }}" data-kunci="{{ $i['kunci'] }}">
+                                <label><input type="checkbox" name="{{ $b }}[pakai][]" value="{{ $id }}" @checked($aktif)><span>{{ $i['label'] }}@if($i['pribadi']) <span class="tnt-cap tnt-cap--suspended">Data pribadi</span>@elseif($id === 'content' && $b === 'daftar') <span class="tnt-cap tnt-cap--suspended">Memberatkan daftar</span>@endif</span></label>
+                                <input type="text" class="tnt-isian" name="{{ $b }}[nama][{{ $id }}]" value="{{ $x['kolom'][$id] ?? $i['kunci'] }}" maxlength="190" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Nama kunci {{ $b }} untuk {{ $i['label'] }}" @disabled(!$aktif)>
+                            </div>
+                        @endforeach
                     @endforeach
+                    @if($b === 'daftar')<div class="tnt-kolom mt-4 mb-0" style="max-width:260px"><label for="apm-jumlah">Data per halaman</label><input type="number" class="tnt-isian" id="apm-jumlah" name="jumlah" min="1" max="{{ \Leazycms\Web\Support\ApiAccess::MAKS_JUMLAH }}" value="{{ $setelan['jumlah'] }}"></div>@endif
+                </div>
                 @endforeach
-                <div class="tnt-kolom mt-4 mb-0" style="max-width:260px"><label for="apm-jumlah">Data per halaman</label><input type="number" class="tnt-isian" id="apm-jumlah" name="jumlah" min="1" max="{{ \Leazycms\Web\Support\ApiAccess::MAKS_JUMLAH }}" value="{{ $setelan['jumlah'] }}"></div>
             </section>
             <aside class="tnt-kotak apm-contoh">
-                <div><h2>Contoh hasil</h2><button type="button" class="tnt-tombol" data-salin="{{ $alamat }}"><i class="fa fa-link" style="color:#2563eb" aria-hidden="true"></i> Salin alamat</button></div>
-                <code>{{ $alamat }}</code>
+                <div><h2>Contoh satu data</h2><button type="button" class="tnt-tombol" data-salin="{{ $alamat }}"><i class="fa fa-link" style="color:#2563eb" aria-hidden="true"></i> Salin alamat</button></div>
+                <code data-tulis-alamat>{{ $alamat }}</code>
                 @if(!$contoh)<p class="tnt-redup" style="padding:0 16px 14px;margin:0">Belum ada isi yang terbit, jadi nilainya masih kosong.</p>@endif
-                <pre tabindex="0" aria-label="Contoh hasil"></pre>
+                <pre tabindex="0" aria-label="Contoh satu data"></pre>
             </aside>
         </div>
         <div class="tnt-simpan mt-3"><a wire:navigate href="{{ route('api-akses') }}" class="tnt-tombol">Batal</a><button type="submit" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-check" aria-hidden="true"></i> Simpan</button></div>
@@ -65,7 +86,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!form || form.dataset.siap) return;
     form.dataset.siap = '1';
     var contoh = @json((object) ($contoh ?? []), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), hasil = form.querySelector('pre');
-    var baris = [].slice.call(form.querySelectorAll('.apm-baris'));
+    var salin = form.querySelector('[data-salin]'), tab = [].slice.call(form.querySelectorAll('[data-tab]')), panel, baris;
     // Bentuknya sama dengan yang dikirim server: titik pada nama kunci menjadi tingkat
     var gambar = function () {
         var o = {};
@@ -80,24 +101,46 @@ document.addEventListener('DOMContentLoaded', function () {
         });
         hasil.textContent = JSON.stringify(o, null, 2);
     };
+    var buka = function (nama) {
+        tab.forEach(function (t) {
+            var ini = t.dataset.tab === nama, p = form.querySelector('[data-panel="' + t.dataset.tab + '"]');
+            t.setAttribute('aria-selected', ini);
+            t.tabIndex = ini ? 0 : -1;
+            p.hidden = !ini;
+            if (ini) panel = p;
+        });
+        baris = [].slice.call(panel.querySelectorAll('.apm-baris'));
+        salin.dataset.salin = form.querySelector('[data-tulis-alamat]').textContent = panel.dataset.alamat;
+        gambar();
+    };
+    tab.forEach(function (t, i) {
+        t.addEventListener('click', function () { buka(t.dataset.tab); });
+        t.addEventListener('keydown', function (e) {
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+            e.preventDefault();
+            var lain = tab[(i + 1) % tab.length];
+            buka(lain.dataset.tab);
+            lain.focus();
+        });
+    });
     form.addEventListener('input', gambar);
     form.addEventListener('change', gambar);
     form.querySelectorAll('[data-setel]').forEach(function (t) {
         t.addEventListener('click', function () {
             var awal = this.dataset.setel === 'awal';
             baris.forEach(function (b) {
-                // "Pilih semua" tidak ikut membuka data pribadi; itu harus dicentang sendiri
+                // "Pilih semua" tidak ikut membuka data pribadi dan isi lengkap di daftar; itu harus dicentang sendiri
                 b.querySelector('[type=checkbox]').checked = awal ? b.dataset.awal === '1' : (!b.querySelector('.tnt-cap') || b.querySelector('[type=checkbox]').checked);
                 if (awal) b.querySelector('[type=text]').value = b.dataset.kunci;
             });
             gambar();
         });
     });
-    form.querySelector('[data-salin]').addEventListener('click', function () {
+    salin.addEventListener('click', function () {
         var teks = this.dataset.salin, manual = function () { var t = document.createElement('textarea'); t.value = teks; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); };
         (navigator.clipboard ? navigator.clipboard.writeText(teks).catch(manual) : Promise.resolve(manual())).then(function () { notif('Sudah disalin.', 'success'); });
     });
-    gambar();
+    buka('daftar');
 });
 </script>
 @push('scripts')

@@ -131,6 +131,7 @@ class ApiAccessController extends Controller implements HasMiddleware
             'modul' => $m,
             'katalog' => $katalog,
             'setelan' => ApiAccess::setelan($m),
+            'idContoh' => $post?->id,
             'contoh' => $post ? collect($katalog)->map(fn ($i, $id) => $this->ringkas(ApiFields::nilai($post, (string) $id)))->all() : null,
         ]);
     }
@@ -151,11 +152,25 @@ class ApiAccessController extends Controller implements HasMiddleware
         $m = ApiAccess::modul()[$modul] ?? null;
         abort_if(!$m, 404);
         $katalog = ApiFields::katalog($m);
-        $isi = $request->validate(['jumlah' => 'required|integer|min:1|max:' . ApiAccess::MAKS_JUMLAH, 'pakai' => 'required|array', 'pakai.*' => 'string', 'nama' => 'array'], [
-            'jumlah.*' => 'Isi angka 1 sampai ' . ApiAccess::MAKS_JUMLAH . '.',
-            'pakai.*' => 'Pilih minimal satu data yang dikirim.',
+        $aturan = ['jumlah' => 'required|integer|min:1|max:' . ApiAccess::MAKS_JUMLAH];
+        $pesan = ['jumlah.*' => 'Isi angka 1 sampai ' . ApiAccess::MAKS_JUMLAH . '.'];
+        foreach (['daftar', 'detail'] as $b) {
+            $aturan += [$b => 'required|array', $b . '.pakai' => 'required|array', $b . '.pakai.*' => 'string', $b . '.nama' => 'array'];
+            $pesan += [$b . '.required' => 'Pilih minimal satu data untuk ' . $b . '.', $b . '.pakai.*' => 'Pilih minimal satu data untuk ' . $b . '.'];
+        }
+        $isi = $request->validate($aturan, $pesan);
+        ApiAccess::simpanModul($modul, [
+            'jumlah' => (int) $isi['jumlah'],
+            'kolom' => $this->kolom($katalog, $isi['daftar'], 'daftar'),
+            'kolom_detail' => $this->kolom($katalog, $isi['detail'], 'detail'),
         ]);
 
+        return response()->json(['message' => 'Data API untuk ' . $m->title . ' disimpan.']);
+    }
+
+    /** @return array<string, string> isian => nama kunci */
+    private function kolom(array $katalog, array $isi, string $bagian): array
+    {
         $kolom = [];
         foreach ($katalog as $id => $isian) {
             if (!in_array((string) $id, $isi['pakai'], true)) {
@@ -165,18 +180,17 @@ class ApiAccessController extends Controller implements HasMiddleware
             $kunci = is_string($kunci) && trim($kunci) !== '' ? trim($kunci) : $isian['kunci'];
             // Nama bawaan dibuat dari isian modul, jadi selalu boleh
             if ($kunci !== $isian['kunci'] && !preg_match(ApiAccess::POLA_KUNCI, $kunci)) {
-                abort(422, 'Nama kunci "' . Str::limit($kunci, 40) . '" belum benar. Pakai huruf, angka, atau garis bawah tanpa spasi, misalnya nama_produk.');
+                abort(422, 'Nama kunci "' . Str::limit($kunci, 40) . '" di ' . $bagian . ' belum benar. Pakai huruf, angka, atau garis bawah tanpa spasi, misalnya nama_produk.');
             }
             foreach ($kolom as $lain => $ada) {
                 if ($ada === $kunci || str_starts_with($ada . '.', $kunci . '.') || str_starts_with($kunci . '.', $ada . '.')) {
-                    abort(422, 'Nama kunci "' . $kunci . '" untuk ' . $isian['label'] . ' bentrok dengan ' . $katalog[$lain]['label'] . '.');
+                    abort(422, 'Di ' . $bagian . ', nama kunci "' . $kunci . '" untuk ' . $isian['label'] . ' bentrok dengan ' . $katalog[$lain]['label'] . '.');
                 }
             }
             $kolom[$id] = $kunci;
         }
-        abort_if(!$kolom, 422, 'Pilih minimal satu data yang dikirim.');
-        ApiAccess::simpanModul($modul, ['jumlah' => (int) $isi['jumlah'], 'kolom' => $kolom]);
+        abort_if(!$kolom, 422, 'Pilih minimal satu data untuk ' . $bagian . '.');
 
-        return response()->json(['message' => 'Data API untuk ' . $m->title . ' disimpan.']);
+        return $kolom;
     }
 }
