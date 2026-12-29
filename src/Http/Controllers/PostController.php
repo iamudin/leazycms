@@ -16,6 +16,8 @@ use Leazycms\Web\Models\Category;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Tag;
 use Leazycms\Web\Models\Tenant;
+use Leazycms\Web\Support\BannerPosition;
+use Leazycms\Web\Support\MenuPosition;
 use Leazycms\Web\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Leazycms\Web\Services\DummyGenerator;
@@ -38,8 +40,62 @@ class PostController extends Controller implements HasMiddleware
         if ($module->name === 'menu') {
             return $this->daftarMenu($request, $module);
         }
+        if ($module->name === 'banner') {
+            return $this->daftarBanner($request, $module);
+        }
 
         return view('cms::backend.posts.index', compact('module'));
+    }
+
+    /** Di website utama data tenant tidak dibatasi otomatis, jadi dipilih per website. */
+    private function pilihWebsite(Request $request, $semua): array
+    {
+        if (!config('modules.multisite_enabled') || !is_main_domain() || !app()->has('tenant')) {
+            return [collect(), null];
+        }
+        $utama = (int) tenant()->id;
+        $websites = Tenant::whereIn('id', (clone $semua)->withTrashed()->select('tenant_id'))->orWhere('id', $utama)
+            ->orderByRaw('id = ? desc', [$utama])->orderBy('domain')->get(['id', 'name', 'domain']);
+        $website = (int) $request->input('website', $utama);
+        $website = $websites->contains('id', $website) ? $website : $utama;
+        $semua->where(fn($q) => $q->where('tenant_id', $website)->when($website === $utama, fn($q) => $q->orWhereNull('tenant_id')));
+
+        return [$websites, $website];
+    }
+
+    /** Banner dikelompokkan menurut tempat tampilnya, dengan urutan yang sama seperti di website. */
+    private function daftarBanner(Request $request, $module)
+    {
+        $user = $request->user();
+        $hanyaMiliknya = !$user->isAdmin() && $user->hasRole('banner', 'admin', true);
+        $semua = Post::query()->whereType('banner')->when($hanyaMiliknya, fn($q) => $q->whereBelongsTo($user));
+        [$websites, $website] = $this->pilihWebsite($request, $semua);
+
+        $semuaBanner = $semua->withTrashed()->with('category:id,name,slug')->orderBy('sort')->orderBy('id')->get()
+            // Formulir baru yang ditinggalkan kosong tidak perlu terlihat
+            ->reject(fn($b) => $b->status !== 'publish' && blank($b->title) && blank($b->media));
+        [$sampah, $banner] = $semuaBanner->partition(fn($b) => $b->trashed());
+        $milik = $banner->toBase()->groupBy(fn($b) => BannerPosition::milik($b));
+        $diTemplate = BannerPosition::template($website);
+
+        $kelompok = collect($diTemplate)->map(fn($info, $p) => (object) [
+            'posisi' => (string) $p, 'label' => BannerPosition::label((string) $p), 'dipakai' => true, 'jumlah' => $info['jumlah'],
+            'keterangan' => BannerPosition::keterangan((string) $p, $info), 'isi' => $milik->get($p, collect()),
+        ])->values()->concat($milik->except(array_keys($diTemplate))->map(fn($isi, $p) => (object) [
+            'posisi' => (string) $p, 'label' => $p === '' ? 'Belum punya posisi' : BannerPosition::label((string) $p), 'dipakai' => false, 'jumlah' => null,
+            'keterangan' => '', 'isi' => $isi,
+        ])->values());
+
+        return view('cms::backend.posts.banner', [
+            'module' => $module,
+            'kelompok' => $kelompok,
+            'ada' => $banner->isNotEmpty(),
+            'sampah' => $sampah->values(),
+            'websites' => $websites,
+            'website' => $website,
+            'bolehUrut' => !$hanyaMiliknya,
+            'boleh' => collect(['create', 'update', 'delete'])->mapWithKeys(fn($a) => [$a => $user->isAdmin() || !$user->hasRole('banner', $a, true)]),
+        ]);
     }
 
     /** Menu bukan konten biasa: ditampilkan sebagai kartu berisi susunan tautannya, bukan tabel. */
@@ -49,17 +105,7 @@ class PostController extends Controller implements HasMiddleware
         $semua = Post::query()->whereType('menu')
             ->when(!$user->isAdmin() && $user->hasRole('menu', 'admin', true), fn($q) => $q->whereBelongsTo($user));
 
-        // Di website utama data tenant tidak dibatasi otomatis, jadi dipilih per website
-        $websites = collect();
-        $website = null;
-        if (config('modules.multisite_enabled') && is_main_domain() && app()->has('tenant')) {
-            $utama = (int) tenant()->id;
-            $websites = Tenant::whereIn('id', (clone $semua)->withTrashed()->select('tenant_id'))->orWhere('id', $utama)
-                ->orderByRaw('id = ? desc', [$utama])->orderBy('domain')->get(['id', 'name', 'domain']);
-            $website = (int) $request->input('website', $utama);
-            $website = $websites->contains('id', $website) ? $website : $utama;
-            $semua->where(fn($q) => $q->where('tenant_id', $website)->when($website === $utama, fn($q) => $q->orWhereNull('tenant_id')));
-        }
+        [$websites, $website] = $this->pilihWebsite($request, $semua);
 
         $menus = $semua->withTrashed()->with(['category:id,name', 'user:id,name'])->orderBy('title')->get()->map(function ($m) {
             $isi = collect(is_string($m->data_loop) ? json_decode($m->data_loop, true) : $m->data_loop)
@@ -68,8 +114,7 @@ class PostController extends Controller implements HasMiddleware
             return (object) [
                 'id' => $m->id,
                 'judul' => trim((string) $m->title),
-                // Sama dengan recache_menu(): nama kategori, atau slug bila tanpa kategori
-                'posisi' => strtolower((string) ($m->category?->name ?: $m->slug)),
+                'posisi' => MenuPosition::milik($m),
                 'terbit' => $m->status === 'publish',
                 'dibuang' => $m->trashed(),
                 'diubah' => $m->updated_at,
@@ -530,6 +575,7 @@ class PostController extends Controller implements HasMiddleware
             $post = Post::withTrashed()->findOrFail($request->post);
             $post->update(['status' => 'draft']);
             $post->restore();
+            $this->recache($post->type, $post->tenant_id);
             return back()->with('success', 'Data Berhasil dipulihkan');
 
         } else {
@@ -579,7 +625,9 @@ class PostController extends Controller implements HasMiddleware
             ]);
         }
 
-        return to_route($type . '.edit', $newpost->id);
+        $posisi = $type === 'banner' ? BannerPosition::kunci($request->string('posisi')->toString()) : '';
+
+        return to_route($type . '.edit', [$newpost->id] + ($posisi !== '' ? ['posisi' => $posisi] : []));
     }
 
     public function edit(Request $request, Post $post, $id)
@@ -626,7 +674,7 @@ class PostController extends Controller implements HasMiddleware
                 $post->delete();
             }
         }
-        $this->recache(get_post_type());
+        $this->recache(get_post_type(), $post->tenant_id);
     }
     public function show(Post $post, $id)
     {
@@ -776,7 +824,17 @@ class PostController extends Controller implements HasMiddleware
             'allow_comment' => 'nullable|in:N,Y',
             'status' => 'required|string|in:draft,publish'
         ];
+        if ($post->type === 'banner') {
+            $tujuan = $request->input('tujuan_banner');
+            $kolomTautan = ['halaman' => 'tautan_halaman', 'lain' => 'tautan_lain'][$tujuan] ?? 'redirect_to';
+            if ($tujuan !== null || $request->has('redirect_to')) {
+                $isian = $tujuan === 'kosong' ? null : $request->input($kolomTautan);
+                $request->merge(['redirect_to' => BannerPosition::tautan(is_string($isian) ? $isian : null)]);
+            }
+            $post_field['redirect_to'] = 'nullable|string';
+        }
         $custommsg = [
+            'media_description.regex' => 'Keterangan hanya boleh berisi huruf, angka, dan tanda baca.',
             'title.required' => $module->datatable->data_title . ' Tidak boleh kosong',
             'title.unique' => $module->datatable->data_title . ' Sudah digunakan',
             'title.min' => $module->datatable->data_title . ' minimal 5 karakter',
@@ -799,6 +857,15 @@ class PostController extends Controller implements HasMiddleware
             }
 
             $data = $request->validate($post_field);
+            if ($post->type === 'menu' && $request->filled('posisi_menu')) {
+                $posisi = MenuPosition::kunci($request->input($request->input('posisi_menu') === '__lain' ? 'posisi_lain' : 'posisi_menu'));
+                if (!preg_match(MenuPosition::POLA, $posisi)) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['posisi_lain' => 'Nama posisi hanya boleh huruf, angka, spasi, dan tanda hubung.']);
+                }
+            }
+            if ($post->type === 'banner') {
+                $posisiBanner = $this->periksaBanner($request, $post, $kolomTautan);
+            }
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json(['errors' => $e->errors()], 422);
         }
@@ -812,6 +879,15 @@ class PostController extends Controller implements HasMiddleware
             $data['slug'] = $post->slug ?? str($request->title . ' ' . Str::random(4))->slug();
         } else {
             $data['slug'] = $slug;
+        }
+        if (isset($posisi)) {
+            $data['category_id'] = MenuPosition::kategori($posisi, (string) $data['slug'], $post);
+        }
+        if (!empty($posisiBanner)) {
+            $data['category_id'] = BannerPosition::kategori($posisiBanner, $post->tenant_id);
+            if ((int) $data['category_id'] !== (int) $post->category_id) {
+                $data['sort'] = BannerPosition::urutanAkhir($data['category_id']);
+            }
         }
         $data['slug_edited'] = $request->custom_slug && strlen($request->custom_slug) > 0 ? '1' : $post->slug_edited;
         $data['pinned'] = isset($request->pinned) ? 'Y' : 'N';
@@ -1028,11 +1104,46 @@ class PostController extends Controller implements HasMiddleware
         $post->update($data);
         Cache::forget(get_current_host() . ':' . $post->type);
         Cache::forget(get_current_host() . ':' . $post->id);
-        $this->recache(get_post_type());
+        $this->recache(get_post_type(), $post->tenant_id);
 
         return back()->with('success', $module->title . ' Berhasil diperbarui');
     }
-    public function recache($type)
+
+    /** Posisi yang dipilih (null bila tidak dikirim). Gambar, posisi, dan tujuannya wajib lengkap hanya saat ditampilkan. */
+    private function periksaBanner(Request $request, Post $post, string $kolomTautan): ?string
+    {
+        $salah = [];
+        $tampil = $request->input('status') === 'publish';
+        $posisi = null;
+        if ($request->filled('posisi_banner')) {
+            $lain = $request->input('posisi_banner') === '__lain';
+            $posisi = BannerPosition::kunci((string) $request->string($lain ? 'posisi_lain' : 'posisi_banner'));
+            if (strlen($posisi) > 60 || !preg_match(BannerPosition::POLA, $posisi)) {
+                if ($tampil || !$lain || $request->filled('posisi_lain')) {
+                    $salah[$lain ? 'posisi_lain' : 'posisi_banner'] = 'Isi nama posisinya, maksimal 60 huruf atau angka.';
+                }
+                $posisi = null;
+            }
+        } elseif ($tampil && BannerPosition::milik($post) === '') {
+            $salah['posisi_banner'] = 'Pilih dulu tempat banner ini tampil.';
+        }
+        $gambar = $request->hasFile('media') || $request->filled('media') || ($post->media && !$request->exists('media'));
+        if ($tampil && !$gambar) {
+            $salah['media'] = 'Pilih gambarnya dulu. Banner tanpa gambar tidak bisa ditampilkan.';
+        }
+        $tautan = (string) $request->input('redirect_to');
+        if ($tautan !== '' && (strlen($tautan) > 2000 || !BannerPosition::tautanSah($tautan))) {
+            $salah[$kolomTautan] = 'Alamat ini tidak dikenali. Contoh yang benar: https://contoh.com';
+        } elseif ($tampil && $tautan === '' && $kolomTautan !== 'redirect_to') {
+            $salah[$kolomTautan] = $kolomTautan === 'tautan_halaman' ? 'Pilih halamannya, atau ganti ke "Tidak membuka apa-apa".' : 'Isi alamatnya, atau ganti ke "Tidak membuka apa-apa".';
+        }
+        if ($salah) {
+            throw \Illuminate\Validation\ValidationException::withMessages($salah);
+        }
+
+        return $posisi;
+    }
+    public function recache($type, ?int $tenant = null)
     {
         // Menu dan banner disimpan di cache bersama, sedangkan data demo hanya untuk pembuatnya
         if (\Leazycms\Web\Support\DemoMode::aktif()) {
@@ -1040,6 +1151,9 @@ class PostController extends Controller implements HasMiddleware
         }
 
 
+        if (in_array($type, ['menu', 'banner'], true)) {
+            BannerPosition::segarkanSitus($type, $tenant);
+        }
         if ($type == 'menu') {
             recache_menu();
         }
@@ -1803,10 +1917,13 @@ class PostController extends Controller implements HasMiddleware
         ]);
         $post = Post::findOrFail($request->id);
         $this->authorizePostWrite($request, $post);
+        if ($post->type === 'banner' && $request->status === 'publish' && $kurang = BannerPosition::kurang($post)) {
+            return response()->json(['message' => $kurang . '.'], 422);
+        }
 
         $post->status = $request->status;
         $post->save();
-        $this->recache($post->type);
+        $this->recache($post->type, $post->tenant_id);
         return response()->json(['success' => true]);
     }
 
@@ -2208,11 +2325,13 @@ class PostController extends Controller implements HasMiddleware
         $startOffset = (int) $request->input('start_offset', 0);
 
         if (is_array($order) && count($order) > 0) {
-            foreach ($order as $index => $id) {
-                Post::where('id', $id)->update(['sort' => $startOffset + $index + 1]);
+            $milikku = !$request->user()->isAdmin() && $request->user()->hasRole($postType, 'admin', true);
+            foreach (array_values($order) as $index => $id) {
+                Post::where('id', $id)->whereType($postType)->when($milikku, fn($q) => $q->whereBelongsTo($request->user()))
+                    ->update(['sort' => $startOffset + $index + 1]);
             }
             if ($postType) {
-                $this->recache($postType);
+                $this->recache($postType, Post::where('id', head($order))->value('tenant_id'));
             }
             return response()->json(['success' => true, 'message' => 'Urutan data berhasil diperbarui']);
         }

@@ -1750,101 +1750,6 @@ if (!function_exists('_field')) {
     }
 }
 
-if (!function_exists('render_menu_icon')) {
-    function render_menu_icon($icon = null)
-    {
-        if (empty($icon) || $icon === '-') {
-            return '';
-        }
-        $icon = trim($icon);
-
-        // Cek jika icon image (/media atau media/)
-        if (str_starts_with($icon, '/media') || str_starts_with($icon, 'media/') || str_contains($icon, '/media/')) {
-            $imgUrl = url($icon);
-            return '<img src="' . $imgUrl . '" class="menu-item-icon mr-1" style="width: 18px; height: 18px; object-fit: contain; vertical-align: middle; border-radius: 2px;" alt="icon"> ';
-        }
-
-        // Cek jika Font Awesome (diawali fa fa-, fas fa-, fab fa-, far fa-, fa-)
-        if (str_starts_with($icon, 'fa ') || str_starts_with($icon, 'fas ') || str_starts_with($icon, 'fab ') || str_starts_with($icon, 'far ') || str_starts_with($icon, 'fa-') || str_contains($icon, 'fa-')) {
-            return '<i class="' . e($icon) . ' menu-item-icon mr-1 text-primary" style="font-size: 14px; width: 18px; text-align: center; vertical-align: middle;"></i> ';
-        }
-
-        return '';
-    }
-}
-
-if (!function_exists('render_menu_description')) {
-    function render_menu_description($desc = null)
-    {
-        if (empty($desc) || trim($desc) === '') {
-            return '';
-        }
-        $desc = trim($desc);
-        return ' <small class="menu-label-desc text-muted font-italic" title="Keterangan: ' . htmlspecialchars($desc, ENT_QUOTES) . '">(' . htmlspecialchars(Str::limit($desc, 35, '...'), ENT_QUOTES) . ')</small>';
-    }
-}
-
-if (!function_exists('getlistmenu')) {
-    function getlistmenu($menu, $menulist, $level = 2)
-    {
-        $me = $menu;
-        $m = '';
-        foreach (json_decode(json_encode($menulist)) as $key => $value) {
-            $m .= '
-    <li class="dd-item dd3-item menu-id-' . $value->menu_id . '" data-id="' . $value->menu_id . '">
-    <input type="hidden" name="menu_id[]" value="' . $value->menu_id . '">
-    <input type="hidden" name="menu_parent[]" value="' . $value->menu_parent . '">
-    <input type="hidden" class="name-' . $value->menu_id . '" name="menu_name[]" value="' . htmlspecialchars($value->menu_name ?? '', ENT_QUOTES) . '">
-    <input type="hidden" class="desc-' . $value->menu_id . '" name="menu_description[]" value="' . htmlspecialchars($value->menu_description ?? '', ENT_QUOTES) . '">
-    <input type="hidden" class="link-' . $value->menu_id . '" name="menu_link[]" value="' . htmlspecialchars($value->menu_link ?? '', ENT_QUOTES) . '">
-    <input type="hidden" class="icon-' . $value->menu_id . '" name="menu_icon[]" value="' . htmlspecialchars($value->menu_icon ?? '', ENT_QUOTES) . '">
-      <div style="cursor:move" class="dd-handle dd3-handle"></div><div class="dd3-content">' . render_menu_icon($value->menu_icon ?? null) . '<span class="menu-label-title">' . $value->menu_name . '</span>' . render_menu_description($value->menu_description ?? null) . ' <i class="fa fa-angle-right menu-sep-icon" aria-hidden="true"></i> <code class="menu-link-url"><a href="' . link_menu($value->menu_link) . '" title="Klik untuk mengunjungi"><i>' . Str::limit(link_menu($value->menu_link), 60, '...') . '</i></a></code><span class="menu-action-buttons">';
-
-            $edit_post_btn = '';
-            $raw_link = $value->menu_link ?? '';
-            if ($raw_link && !str_starts_with($raw_link, 'http') && $raw_link !== '#' && $raw_link !== '/') {
-                $link_clean = ltrim($raw_link, '/');
-                if (!empty($link_clean)) {
-                    $parts = explode('/', $link_clean);
-                    $is_module_index = false;
-                    $is_category = false;
-                    $modules = collect(get_module())->pluck('name')->toArray();
-
-                    if (count($parts) == 1 && in_array($parts[0], $modules)) {
-                        $is_module_index = true;
-                    }
-                    if (count($parts) >= 2 && $parts[1] == 'category') {
-                        $is_category = true;
-                    }
-
-                    if (!$is_module_index && !$is_category) {
-                        if (count($parts) == 1) {
-                            $typepost = 'page';
-                            $slug = $parts[0];
-                        } else {
-                            $typepost = $parts[0];
-                            $slug = end($parts);
-                        }
-                        if (strlen($slug) >= 5 && in_array($typepost, $modules)) {
-                            $edit_url = url(admin_path() . '/' . $typepost . '/create?slug=' . $slug);
-                            $edit_post_btn = '<a href="' . $edit_url . '" target="_blank" class="text-primary" title="Edit Konten Target"> <i class="fa fa-external-link" aria-hidden="true"></i> </a>';
-                        }
-                    }
-                }
-            }
-            $safeName = addslashes($value->menu_name ?? '');
-            $addSubBtn = '';
-            if ($level <= 4) {
-                $addSubBtn = '<a href="javascript:void(0)" onclick="open_add_menu(\'' . $value->menu_id . '\', \'' . $safeName . '\')" class="text-success btn-add-sub " title="Tambah Sub Menu"> <i class="fa fa-plus-circle" aria-hidden="true"></i> </a>';
-            }
-            $m .= $edit_post_btn . $addSubBtn . '<a href="javascript:void(0)" onclick="open_edit_menu(\'' . $value->menu_id . '\')" class="text-warning btn-edit-menu " title="Edit Menu"> <i class="fa fa-edit" aria-hidden="true"></i> </a><a href="javascript:void(0)" onclick="del_menu(\'' . $value->menu_id . '\')" class="text-danger btn-delete-menu" title="Hapus Menu"> <i class="fa fa-trash-alt" aria-hidden="true"></i> </a></span></div>
-      ' . ceksubmenu($me, $value->menu_id, $level + 1) . '
-    </li>
-    ';
-        }
-        return $m;
-    }
-}
 if (!function_exists('rnd')) {
     function rnd(int $length)
     {
@@ -1858,21 +1763,6 @@ if (!function_exists('rnd')) {
         return $str;
     }
 }
-if (!function_exists('ceksubmenu')) {
-    function ceksubmenu($menu, $id, $level = 2)
-    {
-        $cek = $menu->where('menu_parent', $id);
-        if (count($cek) > 0) {
-            $m = '<ol class="dd-list">';
-            $m .= getlistmenu($menu, $cek, $level);
-            $m .= '</ol>';
-            return $m;
-        } else {
-            return null;
-        }
-    }
-}
-
 if (!function_exists('is_admin')) {
     function is_admin()
     {
@@ -3463,7 +3353,7 @@ if (!function_exists('recache_banner')) {
         if (config('modules.multisite_enabled')) {
             $posts->whereTenantId(tenant()->id);
         }
-        $posts = $posts->select('media', 'redirect_to', 'title', 'category_id', 'media_description')->get();
+        $posts = $posts->select('media', 'redirect_to', 'title', 'category_id', 'media_description')->orderBy('sort')->orderBy('id')->get();
         // Group by category name and map the results
         $result = $posts->groupBy('category.slug') // Asumsikan 'name' adalah atribut pada model kategori
             ->mapWithKeys(function ($items, $categoryName) {

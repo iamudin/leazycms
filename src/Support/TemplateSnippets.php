@@ -316,7 +316,7 @@ BLADE, "query()->archive('\${modul}')"),
 </ul>
 BLADE, "get_menu('\${1:header}')"),
 
-            static::item('Satu banner', 'banner', 'Banner pertama dari satu posisi. Isi slug kategori banner.', <<<'BLADE'
+            static::item('Satu banner', 'banner', 'Banner pertama dari satu posisi. Nama posisinya langsung bisa dipilih di form banner.', <<<'BLADE'
 @if ($banner = get_banner('${1:home}'))
     <a href="{{ $banner->link ?: '#' }}">
         <img src="{{ $banner->image }}" alt="{{ $banner->name }}">

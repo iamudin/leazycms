@@ -21,7 +21,7 @@
         </div></div>
         <div class="tnt-aksi">
             <div class="dropdown">
-                <button type="button" class="tnt-tombol" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false">Pengaturan platform <i class="fa fa-angle-down" aria-hidden="true"></i></button>
+                <button type="button" class="tnt-tombol" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fa fa-cog" aria-hidden="true"></i> Pengaturan platform <i class="fa fa-angle-down" aria-hidden="true"></i></button>
                 <div class="dropdown-menu dropdown-menu-right">
                     <button type="button" class="dropdown-item" onclick="openTenantNoticeModal()"><i class="fa fa-bell-o" aria-hidden="true"></i> Pengumuman ke tenant</button>
                     <button type="button" class="dropdown-item" onclick="openAdsModal()"><i class="fa fa-bullhorn" aria-hidden="true"></i> Iklan</button>
@@ -57,17 +57,17 @@
                     <option value="{{ $kunci }}" @selected($urut === $kunci)>{{ $nama }}</option>
                 @endforeach
             </select>
-            <button type="submit" class="tnt-tombol">Cari</button>
+            <button type="submit" class="tnt-tombol"><i class="fa fa-search" aria-hidden="true"></i> Cari</button>
         </form>
 
         @if($tenants->isEmpty())
             <div class="tnt-kosong">
                 @if($disaring)
                     <p>Tidak ada tenant yang cocok.</p>
-                    <a wire:navigate href="{{ route('tenant.index') }}" class="tnt-tombol">Hapus saringan</a>
+                    <a wire:navigate href="{{ route('tenant.index') }}" class="tnt-tombol"><i class="fa fa-times" aria-hidden="true"></i> Hapus saringan</a>
                 @else
                     <p>Belum ada tenant.</p>
-                    <a wire:navigate href="{{ route('tenant.create') }}" class="tnt-tombol tnt-tombol--utama">Tambah tenant</a>
+                    <a wire:navigate href="{{ route('tenant.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Tambah tenant</a>
                 @endif
             </div>
         @else
@@ -92,7 +92,7 @@
                                 <div><a href="{{ $protokol . $parkir }}" target="_blank" rel="noopener" class="tnt-alamat">{{ $parkir }}</a>
                                 @if(($opsi->get('parked_domain_status') ?: 'verified') !== 'verified')<span class="tnt-cap tnt-cap--suspended">Domain belum terverifikasi</span>@endif</div>
                             @endif
-                            @if($tenant->created_at)<div class="tnt-redup">Dibuat {{ $tenant->created_at->translatedFormat('j M Y') }}</div>@endif
+                            @if($tenant->created_at)<div class="tnt-redup"><time class="text-nowrap" datetime="{{ $tenant->created_at->toIso8601String() }}">Dibuat {{ $tenant->created_at->locale('id')->translatedFormat('j M Y, H.i T') }}</time> <span class="text-nowrap">({{ $tenant->created_at->locale('id')->diffForHumans() }})</span></div>@endif
                         </td>
                         <td data-label="Kategori"><div>{{ $kategoriTenant ?: '–' }}</div></td>
                         <td data-label="Tampilan"><div>{{ $namaTema ? Str::headline($namaTema) : '–' }}@if($tenant->custom_theme)<div class="tnt-redup">Salinan khusus</div>@endif</div></td>
@@ -106,8 +106,8 @@
                         <td data-label="Status"><div><span class="tnt-cap tnt-cap--{{ $tenant->status }}">{{ $daftarStatus[$tenant->status] ?? $tenant->status }}</span></div></td>
                         <td class="aksi">
                             <div class="tnt-aksi">
-                                <a wire:navigate href="{{ route('tenant.edit', $tenant->id) }}" class="tnt-tombol">Kelola</a>
-                                @unless($utama)<a href="{{ route('tenant.login', $tenant->id) }}" target="_blank" class="tnt-tombol" title="Buka panel admin website ini tanpa password">Masuk</a>@endunless
+                                <a wire:navigate href="{{ route('tenant.edit', $tenant->id) }}" class="tnt-tombol"><i class="fa fa-pencil" aria-hidden="true"></i> Kelola</a>
+                                @unless($utama)<a href="{{ route('tenant.login', $tenant->id) }}" target="_blank" class="tnt-tombol" title="Buka panel admin website ini tanpa password"><i class="fa fa-sign-in" aria-hidden="true"></i> Masuk</a>@endunless
                                 <div class="dropdown">
                                     <button type="button" class="tnt-tombol tnt-tombol--ikon" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Aksi lain untuk {{ $tenant->name }}"><i class="fa fa-ellipsis-v" aria-hidden="true"></i></button>
                                     <div class="dropdown-menu dropdown-menu-right">
@@ -118,7 +118,7 @@
                                             <div class="dropdown-header">Ubah status</div>
                                             @foreach($daftarStatus as $kunci => $nama)
                                                 @continue($kunci === $tenant->status)
-                                                <button type="button" class="dropdown-item" data-status="{{ $kunci }}" data-nama-status="{{ $nama }}" data-url="{{ route('tenant.status', $tenant->id) }}" data-nama="{{ $tenant->name }}">{{ $nama }}</button>
+                                                <button type="button" class="dropdown-item" data-status="{{ $kunci }}" data-nama-status="{{ $nama }}" data-url="{{ route('tenant.status', $tenant->id) }}" data-nama="{{ $tenant->name }}"><i class="fa {{ $tab[$kunci][0] ?? 'fa-circle-o' }}" style="color:{{ $tab[$kunci][1] ?? 'inherit' }}" aria-hidden="true"></i> {{ $nama }}</button>
                                             @endforeach
                                             <div class="dropdown-divider"></div>
                                             <button type="button" class="dropdown-item bahaya" data-id="{{ $tenant->id }}" data-hapus="{{ route('tenant.destroy', $tenant->id) }}" data-nama="{{ $tenant->name }}" data-domain="{{ $tenant->domain }}" data-berkas="{{ $tenant->berkas }}"><i class="fa fa-trash-o" aria-hidden="true"></i> Hapus tenant</button>

@@ -37,7 +37,6 @@
             @foreach($websites as $w)<option value="{{ $w->id }}" @selected($w->id === $website)>{{ $w->domain }}</option>@endforeach
           </select>
         @endif
-        @if($module->form->category && (auth()->user()->isAdmin() || !auth()->user()->hasRole('categorymenu', 'index', true)))<a wire:navigate href="{{ route('menu.category') }}" class="tnt-tombol"><i class="fa fa-folder-o" aria-hidden="true"></i> Posisi menu</a>@endif
         @if($boleh['create'])<a wire:navigate href="{{ route('menu.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Tambah menu</a>@endif
       </div>
     </div>

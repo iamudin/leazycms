@@ -55,11 +55,11 @@
             Object.keys(errors).forEach(function (k) {
                 var pesan = [].concat(errors[k])[0];
                 var $isian = $(form).find('[name="' + k + '"], [name="' + k + '[]"]').filter(function () { return !$(this).closest('.modal').length; }).first();
-                if (!$isian.length || $isian.is('input[type=hidden]') && !$isian.closest('[class*=col-], .title-box-container').length) { sisa.push(pesan); return; }
+                if (!$isian.length || $isian.is('input[type=hidden]') && !$isian.closest('[class*=col-], .form-group, .title-box-container').length) { sisa.push(pesan); return; }
                 $isian.addClass('is-invalid').closest('details').prop('open', true);
                 var $tempat = $isian.closest('.input-group, .post-url-card'), $wadah = $isian.closest('[class*=col-], .form-group');
                 var $p = $('<p class="frm-salah" role="alert"></p>').text(pesan);
-                if ($tempat.length) $tempat.after($p); else if ($isian.is(':visible')) $isian.after($p); else if ($wadah.length) $wadah.append($p); else $isian.parent().append($p);
+                if ($isian.is('[type=radio]') && $isian.closest('fieldset').length) $isian.closest('fieldset').append($p); else if ($tempat.length) $tempat.after($p); else if ($isian.is(':visible')) $isian.after($p); else if ($wadah.length) $wadah.append($p); else $isian.parent().append($p);
                 pertama = pertama || $p[0];
             });
             notif(sisa.length ? $('<i>').text(sisa.join(' ')).html() : 'Belum tersimpan. Periksa isian yang ditandai merah.', 'danger');
@@ -124,7 +124,7 @@
         function cadangkan() {
             if (!pakaiCadangan) return;
             samakanEditor();
-            var isi = isianCadangan().map(function (el) { return [el.name, el.type, el.type === 'checkbox' ? el.checked : el.value]; });
+            var isi = isianCadangan().map(function (el) { return [el.name, el.type, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value]; });
             try { localStorage.setItem(kunciCadangan, JSON.stringify({ waktu: Date.now(), isi: isi })); } catch (e) { return; }
             kabar('Dicadangkan di browser. Klik Simpan perubahan untuk menampilkannya.');
         }
@@ -143,7 +143,7 @@
                         var i = isian.findIndex(function (el) { return el.name === x[0] && el.type === x[1]; });
                         if (i < 0) return;
                         var el = isian.splice(i, 1)[0];
-                        if (x[1] === 'checkbox') el.checked = x[2]; else el.value = x[2];
+                        if (x[1] === 'checkbox' || x[1] === 'radio') el.checked = x[2]; else el.value = x[2];
                         if ($(el).data('summernote')) $(el).summernote('code', x[2]);
                         if (el.type !== 'hidden') $(el).trigger('input').trigger('change');
                     });
@@ -223,7 +223,7 @@
                 tandai();
                 hapusCadangan(); $('.frm-cadangan').remove();
                 if (auto) { $('#frm-diubah').text('Tersimpan otomatis pukul ' + jam()); kabar('Draf tersimpan otomatis'); return; }
-                notif(status === sebelum ? 'Perubahan tersimpan.' : (status === 'publish' ? @json($post->type === 'menu' ? 'Menu ditampilkan di website.' : 'Tersimpan dan sudah terbit.') : @json($post->type === 'menu' ? 'Tersimpan. Menu tidak tampil di website.' : 'Tersimpan sebagai draf.')), 'success');
+                notif(status === sebelum ? 'Perubahan tersimpan.' : (status === 'publish' ? @json(in_array($post->type, ['menu', 'banner']) ? $module->title . ' ditampilkan di website.' : 'Tersimpan dan sudah terbit.') : @json(in_array($post->type, ['menu', 'banner']) ? 'Tersimpan. ' . $module->title . ' tidak tampil di website.' : 'Tersimpan sebagai draf.')), 'success');
             }).fail(function (x) {
                 var r = x.responseJSON || {};
                 if (auto) { kabar('Simpan otomatis gagal' + (r.errors ? ': ' + [].concat(Object.values(r.errors)[0])[0] : x.status === 401 || x.status === 419 ? ': sesi Anda berakhir' : '')); return; }

@@ -4,6 +4,6 @@
     @if(Route::is(get_post_type() . '.show'))
         @include('cms::backend.posts.show')
     @else
-    @include('cms::backend.posts.form-default')
+    @include($module->name === 'banner' ? 'cms::backend.posts.form-banner' : 'cms::backend.posts.form-default')
     @endif
 @endif

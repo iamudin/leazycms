@@ -19,7 +19,7 @@
     .frm .editor-card, .frm .editor-sidebar-card, .frm .title-box-container { margin-bottom: 14px; border: 1px solid var(--tnt-garis); border-radius: 12px; background: #fff; }
     .frm .editor-card, .frm .editor-sidebar-card { padding: 16px; }
     .frm .title-box-container { padding: 14px 18px; }
-    .frm .title-box-container:focus-within { border-color: var(--tnt-utama); }
+    .frm .title-box-container:has(.autosize-title:focus) { border-color: var(--tnt-utama); }
     .frm .autosize-title { padding: 0 !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; background: transparent !important; color: var(--tnt-teks) !important; font-size: 21px !important; font-weight: 700 !important; line-height: 1.4 !important; }
     .frm .autosize-title::placeholder { color: #64748b; font-weight: 500; }
     .frm .editor-sidebar-card-header { display: flex; gap: 9px; align-items: center; margin-bottom: 12px; font-size: 15px; font-weight: 700; }

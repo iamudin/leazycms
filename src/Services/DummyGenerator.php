@@ -18,7 +18,13 @@ class DummyGenerator
 
         $categoryIds = [];
 
-        if (isset($module->form->category) && $module->form->category) {
+        // Menu tidak diberi kategori, karena kategorinya menentukan posisi di template
+        if ($currentType === 'menu') {
+            $categoryIds[] = null;
+        } elseif ($currentType === 'banner') {
+            // Kategori banner adalah posisinya, jadi dipilih dari yang benar-benar dipakai template
+            $categoryIds = array_map(fn ($p) => \Leazycms\Web\Support\BannerPosition::kategori($p, config('modules.multisite_enabled') ? tenant()?->id : null), static::posisiBanner()) ?: [null];
+        } elseif (isset($module->form->category) && $module->form->category) {
             for ($c = 1; $c <= 3; $c++) {
                 $catName = fake('id_ID')->words(2, true);
                 $catSlug = Str::slug($catName);
@@ -55,7 +61,6 @@ class DummyGenerator
             $postHeader->status = 'publish';
             $postHeader->user_id = $userId;
             $postHeader->shortcut = Str::random(6);
-            $postHeader->category_id = $categoryIds[0];
             $postHeader->title = 'Header';
             $postHeader->slug = 'header';
             $postHeader->url = $currentType . '/header';
@@ -219,7 +224,8 @@ class DummyGenerator
                     $colors = ['31343C', '1F2937', '1E40AF', '065F46', '991B1B', '6B21A8'];
                     $bgColor = $colors[($i - 1) % count($colors)];
                     $post->media = 'https://placehold.co/800x400/EEE/' . $bgColor . '?text=Banner+Contoh+' . $i;
-                    $post->redirect_to = '#';
+                    $post->redirect_to = null;
+                    $post->category_id = $categoryIds[($i - 1) % count($categoryIds)];
                     $post->description = 'Ini adalah deskripsi untuk banner contoh ke-' . $i;
                 } else {
                     $fakerTitle = implode(' ', fake()->randomElements($indoWords, rand(4, 7)));
@@ -476,11 +482,25 @@ class DummyGenerator
         ];
     }
 
+    /** Posisi banner di template, tanpa popup supaya data contoh tidak menutupi halaman depan. @return array<int,string> */
+    private static function posisiBanner(): array
+    {
+        return array_values(array_diff(array_keys(\Leazycms\Web\Support\BannerPosition::template()), ['popup']));
+    }
+
     public static function buildFallbackTasks($currentType, $module = null, $userId = 1)
     {
         $tasks = [];
 
-        if (isset($module->form->category) && $module->form->category) {
+        if ($currentType === 'menu') {
+            // Tanpa kategori, karena kategorinya menentukan posisi di template
+        } elseif ($currentType === 'banner') {
+            foreach (static::posisiBanner() as $p) {
+                if (!Category::onType('banner')->where('slug', $p)->exists()) {
+                    $tasks[] = ['kind' => 'category', 'title' => 'Posisi: ' . $p, 'data' => ['type' => 'banner', 'name' => (string) str($p)->replace('-', ' ')->title(), 'slug' => $p, 'url' => 'banner/category/' . $p, 'status' => 'publish']];
+                }
+            }
+        } elseif (isset($module->form->category) && $module->form->category) {
             for ($c = 1; $c <= 3; $c++) {
                 $catName = fake('id_ID')->words(2, true);
                 $catSlug = Str::slug($catName);
@@ -681,7 +701,10 @@ class DummyGenerator
                     $colors = ['31343C', '1F2937', '1E40AF', '065F46', '991B1B', '6B21A8'];
                     $bgColor = $colors[($i - 1) % count($colors)];
                     $postItem['media'] = 'https://placehold.co/800x400/EEE/' . $bgColor . '?text=Banner+Contoh+' . $i;
-                    $postItem['redirect_to'] = '#';
+                    $postItem['redirect_to'] = null;
+                    if ($posisi = static::posisiBanner()) {
+                        $postItem['category'] = $posisi[($i - 1) % count($posisi)];
+                    }
                     $postItem['description'] = 'Ini adalah deskripsi untuk banner contoh ke-' . $i;
                 } else {
                     $fakerTitle = implode(' ', fake()->randomElements($indoWords, rand(4, 7)));

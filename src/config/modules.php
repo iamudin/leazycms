@@ -828,7 +828,7 @@ return [
                 'post_parent' => false,
                 'thumbnail' => false,
                 'editor' => false,
-                'category' => true,
+                'category' => false, // posisinya diatur di form menu, lihat Support\MenuPosition
                 'tag' => false,
                 'looping_name' => 'Daftar Menu',
                 'looping_data' => array(
@@ -859,7 +859,7 @@ return [
             'position' => 11,
             'name' => 'banner',
             'title' => 'Banner',
-            'description' => 'Menu Untuk Melihat Banner',
+            'description' => 'Gambar promosi atau pengumuman yang tampil di website',
             'parent' => false,
             'icon' => 'fa-flag',
             'route' => ['index', 'create', 'show', 'update', 'delete'],
@@ -872,7 +872,7 @@ return [
                 'post_parent' => false,
                 'thumbnail' => true,
                 'editor' => false,
-                'category' => true,
+                'category' => false,
                 'tag' => false,
                 'looping_name' => 'Daftar Menu',
                 'looping_data' => false,

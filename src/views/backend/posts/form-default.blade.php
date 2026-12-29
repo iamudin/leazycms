@@ -155,55 +155,9 @@
                             <i class="fa fa-image" style="color:#7c3aed"></i> Gambar {{ $module->title }}
                         </div>
                         
-                        <div class="thumbnail-box">
-                            <img id="thumb" alt="Gambar {{ $module->title }}" src="{{$post->thumbnail ?? noimage() }}" />
-                        </div>
-                            <div class="upload-overlay">
-                                <input accept="image/png,image/jpeg,image/webp,image/gif" type="file"
-                                    class="compress-image form-control-file form-control-sm" name="media" value="" style="display: none;">
-                            </div>
+                        @include('cms::backend.posts.gambar-utama')
 
-                        <script>
-                            document.addEventListener("DOMContentLoaded", function() {
-                                $('#thumb').data('original-src', $('#thumb').attr('src'));
-                                
-                                $('.upload-overlay').on('change', 'input[type="file"]', function() {
-                                    if (this.files && this.files.length > 0) {
-                                        let file = this.files[0];
-                                        if (file.type.startsWith('image/')) {
-                                            $('#thumb').attr('src', URL.createObjectURL(file));
-                                        }
-                                    }
-                                });
-                                
-                                $('.upload-overlay').on('click', '.btn-clear-gmedia', function() {
-                                    $('#thumb').attr('src', $('#thumb').data('original-src'));
-                                });
-                                
-                                let observer = new MutationObserver(function(mutations) {
-                                    mutations.forEach(function(mutation) {
-                                        if (mutation.addedNodes) {
-                                            mutation.addedNodes.forEach(function(node) {
-                                                if (node.tagName === 'INPUT' && node.classList.contains('gmedia-hidden')) {
-                                                    let val = node.value;
-                                                    let ext = val.split('.').pop().toLowerCase();
-                                                    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'ico'].includes(ext)) {
-                                                        $('#thumb').attr('src', val);
-                                                    }
-                                                }
-                                            });
-                                        }
-                                    });
-                                });
-                                
-                                let overlayNode = document.querySelector('.upload-overlay');
-                                if (overlayNode) {
-                                    observer.observe(overlayNode, { childList: true, subtree: true });
-                                }
-                            });
-                        </script>
-
-                        @if ($module->web->detail || $module->name == 'banner')
+                        @if ($module->web->detail)
                             <div class="mt-2">
                                 <textarea maxlength="200" aria-label="Keterangan gambar" placeholder="Keterangan gambar..." rows="2" class="form-control soft-control"
                                     name="media_description">{{ !empty(old('media_description')) ? old('media_description') : ($post->media_description ?? '') }}</textarea>
@@ -262,7 +216,7 @@
                     </div>
                 @endif
 
-                @if (($module->web->detail || $module->name == 'banner') && $module->form->tag)
+                @if ($module->web->detail && $module->form->tag)
                         <div class="editor-sidebar-card">
                             <div class="editor-sidebar-card-header"><i class="fa fa-hashtag" style="color:#0f766e"></i> Tag {!! help('Penanda untuk memudahkan pencarian topik') !!}</div>
                             <select name="tags[]" id="select2" class="form-control form-control-select" multiple>
@@ -321,9 +275,9 @@
                 </div>
 
                 {{-- Pengalihan dan mesin pencari: jarang diisi, jadi dilipat --}}
-                @if ($module->web->detail || $module->name == 'banner')
+                @if ($module->web->detail)
                     <details class="editor-sidebar-card" @if($post->redirect_to || $post->description || $post->keyword) open @endif>
-                        <summary class="editor-sidebar-card-header"><i class="fa fa-search" style="color:#0369a1"></i> {{ $module->web->detail ? 'SEO dan pengalihan' : 'Tautan' }}</summary>
+                        <summary class="editor-sidebar-card-header"><i class="fa fa-search" style="color:#0369a1"></i> SEO dan pengalihan</summary>
                         @if($module->web->detail)
                             <div class="form-group">
                                 <label class="soft-label">Deskripsi {!! help('Opsi deskripsi singkat tentang konten yang dapat ditelusuri oleh mesin pencarian') !!}</label>

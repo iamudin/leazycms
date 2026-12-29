@@ -5,7 +5,7 @@
 @php
     $lihat = $lihat ?? false;
     $terkunci = \Leazycms\Web\Support\DemoMode::aktif() && !\Leazycms\Web\Support\DemoMode::milikSaya('post', $post->id);
-    $menuNav = $post->type === 'menu';
+    $menuNav = in_array($post->type, ['menu', 'banner']);
     $kata = $menuNav
         ? ['terbit' => 'Tampil', 'draf' => 'Disembunyikan', 'terbitkan' => 'Tampilkan', 'keDraf' => 'Sembunyikan', 'simpanDraf' => 'Simpan saja']
         : ['terbit' => 'Terbit', 'draf' => 'Draf', 'terbitkan' => 'Terbitkan', 'keDraf' => 'Jadikan draf', 'simpanDraf' => 'Simpan draf'];
