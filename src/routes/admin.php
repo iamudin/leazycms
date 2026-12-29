@@ -150,7 +150,6 @@ Route::controller(PanelController::class)->group(function () {
     Route::match(['get', 'put'], 'setting', 'setting')->name('setting');
     Route::post('jumlah-per-halaman', 'jumlahPerHalaman')->name('modul.per_halaman');
     Route::get('setting/pratinjau-login', 'pratinjauLogin')->name('setting.pratinjau_login');
-    Route::post('setting/verify-domain', 'verifyDomain')->name('setting.verify_domain');
     Route::match(['get', 'post'], 'option/{slug}', 'option')->name('option');
     Route::match(['get', 'post'], 'menu-target', 'menu_target')->name('menu-target');
     Route::match(['get', 'put'], 'profile', 'profile')->name('profile');
@@ -191,6 +190,8 @@ if (config('modules.multisite_enabled')) {
         // cPanel API Configuration
         Route::post('tenant/cpanel-config/form', 'cpanelApiConfigForm')->name('tenant.cpanel.form');
         Route::post('tenant/cpanel-config/save', 'cpanelApiConfigSave')->name('tenant.cpanel.save');
+
+        Route::post('tenant/izin-domain', 'izinDomain')->name('tenant.izin_domain');
 
         // Brand Master Configuration
         Route::get('tenant/brand-config/form', 'brandConfigForm')->name('tenant.brand.form');

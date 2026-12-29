@@ -40,18 +40,5 @@
                 konfirmasi({ title: (i.checked ? 'Nyalakan ' : 'Matikan ') + i.closest('label').querySelector('b').textContent.toLowerCase() + '?', text: i.closest('label').dataset.bahaya + ' Berlaku setelah Anda klik Simpan pengaturan.', type: 'warning', showCancelButton: true, confirmButtonText: 'Ya, lanjutkan', cancelButtonText: 'Batal' }, function (ya) { if (!ya) { i.checked = !i.checked; alat.tandai(tadi); } });
             });
         });
-
-        var periksa = document.getElementById('btn-verify-domain');
-        if (periksa) periksa.addEventListener('click', function () {
-            var nilai = isian('parked_domain').value.trim(), teks = periksa.querySelector('span');
-            if (!nilai) { notif('Tulis domain Anda dulu.', 'danger'); return isian('parked_domain').focus(); }
-            periksa.disabled = true;
-            teks.textContent = 'Memeriksa DNS…';
-            $.ajax({ url: '{{ route('setting.verify_domain') }}', method: 'POST', data: { _token: '{{ csrf_token() }}', domain: nilai }, headers: { Accept: 'application/json' } }).done(function (r) {
-                notif($('<i>').text(r.message || 'Domain sudah terverifikasi.').html(), 'success');
-                alat.ubah = false;
-                setTimeout(function () { location.reload(); }, 1200);
-            }).fail(function (x) { notif($('<i>').text((x.responseJSON || {}).message || 'Server tidak menjawab. Coba lagi.').html(), 'danger'); }).always(function () { periksa.disabled = false; teks.textContent = 'Periksa domain'; });
-        });
     });
 </script>

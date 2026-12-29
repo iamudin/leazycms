@@ -21,6 +21,7 @@
     .tnt .dropdown-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border: 0; border-radius: 7px; background: none; color: #0f172a; cursor: pointer; }
     .tnt .dropdown-item:hover, .tnt .dropdown-item:focus { background: #f1f5f9; color: #0f172a; }
     .tnt .dropdown-item i { width: 16px; text-align: center; color: #64748b; }
+    .tnt .tnt-izin-domain { align-items: flex-start; margin: 0; max-width: 290px; white-space: normal; font-weight: 400; } .tnt .tnt-izin-domain input { flex: none; width: 16px; height: 16px; margin: 3px 0 0; accent-color: var(--tnt-utama); } .tnt .tnt-izin-domain small { display: block; color: var(--tnt-redup); line-height: 1.4; }
     .tnt .dropdown-item.bahaya, .tnt .dropdown-item.bahaya i { color: #b42318; }
     .tnt .dropdown-header { padding: 8px 10px 4px; font-size: 12px; color: var(--tnt-redup); }
 

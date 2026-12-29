@@ -8,7 +8,6 @@
     $bisa = !app()->configurationIsCached() || $multi;
     $ya = fn ($k, $bawaan = null) => get_option($k, $bawaan) === 'Y';
     $gambar = fn ($k) => get_option($k) && media_exists(get_option($k)) ? url(get_option($k)) : null;
-    $parkir = $multi && !$utama && config('modules.allow_parking_domain') && get_option('allow_park_domain') == '1';
     $spa = $utama && \Leazycms\Web\Support\SpaNavigate::livewireInstalled();
     $faviconBoleh = $utama || ($multi && !get_option('favicon_for_all'));
     $favicon = $gambar('favicon') ?: (is_file(public_path('favicon.ico')) ? url('favicon.ico') . '?v=' . filemtime(public_path('favicon.ico')) : null);
@@ -18,7 +17,6 @@
         'fitur' => ['Tampilan dan fitur', 'fa-magic', '#7c3aed', 'Tombol dan fitur yang dilihat pengunjung'],
         'login' => !($multi && env('LOGIN_FORM_REDIRECT_TO')) && !\Leazycms\Web\Support\LoginTheme::ikutUtama() ? ['Halaman login', 'fa-sign-in', '#be185d', 'Tata letak, latar, dan warna halaman masuk'] : null,
         'pwa' => ['Aplikasi HP', 'fa-mobile', '#c2570c', 'Tampilan saat website dipasang di layar HP'],
-        'domain' => $parkir ? ['Domain', 'fa-globe', '#0f766e', 'Pakai domain Anda sendiri'] : null,
         'keamanan' => $utama ? ['Keamanan', 'fa-shield', '#b42318', 'Batas akses, penyaring, dan alamat login'] : null,
         'sistem' => $utama ? ['Sistem', 'fa-server', '#475569', 'Mode kerja, zona waktu, dan kecepatan'] : null,
         'cache' => $utama && !$multi ? ['Cache', 'fa-flash', '#b45309', 'Simpanan sementara supaya website lebih cepat'] : null,
@@ -118,10 +116,6 @@
                     @endforeach
                 </div>
             </section>
-
-            @if($parkir)
-                <section class="tnt-bagian" id="set-domain"><h2>{{ $bagian['domain'][0] }}</h2><p class="tnt-redup">{{ $bagian['domain'][3] }}</p>@include('cms::backend.setting.domain')</section>
-            @endif
 
             @if($utama)
             <section class="tnt-bagian" id="set-keamanan"><h2>{{ $bagian['keamanan'][0] }}</h2><p class="tnt-redup">{{ $bagian['keamanan'][3] }}</p>

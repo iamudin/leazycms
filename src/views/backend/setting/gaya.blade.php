@@ -37,7 +37,6 @@
     .set-hasil .a { color: #4d5156; font-size: 13px; } .set-hasil .k { color: #4d5156; font-size: 14px; line-height: 1.5; }
     .set-hitung { float: right; color: var(--tnt-redup); font-size: 12px; font-weight: 400; } .set-hitung.lebih { color: #b45309; }
     .set-peringatan { margin: 0 0 18px; padding: 12px 14px; border-radius: 10px; background: #fdf0d5; color: #6b4100; font-size: 13px; }
-    .set-dns { width: 100%; font-size: 13px; } .set-dns th, .set-dns td { padding: 9px 12px; border: 1px solid var(--tnt-garis); text-align: left; vertical-align: top; overflow-wrap: anywhere; } .set-dns th { background: #f8fafc; } .set-dns td:nth-child(-n+2) { white-space: nowrap; }
     .set .tnt-simpan [hidden] { display: none; }
     .set-belum { margin-right: auto; color: #b45309; font-size: 13px; font-weight: 600; }
     @media (max-width: 991px) { .set .tnt-atur { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
