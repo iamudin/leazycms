@@ -11,7 +11,7 @@ use Leazycms\Web\Models\Post;
  */
 class PageExtras
 {
-    private const PENANDA = '<!--cms:bawah-tulisan-->';
+    public const PENANDA = '<!--cms:bawah-tulisan-->';
 
     /** Dipanggil setelah tulisan boleh dilihat (PIN sudah benar). */
     public static function siapkan(Post $post, ?object $modul): void
@@ -27,7 +27,7 @@ class PageExtras
     {
         $buka = config('modules.tulisan_dibuka');
 
-        return is_string($isi) && $isi !== '' && $buka && $buka['post']->is($post) ? $isi . self::PENANDA : $isi;
+        return is_string($isi) && $isi !== '' && $buka && $buka['post']->is($post) ? PlatformAds::tandai($isi) . self::PENANDA : $isi;
     }
 
     public static function pollingTampil(string $kunci): void
@@ -73,7 +73,7 @@ class PageExtras
         return $isi->isEmpty() ? '' : view('cms::layouts.interaksi.polling', ['polling' => $isi])->render();
     }
 
-    private static function sebelumFooter(string $html): int
+    public static function sebelumFooter(string $html): int
     {
         foreach (['<footer', '</main>', '</body>'] as $cari) {
             // Kutipan di dalam tulisan juga memakai <footer>, jadi yang dipakai yang terakhir

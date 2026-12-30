@@ -59,6 +59,11 @@ Route::controller(\Leazycms\Web\Http\Controllers\ApiAccessController::class)->pr
     Route::get('data/{modul}', 'modul')->name('.modul');
     Route::post('data/{modul}', 'simpanModul')->name('.modul.simpan');
 });
+Route::controller(\Leazycms\Web\Http\Controllers\AdsenseController::class)->prefix('monetisasi')->name('monetisasi')->group(function () {
+    Route::get('/', 'index');
+    Route::post('/', 'simpan')->name('.simpan');
+    Route::post('halaman', 'halaman')->name('.halaman');
+});
 Route::match(['get', 'post'], 'print/posts', [PostController::class, 'printPosts'])->name('print.posts');
 Route::match(['get', 'post'], 'print/post/{id}', [PostController::class, 'printDetail'])->name('post.print_detail');
 Route::get('posts/filter-options', [PostController::class, 'filterOptions'])->name('posts.filter_options');
@@ -187,6 +192,15 @@ Route::controller(UserController::class)->group(function () {
 });
 
 if (config('modules.multisite_enabled')) {
+    Route::controller(\Leazycms\Web\Http\Controllers\PlatformAdsController::class)->prefix('banner-tenant')->name('banner-tenant')->group(function () {
+        Route::get('/', 'index');
+        Route::post('/', 'store')->name('.store');
+        Route::post('tindak', 'tindak')->name('.tindak');
+        Route::post('letak', 'letak')->name('.letak');
+        Route::get('create', 'create')->name('.create');
+        Route::get('{id}/edit', 'edit')->name('.edit');
+        Route::put('{id}/edit', 'update')->name('.update');
+    });
     Route::controller(TenantController::class)->group(function () {
         Route::get('tenant', 'index')->name('tenant.index');
         Route::patch('tenant/{tenant}/status', 'status')->name('tenant.status');
@@ -205,10 +219,6 @@ if (config('modules.multisite_enabled')) {
         // Brand Master Configuration
         Route::get('tenant/brand-config/form', 'brandConfigForm')->name('tenant.brand.form');
         Route::post('tenant/brand-config/save', 'brandConfigSave')->name('tenant.brand.save');
-
-        // Ads Master Configuration
-        Route::get('tenant/ads-config/form', 'adsConfigForm')->name('tenant.ads.form');
-        Route::post('tenant/ads-config/save', 'adsConfigSave')->name('tenant.ads.save');
 
         // Tenant Notice Popup Configuration
         Route::get('tenant/notice-config/form', 'noticeConfigForm')->name('tenant.notice.form');

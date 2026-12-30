@@ -303,6 +303,13 @@
                         data-cari-juga="Profile Profil Organisasi Logo Alamat Kontak WhatsApp Telepon Media Sosial Visi Misi"><i class="app-menu__icon fa fa-building "></i>
                         <span class="app-menu__label">Identitas Website</span>@if (\Leazycms\Web\Support\TemplateNeeds::identitasKurang())<span class="menu-belum" data-identitas-kurang title="Nama, logo, alamat, atau kontak belum diisi"><span class="sr-only">belum lengkap</span></span>@endif</a>
                 </li>
+                @if (\Leazycms\Web\Support\Adsense::boleh())
+                    <li>
+                        <a wire:navigate class="app-menu__item {{ active_item('monetisasi') }}" href="{{ route('monetisasi') }}"
+                            data-cari-juga="Iklan Otomatis Adsense Google Ads Penghasilan Monetisasi"><i class="app-menu__icon fa fa-money "></i>
+                            <span class="app-menu__label">Google AdSense</span></a>
+                    </li>
+                @endif
             @endif
             @php
                 $opsiTemplate = array_filter(config('modules.config.option', []), fn($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);
@@ -565,6 +572,11 @@
                         <a wire:navigate class="app-menu__item {{ active_item(['theme']) }}" href="{{ route('theme.index') }}"><i
                                 class="app-menu__icon fa fa-paint-brush "></i>
                             <span class="app-menu__label">Tema</span></a>
+                    </li>
+                    <li title="Iklan Tenant">
+                        <a wire:navigate class="app-menu__item {{ active_item(['banner-tenant']) }}" href="{{ route('banner-tenant') }}"
+                            data-cari-juga="Iklan Banner Promo Platform Ads"><i class="app-menu__icon fa fa-bullhorn "></i>
+                            <span class="app-menu__label">Iklan Tenant</span></a>
                     </li>
                 @endif
                 @if (!config('modules.multisite_enabled') || is_main_domain())

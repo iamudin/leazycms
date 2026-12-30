@@ -36,7 +36,8 @@ class SiteOption
         $domain = Tenant::whereKey($tenant)->value('domain');
         Cache::forget("tenant:{$domain}:options");
         if (app()->has('tenant') && (int) tenant()->id === $tenant) {
-            app()->forgetInstance('tenant.options');
+            // Diperbarui, bukan dibuang: daftar opsi bisa berasal dari boot, dan setelah dibuang tidak dimuat lagi di permintaan ini
+            app()->instance('tenant.options', [$nama => $nilai] + (app()->bound('tenant.options') ? (array) app('tenant.options') : []));
         }
     }
 }

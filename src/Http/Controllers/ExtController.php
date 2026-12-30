@@ -7,6 +7,27 @@ use Illuminate\Support\Facades\Response;
 
 class ExtController extends Controller
 {
+    /** Halaman yang diambil lebih dulu oleh browser baru dihitung setelah benar-benar tampil. */
+    public function kunjungan(\Illuminate\Http\Request $request, \Leazycms\Web\Middleware\TrackVisitor $pencatat)
+    {
+        if ($isi = \Leazycms\Web\Support\FastPages::bukaSegel($request)) {
+            if ($isi['post']) {
+                config(['modules.data' => \Leazycms\Web\Models\Post::find($isi['post'])]);
+            }
+            if ($isi['daftar']) {
+                [$jenis, $slug, $modul] = $isi['daftar'];
+                $baris = $jenis === 'tags' ? \Leazycms\Web\Models\Tag::whereSlug($slug)->first() : \Leazycms\Web\Models\Category::whereType($modul)->whereSlug($slug)->first();
+                if ($baris) {
+                    $baris->timestamps = false;
+                    $baris->increment('visited');
+                }
+            }
+            $pencatat->catat($request, $isi);
+        }
+
+        return response()->noContent()->header('Cache-Control', 'no-store');
+    }
+
     public function service_worker()
     {
         $script = view('cms::layouts.sw')->render();
@@ -63,6 +84,15 @@ class ExtController extends Controller
                 File::delete($file);
             }
         }
+    }
+
+    /** Daftar penjual iklan yang dibaca Google. Dibuat per domain dari ID di menu Google AdSense. */
+    public function ads_txt()
+    {
+        $isi = \Leazycms\Web\Support\Adsense::adsTxt();
+
+        return $isi ? response($isi, 200, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'public, max-age=3600'])
+            : app(NotFoundController::class)->error404();
     }
 
     public function sitemap_xml()

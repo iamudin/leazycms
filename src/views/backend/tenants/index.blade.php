@@ -24,7 +24,7 @@
                 <button type="button" class="tnt-tombol" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><i class="fa fa-cog" aria-hidden="true"></i> Pengaturan platform <i class="fa fa-angle-down" aria-hidden="true"></i></button>
                 <div class="dropdown-menu dropdown-menu-right">
                     <button type="button" class="dropdown-item" onclick="openTenantNoticeModal()"><i class="fa fa-bell-o" aria-hidden="true"></i> Pengumuman ke tenant</button>
-                    <button type="button" class="dropdown-item" onclick="openAdsModal()"><i class="fa fa-bullhorn" aria-hidden="true"></i> Iklan</button>
+                    <a wire:navigate class="dropdown-item" href="{{ route('banner-tenant') }}"><i class="fa fa-bullhorn" aria-hidden="true"></i> Iklan tenant</a>
                     <button type="button" class="dropdown-item" onclick="openBrandConfig()"><i class="fa fa-tag" aria-hidden="true"></i> Merek di footer</button>
                     <button type="button" class="dropdown-item" onclick="openCpanelConfig()"><i class="fa fa-plug" aria-hidden="true"></i> API cPanel</button>
                 </div>

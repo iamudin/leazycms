@@ -119,6 +119,9 @@ class Post extends BaseModel
 
         static::saved(function ($post) {
             \Leazycms\Web\Support\ContentGuard::sesudahSimpan($post);
+            if ($post->type === 'page') {
+                \Leazycms\Web\Support\AdsensePages::lupakan($post->tenant_id);
+            }
             if (!empty($post->media) && media_exists($post->media)) {
                 // Jika ada media baru, hapus cache thumbnail karena sudah tidak diperlukan
                 Cache::forget($post->getCacheHost() . ':thumbnail:' . $post->id);
@@ -132,6 +135,9 @@ class Post extends BaseModel
         });
 
         static::deleted(function ($post) {
+            if ($post->type === 'page') {
+                \Leazycms\Web\Support\AdsensePages::lupakan($post->tenant_id);
+            }
             if ($post->isForceDeleting()) {
                 \Leazycms\Web\Support\ContentGuard::lupakan($post);
             }
@@ -262,55 +268,7 @@ class Post extends BaseModel
             }
         }
 
-        // 3. Abaikan iklan jika Singlesite (multisite tidak aktif)
-        if (!config('modules.multisite_enabled')) {
-            return $value;
-        }
-
-        // 4. Pengecualian jika Tenant Bebas Iklan
-        $isBebasIklan = in_array(get_option('bebas_iklan', '0'), ['1', 1, 'true', true, 'Y', 'y'], true);
-        if ($isBebasIklan) {
-            return $value;
-        }
-
-        // 5. Render banner iklan khusus untuk kategori 'in_article'
-        $adHtml = function_exists('render_master_ad') ? render_master_ad('in_article') : '';
-        if (empty($adHtml)) {
-            return $value;
-        }
-
-        // 6. Cek cepat sebelum regex (Short-circuit optimization: jika artikel tidak punya tag </p>)
-        if (stripos($value, '</p>') === false) {
-            return $value . $adHtml;
-        }
-
-        // 7. Ambil posisi target paragraf (default: 2)
-        $targetParagraph = (int) (get_option('master_ad_paragraph') ?? 2);
-
-        return $this->insertAdAfterParagraph($value, $adHtml, $targetParagraph);
-    }
-
-    /**
-     * Helper untuk menyisipkan HTML setelah tag </p> ke-N
-     */
-    protected function insertAdAfterParagraph(string $content, string $adHtml, int $paragraphNumber = 2): string
-    {
-        $count = 0;
-
-        $modified = preg_replace_callback('/(<\/p>)/i', function ($matches) use (&$count, $paragraphNumber, $adHtml) {
-            $count++;
-            if ($count === $paragraphNumber) {
-                return $matches[1] . $adHtml;
-            }
-            return $matches[1];
-        }, $content);
-
-        // Jika paragraf kurang dari target (misal artikel hanya 1 paragraf), sisipkan di akhir
-        if ($count < $paragraphNumber && $count > 0) {
-            $modified .= $adHtml;
-        }
-
-        return $modified;
+        return $value;
     }
 
     public function getThumbnailAttribute()
@@ -1107,6 +1065,12 @@ class Post extends BaseModel
         }
 
         if ($name) {
+            // Domain utama melihat konten semua tenant: miliknya sendiri didahulukan, supaya alamat yang sama
+            // (misalnya kebijakan-privasi) tidak dialihkan ke website tenant. Lalu alamat yang persis sama.
+            if (config('modules.multisite_enabled') && app()->has('tenant')) {
+                $query->orderByRaw('CASE WHEN posts.tenant_id = ? THEN 0 ELSE 1 END', [tenant()->id]);
+            }
+            $query->orderByRaw('CASE WHEN posts.slug = ? THEN 0 ELSE 1 END', [$name]);
 
             // Jika type adalah page → aktifkan shortcut
             if ($type === 'page') {

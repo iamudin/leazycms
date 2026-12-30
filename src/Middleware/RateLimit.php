@@ -271,7 +271,12 @@ class RateLimit
         }
         $this->logging_request($request);
         $this->dangerous_request($request);
-        if (!in_array($request->segment(1), ['favicon.ico', 'logo.webp', 'stats.webp', 'stats.png', 'stats.jpg', 'captcha-image', admin_path()]) && !$request->ajax() && app()->environment('production') && !Route::is('stream') && !Route::is('captcha') && !\Leazycms\Web\Support\TemplatePreview::active() && !\Leazycms\Web\Support\ApiAccess::jalur($request)) {
+        $diambilAwal = \Leazycms\Web\Support\FastPages::diambilAwal($request);
+        if ($diambilAwal && ($tolak = \Leazycms\Web\Support\FastPages::ditolak($request))) {
+            return $tolak;
+        }
+        // Halaman yang diambil lebih dulu oleh browser punya batasnya sendiri
+        if (!$diambilAwal && !in_array($request->segment(1), ['favicon.ico', 'logo.webp', 'stats.webp', 'stats.png', 'stats.jpg', 'captcha-image', admin_path()]) && !$request->ajax() && app()->environment('production') && !Route::is('stream') && !Route::is('captcha') && !\Leazycms\Web\Support\TemplatePreview::active() && !\Leazycms\Web\Support\ApiAccess::jalur($request)) {
             ratelimiter($request, get_option('time_limit_reload'));
         }
         forbidden($request);

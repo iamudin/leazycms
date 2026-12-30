@@ -91,6 +91,10 @@ class Web
         }
 
         $response = $next($request);
+        $diambilAwal = \Leazycms\Web\Support\FastPages::diambilAwal($request);
+        if ($diambilAwal && $response->getStatusCode() !== 200) {
+            return \Leazycms\Web\Support\FastPages::tolak();
+        }
         $path = $request->path();
         if ($path !== strtolower($path) && !Route::is('tag.posts')) {
             return redirect(strtolower($request->fullUrl()), 301);
@@ -103,7 +107,8 @@ class Web
             // Navigasi SPA frontend (wire:navigate) untuk template yang mendukung.
             $spaFront = \Leazycms\Web\Support\SpaNavigate::frontendEnabled()
                 && \Leazycms\Web\Support\SpaNavigate::templatePageRendered()
-                && !is_custom_web_route_matched();
+                && !is_custom_web_route_matched()
+                && !\Leazycms\Web\Support\Adsense::menyala();
             $spaNavigateRequest = $spaFront && \Leazycms\Web\Support\SpaNavigate::isNavigateRequest();
 
             $disableSeo = config('modules.disable_dynamic_seo');
@@ -138,7 +143,12 @@ class Web
                 }
             }
             if (!is_custom_web_route_matched()) {
-                $content = \Leazycms\Web\Support\PageExtras::sisipkan($content);
+                $content = \Leazycms\Web\Support\PageExtras::sisipkan(\Leazycms\Web\Support\PlatformAds::pasang($content, $response));
+            }
+            $content = \Leazycms\Web\Support\Adsense::pasang($content, $response);
+            if (!is_custom_web_route_matched()) {
+                $content = \Leazycms\Web\Support\AdsensePages::pasang($content, $response);
+                $content = \Leazycms\Web\Support\FastPages::pasang($content, $response);
             }
             $content = preg_replace_callback('/<img\s+([^>]*?)src=["\']([^"\']*?)["\']([^>]*?)>/', function ($matches) use ($request) {
                 $fullTag = $matches[0];
@@ -243,6 +253,7 @@ document.addEventListener("lazybeforeunveil", function(e){
             if (
                 // Navigasi SPA memakai progress bar Livewire, bukan preloader layar penuh.
                 !$spaNavigateRequest &&
+                !\Leazycms\Web\Support\FastPages::pindahHalaman($request) &&
                 strpos($content, '<body') !== false &&
                 strpos($content, 'page-preloader') === false &&
                 strpos($content, 'circular-spinner') === false &&
@@ -271,6 +282,15 @@ document.addEventListener("lazybeforeunveil", function(e){
             $response->setContent($content);
         }
         $this->securityHeaders($response, $request);
+        if ($diambilAwal) {
+            if (!str_contains((string) $response->getContent(), 'lz-kunjungan?')) {
+                return \Leazycms\Web\Support\FastPages::tolak(); // tidak akan terhitung bila dibuka
+            }
+            $response->headers->set('Cache-Control', 'private, no-store');
+        } elseif (!$request->isMethod('GET') && \Leazycms\Web\Support\FastPages::aktif()) {
+            // Setelah formulir dikirim, halaman yang terlanjur diambil masih membawa token lama
+            $response->headers->set('Clear-Site-Data', '"prefetchCache"');
+        }
 
         return $response;
     }

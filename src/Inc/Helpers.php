@@ -4292,105 +4292,23 @@ if (!function_exists('mask_email')) {
 
 if (!function_exists('get_master_ad')) {
     /**
-     * Ambil 1 data banner iklan master acak berdasarkan kategori (Ultra-High Performance)
+     * Satu iklan platform untuk website tenant yang sedang dibuka, atau null bila tidak ada.
      *
-     * @param string $category 'in_article', 'widget_calendar', atau 'all'
-     * @return array|null
+     * @param string $category kunci PlatformAds::POSISI, atau 'all'
      */
     function get_master_ad($category = 'all')
     {
-        if (!config('modules.multisite_enabled')) {
-            return null;
-        }
+        $iklan = \Leazycms\Web\Support\PlatformAds::pilih((string) $category);
 
-        $isBebasIklan = in_array(get_option('bebas_iklan', '0'), ['1', 1, 'true', true, 'Y', 'y'], true);
-        if ($isBebasIklan) {
-            return null;
-        }
-
-        // Abaikan iklan in_feed jika sedang berada di halaman Beranda (/)
-        if ($category === 'in_feed' && (request()->is('/') || empty(trim(request()->path(), '/')))) {
-            return null;
-        }
-
-        static $cachedAds = null;
-        if ($cachedAds === null) {
-            $adsRaw = get_option('master_ads', '[]');
-            $adsList = is_array($adsRaw) ? $adsRaw : (is_object($adsRaw) ? (array) $adsRaw : json_decode($adsRaw, true));
-            if (is_array($adsList) && !empty($adsList)) {
-                $cachedAds = array_values(array_filter($adsList, function ($item) {
-                    $itemArr = is_object($item) ? (array) $item : (is_array($item) ? $item : []);
-                    $status = $itemArr['status'] ?? 0;
-                    $isActive = in_array($status, [1, '1', true, 'true', 'active', 'on'], true);
-                    return $isActive && !empty($itemArr['image']);
-                }));
-            } else {
-                $cachedAds = [];
-            }
-        }
-
-        if (empty($cachedAds)) {
-            return null;
-        }
-
-        $filtered = array_values(array_filter($cachedAds, function ($item) use ($category) {
-            $itemArr = is_object($item) ? (array) $item : (is_array($item) ? $item : []);
-            $cat = $itemArr['category'] ?? 'in_article';
-            if ($category === 'all' || $cat === 'all') {
-                return true;
-            }
-            return $cat === $category;
-        }));
-
-        if (empty($filtered)) {
-            return null;
-        }
-
-        $rawSelected = $filtered[array_rand($filtered)];
-        $selected = is_object($rawSelected) ? (array) $rawSelected : (is_array($rawSelected) ? $rawSelected : []);
-        if (!empty($selected['image']) && str_starts_with($selected['image'], '/media/')) {
-            $selected['image'] = url($selected['image']);
-        }
-
-        return $selected;
+        return $iklan ? ['image' => \Leazycms\Web\Support\PlatformAds::gambar($iklan)] + $iklan : null;
     }
 }
 
 if (!function_exists('render_master_ad')) {
-    /**
-     * Render HTML banner iklan master acak berdasarkan kategori
-     *
-     * @param string $category 'in_article', 'in_feed', 'widget_calendar', atau 'all'
-     * @param string $extraClass Class CSS tambahan
-     * @return string
-     */
+    /** HTML iklan platform. Dipanggil template yang ingin menentukan sendiri letaknya; CMS tidak memasangnya lagi di posisi itu. */
     function render_master_ad($category = 'in_article', $extraClass = '')
     {
-        $ad = get_master_ad($category);
-        if (!$ad || is_main_domain()) {
-            return '';
-        }
-
-        $adArr = is_object($ad) ? (array) $ad : (is_array($ad) ? $ad : []);
-        $adTitle = htmlspecialchars($adArr['title'] ?? '');
-        $badgeText = !empty($adTitle) ? $adTitle : 'Iklan';
-        $adLink = !empty($adArr['link']) ? $adArr['link'] : '#';
-        $adImage = $adArr['image'] ?? '';
-
-        $wrapperStyle = match ($category) {
-            'widget_calendar' => 'margin: 12px 0 0 0; padding-top: 10px; border-top: 1px solid var(--cal-border, #e2e8f0); text-align: center; max-width: 100%; clear: both;',
-            'in_feed' => 'margin: 0px auto; text-align: center; max-width: 100%; clear: both; width: 100%;',
-            default => 'margin: 12px auto; text-align: center; max-width: 100%; clear: both;',
-        };
-        return '
-        <div class="tenant-global-ad-slot tenant-ad-' . e($category) . ' ' . e($extraClass) . '" style="' . $wrapperStyle . '">
-            <div style="position: relative; display: inline-block; max-width: 100%; vertical-align: middle;">
-                <a href="' . e($adLink) . '" target="_blank" rel="noopener noreferrer nofollow sponsored" style="display: block; max-width: 100%; text-decoration: none; position: relative;">
-                    <img src="' . e($adImage) . '" alt="' . e($badgeText) . '" loading="lazy" decoding="async" style="max-width: 100%; height: auto; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); display: block; margin: 0 auto;">
-                    <span style="position: absolute; top: 6px; right: 6px; background: rgba(0, 0, 0, 0.65); color: #ffffff; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); font-size: 9px; font-weight: 700; line-height: 1.2; padding: 3px 6px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; z-index: 2; pointer-events: none; border: 1px solid rgba(255, 255, 255, 0.25); font-family: system-ui, -apple-system, sans-serif; box-shadow: 0 1px 3px rgba(0,0,0,0.2);">' . e($badgeText) . '</span>
-                </a>
-            </div>
-        </div>';
+        return \Leazycms\Web\Support\PlatformAds::html((string) $category, (string) $extraClass);
     }
 }
 

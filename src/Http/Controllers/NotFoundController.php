@@ -46,7 +46,7 @@ class NotFoundController extends Controller
                 'user_agent' => $request->userAgent(),
                 'ip' => get_client_ip(),
             ];
-            if (!\Leazycms\Web\Support\TemplatePreview::active()) {
+            if (!\Leazycms\Web\Support\TemplatePreview::active() && !\Leazycms\Web\Support\FastPages::diambilAwal()) {
                 dispatch(function () use ($data404) {
                     app(\Leazycms\Web\Services\AnalyticsService::class)->record404($data404);
                 })->afterResponse();

@@ -1,4 +1,4 @@
-{{-- Pengaturan untuk semua tenant: pengumuman, iklan, merek, dan API cPanel. Dibuka dari menu "Pengaturan platform". --}}
+{{-- Pengaturan untuk semua tenant: pengumuman, merek, dan API cPanel. Dibuka dari menu "Pengaturan platform". --}}
     <!-- Modal cPanel API Config -->
     <div class="modal fade" id="cpanelModal" tabindex="-1" role="dialog" aria-hidden="true">
         <div class="modal-dialog" role="document">
@@ -37,62 +37,6 @@
                     <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
                     <button type="button" class="btn btn-primary" onclick="saveBrandConfig()"><i class="fa fa-save"></i>
                         Simpan Brand</button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Modal Ads Master Config -->
-    <div class="modal fade" id="adsModal" tabindex="-1" role="dialog" aria-hidden="true">
-        <div class="modal-dialog modal-lg" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title"><i class="fa fa-bullhorn"></i> Pengaturan Iklan Induk (Global
-                        Ads)</h5>
-                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body">
-                    <div class="form-group row mb-3 align-items-center">
-                        <label class="col-sm-4 col-form-label font-weight-bold">Sisipkan Setelah Paragraf ke:</label>
-                        <div class="col-sm-3">
-                            <select id="ad_paragraph_select" class="form-control form-control-sm">
-                                <option value="1">Paragraf 1</option>
-                                <option value="2" selected>Paragraf 2</option>
-                                <option value="3">Paragraf 3</option>
-                                <option value="4">Paragraf 4</option>
-                            </select>
-                        </div>
-                        <div class="col-sm-5 text-right">
-                            <button type="button" class="btn btn-success btn-sm" onclick="addNewAdRow()"><i
-                                    class="fa fa-plus"></i> Tambah Iklan</button>
-                        </div>
-                    </div>
-
-                    <table class="table table-bordered table-sm" id="adsTable" style="font-size: 13px;">
-                        <thead class="thead-light">
-                            <tr>
-                                <th width="18%">Judul / Label</th>
-                                <th width="20%">Kategori / Posisi</th>
-                                <th width="28%">URL Gambar (Image Src)</th>
-                                <th width="20%">Link Tujuan (URL)</th>
-                                <th width="8%" class="text-center">Status</th>
-                                <th width="6%" class="text-center">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody id="adsTableBody">
-                            <tr>
-                                <td colspan="6" class="text-center py-3"><i class="fa fa-spinner fa-spin"></i> Memuat
-                                    data...</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal">Tutup</button>
-                    <button type="button" class="btn btn-primary btn-sm" id="btnSaveAds" onclick="saveAdsConfig()"><i
-                            class="fa fa-save"></i> Simpan Pengaturan Iklan</button>
                 </div>
             </div>
         </div>
@@ -492,146 +436,9 @@
                     }
                 });
             }
-            // ==========================================
-            // ADS MASTER CONFIGURATION (JSON CRUD)
-            // ==========================================
-            var adsData = [];
-
-            function openAdsModal() {
-                $('#adsTableBody').html('<tr><td colspan="5" class="text-center py-3"><i class="fa fa-spinner fa-spin"></i> Memuat data iklan...</td></tr>');
-                $('#adsModal').modal('show');
-
-                $.ajax({
-                    url: '{{ route('tenant.ads.form') }}',
-                    type: 'GET',
-                    success: function (res) {
-                        if (res.status === 'success') {
-                            adsData = res.ads || [];
-                            $('#ad_paragraph_select').val(res.paragraph || 2);
-                            renderAdsTable();
-                        } else {
-                            $('#adsTableBody').html('<tr><td colspan="5" class="text-center text-danger py-3">Gagal memuat data iklan.</td></tr>');
-                        }
-                    },
-                    error: function () {
-                        $('#adsTableBody').html('<tr><td colspan="5" class="text-center text-danger py-3">Gagal menghubungi server.</td></tr>');
-                    }
-                });
-            }
-
-            function renderAdsTable() {
-                let html = '';
-                if (adsData.length === 0) {
-                    html = '<tr><td colspan="6" class="text-center text-muted py-3">Belum ada iklan. Klik tombol <strong>+ Tambah Iklan</strong> di atas.</td></tr>';
-                } else {
-                    adsData.forEach((ad, index) => {
-                        let isChecked = (ad.status === 1 || ad.status === '1' || ad.status === true || ad.status === 'active' || ad.status === 'on') ? 'checked' : '';
-                        let cat = ad.category || 'in_article';
-                        html += `
-                            <tr data-index="${index}">
-                                <td>
-                                    <input type="text" class="form-control form-control-sm ad-title" value="${escapeHtml(ad.title || '')}" placeholder="Contoh: Sponsor Promo">
-                                </td>
-                                <td>
-                                    <select class="form-control form-control-sm ad-category">
-                                        <option value="in_article" ${cat === 'in_article' ? 'selected' : ''}>Artikel Konten</option>
-                                        <option value="in_feed" ${cat === 'in_feed' ? 'selected' : ''}>Di Antara List / Index</option>
-                                        <option value="widget_calendar" ${cat === 'widget_calendar' ? 'selected' : ''}>Footer Widget Kalender Arsip</option>
-                                        <option value="all" ${cat === 'all' ? 'selected' : ''}>Semua Posisi</option>
-                                    </select>
-                                </td>
-                                <td>
-                                    <input type="text" class="form-control form-control-sm ad-image" value="${escapeHtml(ad.image || '')}" placeholder="https://.../banner.jpg atau /media/...">
-                                </td>
-                                <td>
-                                    <input type="url" class="form-control form-control-sm ad-link" value="${escapeHtml(ad.link || '')}" placeholder="https://domain.com/promo">
-                                </td>
-                                <td class="text-center align-middle">
-                                    <label class="mb-0 font-weight-normal" style="cursor:pointer;">
-                                        <input type="checkbox" class="ad-status" ${isChecked}>
-                                    </label>
-                                </td>
-                                <td class="text-center align-middle">
-                                    <button type="button" class="btn btn-danger btn-sm" title="Hapus Iklan" onclick="removeAdRow(${index})"><i class="fa fa-trash"></i></button>
-                                </td>
-                            </tr>`;
-                    });
-                }
-                $('#adsTableBody').html(html);
-            }
-
             function escapeHtml(text) {
                 if (!text) return '';
                 return String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#039;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            }
-
-            function addNewAdRow() {
-                // Simpan perubahan form yang sedang diedit
-                syncCurrentAdsFromDOM();
-                adsData.push({ title: '', category: 'in_article', image: '', link: '', status: 1 });
-                renderAdsTable();
-            }
-
-            function removeAdRow(index) {
-                syncCurrentAdsFromDOM();
-                adsData.splice(index, 1);
-                renderAdsTable();
-            }
-
-            function syncCurrentAdsFromDOM() {
-                let currentList = [];
-                $('#adsTableBody tr').each(function () {
-                    let row = $(this);
-                    let titleInput = row.find('.ad-title');
-                    if (titleInput.length) {
-                        let title = titleInput.val();
-                        let category = row.find('.ad-category').val() || 'in_article';
-                        let image = row.find('.ad-image').val();
-                        let link = row.find('.ad-link').val();
-                        let status = row.find('.ad-status').is(':checked') ? 1 : 0;
-                        currentList.push({ title, category, image, link, status });
-                    }
-                });
-                if (currentList.length > 0) {
-                    adsData = currentList;
-                }
-            }
-
-            function saveAdsConfig() {
-                syncCurrentAdsFromDOM();
-
-                let btn = $('#btnSaveAds');
-                let originalText = btn.html();
-                btn.html('<i class="fa fa-spinner fa-spin"></i> Menyimpan...').prop('disabled', true);
-
-                let paragraph = $('#ad_paragraph_select').val();
-
-                $.ajax({
-                    url: '{{ route('tenant.ads.save') }}',
-                    type: 'POST',
-                    data: {
-                        _token: '{{ csrf_token() }}',
-                        ads: adsData,
-                        paragraph: paragraph
-                    },
-                    success: function (res) {
-                        btn.html(originalText).prop('disabled', false);
-                        if (res.status === 'success') {
-                            $('#adsModal').modal('hide');
-                            kabari(res.message, 'success');
-                        } else {
-                            kabari(res.message || 'Terjadi kesalahan.', 'danger');
-                        }
-                    },
-                    error: function (xhr) {
-                        btn.html(originalText).prop('disabled', false);
-                        var msg = 'Terjadi kesalahan sistem.';
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            msg = xhr.responseJSON.message;
-                        }
-                        kabari(msg, 'danger');
-                    }
-                });
             }
 
             // ==========================================

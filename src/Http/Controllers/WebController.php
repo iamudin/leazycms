@@ -877,7 +877,7 @@ class WebController extends Controller
         config(['modules.page_name' => $tag->name]);
 
         $tag->timestamps = false;
-        $tag->increment('visited');
+        \Leazycms\Web\Support\FastPages::diambilAwal() || $tag->increment('visited');
 
         $post = Post::selectedColumn()->with(['user', 'category'])->whereHas('tags', function ($query) use ($slug) {
             $query->where('slug', $slug)->whereStatus('publish');
@@ -1022,7 +1022,7 @@ class WebController extends Controller
 
         }
         if ($detail->slug != $name) {
-            if ($detail->shortcut == $slug) {
+            if ($detail->shortcut == $slug && !\Leazycms\Web\Support\FastPages::diambilAwal()) {
                 $detail->increment('shortcut_counter');
             }
             return redirect($detail->url);
@@ -1129,7 +1129,7 @@ class WebController extends Controller
         }
         config(['modules.page_name' => $modul->title . ' di kategori ' . $category->name]);
         $category->timestamps = false;
-        $category->increment('visited');
+        \Leazycms\Web\Support\FastPages::diambilAwal() || $category->increment('visited');
         $perPage = per_halaman($modul->name);
         $data = array(
             'index' => query()->index_by_category($modul->name, $slug, $perPage),

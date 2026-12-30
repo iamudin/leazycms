@@ -42,6 +42,8 @@ Route::match(['get', 'post'], 'author/{slug?}', [WebController::class, 'author']
 Route::match(['get', 'post'], 'search/{slug?}', [WebController::class, 'search'])->where('slug', '[a-zA-Z0-9\-]+')->name('search.posts')->middleware(['public', TrackVisitor::class])->withoutMiddleware([VerifyCsrfToken::class]);
 Route::match(['get', 'post'], 'sitemap.xml', [ExtController::class, 'sitemap_xml'])->name('sitemap');
 Route::match(['get', 'post'], 'sitemap_{part}.xml', [ExtController::class, 'sitemap_part'])->whereNumber('part')->name('sitemap.part');
+Route::get('lz-kunjungan', [ExtController::class, 'kunjungan'])->name('lz.kunjungan')->middleware('throttle:120,1');
+Route::get('ads.txt', [ExtController::class, 'ads_txt'])->name('ads.txt');
 Route::match(['get', 'post'], 'favicon/site.manifest', [ExtController::class, 'manifest'])->name('manifest');
 Route::match(['get', 'post'], 'favicon/swk.js', [ExtController::class, 'service_worker'])->name('serviceworker');
 Route::get('captcha/refresh', [ExtController::class, 'refresh_captcha'])->name('captcha.refresh');

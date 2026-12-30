@@ -5,6 +5,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Leazycms\Web\Services\AnalyticsService;
+use Leazycms\Web\Support\FastPages;
 
 class TrackVisitor
 {
@@ -15,15 +16,25 @@ class TrackVisitor
     public function handle(Request $request, Closure $next)
     {
         $response = $next($request);
+        if (!FastPages::diambilAwal($request)) {
+            $this->catat($request);
+        }
+
+        return $response;
+    }
+
+    /** Halaman yang diambil lebih dulu oleh browser melapor di sini begitu tampil ($halaman = isi segelnya). */
+    public function catat(Request $request, array $halaman = []): void
+    {
         if (!is_local() && !\Leazycms\Web\Support\TemplatePreview::active() && !\Leazycms\Web\Support\PostPreview::aktif()) {
             try {
                 $data = [
                     'domain' => $request->getHost(),
-                    'path' => $request->path(),
+                    'path' => $halaman['path'] ?? $request->path(),
                     'ip' => get_client_ip(),
                     'session_id' => $request->session()->getId(),
                     'user_agent' => $request->userAgent(),
-                    'referer' => $request->headers->get('referer'),
+                    'referer' => $halaman ? $halaman['asal'] : $request->headers->get('referer'),
                     'is_post' => $request->isMethod('post'),
                     'is_ajax' => $request->ajax(),
                     'bot' => \Leazycms\Web\Support\BotDetector::fromRequest($request),
@@ -60,8 +71,6 @@ class TrackVisitor
             } catch (\Throwable $e) {
             }
         }
-
-        return $response;
     }
     protected function cleanupVisitors(): void
     {
