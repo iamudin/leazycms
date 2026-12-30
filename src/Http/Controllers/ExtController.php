@@ -1,7 +1,5 @@
 <?php
 namespace Leazycms\Web\Http\Controllers;
-use Leazycms\Web\Models\Post;
-use Leazycms\Web\Models\Tag;
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Cache;
@@ -52,24 +50,6 @@ class ExtController extends Controller
         return Response::file($berkas, ['Content-Type' => 'audio/mpeg', 'Cache-Control' => 'public, max-age=86400']);
     }
 
-    private function sitemapHostKey(): string
-    {
-        if (config('modules.multisite_enabled')) {
-            return request()->getHost();
-        }
-        return 'default';
-    }
-
-    private function sitemapBaseUrl(): string
-    {
-        return rtrim(request()->getSchemeAndHttpHost(), '/');
-    }
-
-    private function sitemapStorageDir(): string
-    {
-        return storage_path('app/sitemaps/' . $this->sitemapHostKey());
-    }
-
     private function cleanupPublicSitemaps(): void
     {
         $main = public_path('sitemap.xml');
@@ -85,200 +65,29 @@ class ExtController extends Controller
         }
     }
 
-    private function formatSitemapDate(mixed $date = null): string
-    {
-        if (empty($date)) {
-            return now()->toIso8601String();
-        }
-
-        if ($date instanceof \DateTimeInterface) {
-            return \Illuminate\Support\Carbon::instance($date)->toIso8601String();
-        }
-
-        try {
-            return \Illuminate\Support\Carbon::parse($date)->toIso8601String();
-        } catch (\Throwable $e) {
-            return now()->toIso8601String();
-        }
-    }
-
-    private function generateSitemaps(): void
-    {
-        $baseUrl = $this->sitemapBaseUrl();
-        $dir = $this->sitemapStorageDir();
-
-        File::ensureDirectoryExists($dir);
-
-        $type = collect(get_module())
-            ->where('active', true)
-            ->where('public', true)
-            ->where('web.detail', true);
-
-        if (config('modules.multisite_enabled')) {
-            $disallowedModules = app()->bound('tenant') ? (app('tenant')->modules ?? []) : [];
-            if (is_string($disallowedModules)) {
-                $disallowedModules = json_decode($disallowedModules, true) ?? [];
-            }
-            if (is_array($disallowedModules) && count($disallowedModules) > 0) {
-                $type = $type->whereNotIn('name', $disallowedModules);
-            }
-        }
-
-        $typeNames = $type->pluck('name')->filter()->values()->all();
-
-        $post = Post::whereIn('type', $typeNames)
-            ->published()
-            ->select('updated_at', 'url', 'type');
-        if (config('modules.multisite_enabled') && is_main_domain()) {
-            $post = $post->where('tenant_id', app('tenant')->id);
-        }
-            $post = $post->get();
-
-        $lastmod = $post->max('updated_at');
-        $lastmodIso = $lastmod ? $this->formatSitemapDate($lastmod) : $this->formatSitemapDate(now());
-
-        $type_index = [
-            [
-                'loc' => $baseUrl . '/',
-                'priority' => '1.0',
-                'lastmod' => $lastmodIso,
-            ]
-        ];
-
-        foreach ($type as $row) {
-            if ($row->web->index) {
-                $lst = $post->where('type', $row->name)->sortByDesc('updated_at')->first();
-                $type_index[] = [
-                    'loc' => $baseUrl . '/' . ltrim((string) $row->name, '/'),
-                    'priority' => '0.80',
-                    'lastmod' => $lst?->updated_at ? $this->formatSitemapDate($lst->updated_at) : $lastmodIso,
-                ];
-            }
-        }
-
-        $post_index = [];
-        foreach ($post as $row) {
-            $post_index[] = [
-                'loc' => $baseUrl . '/' . ltrim((string) $row->url, '/'),
-                'priority' => $row->type == 'page' ? '0.64' : '0.80',
-                'lastmod' => $this->formatSitemapDate($row->updated_at),
-            ];
-        }
-
-        $tagQuery = Tag::whereStatus('publish')
-            ->whereHas('posts', function ($q) use ($typeNames) {
-                $q->published();
-                if (!empty($typeNames)) {
-                    $q->whereIn('type', $typeNames);
-                }
-                if (config('modules.multisite_enabled') && is_main_domain() && app()->bound('tenant') && app('tenant')) {
-                    $q->where('tenant_id', app('tenant')->id);
-                }
-            });
-        $tags = $tagQuery->select('id', 'name', 'slug', 'url', 'updated_at')->get();
-
-        $tag_index = [];
-        foreach ($tags as $tag) {
-            $tagPath = !empty($tag->url) ? (string) $tag->url : ('tags/' . ($tag->slug ?: $tag->name));
-            if (!str_starts_with(ltrim($tagPath, '/'), 'tags/')) {
-                $tagPath = 'tags/' . ltrim($tagPath, '/');
-            }
-            $tag_index[] = [
-                'loc' => $baseUrl . '/' . ltrim($tagPath, '/'),
-                'priority' => '0.64',
-                'lastmod' => $tag->updated_at ? $this->formatSitemapDate($tag->updated_at) : $lastmodIso,
-            ];
-        }
-
-        // Custom sitemaps dari add_to_sitemap(...) yang didaftarkan di modules.blade.php
-        $custom_sitemaps = function_exists('get_custom_sitemaps') ? get_custom_sitemaps() : config('modules.custom_sitemaps', []);
-        $custom_index = [];
-        if (is_array($custom_sitemaps)) {
-            foreach ($custom_sitemaps as $cItem) {
-                if (!empty($cItem['loc'])) {
-                    $loc = trim($cItem['loc']);
-                    if (!preg_match('/^https?:\/\//i', $loc)) {
-                        $loc = $baseUrl . '/' . ltrim($loc, '/');
-                    }
-                    $custom_index[] = [
-                        'loc' => $loc,
-                        'priority' => isset($cItem['priority']) ? (string) $cItem['priority'] : '0.80',
-                        'lastmod' => !empty($cItem['lastmod']) ? $this->formatSitemapDate($cItem['lastmod']) : $lastmodIso,
-                    ];
-                }
-            }
-        }
-
-        $urls = array_merge($type_index, $post_index, $tag_index, $custom_index);
-        $chunkedUrls = array_chunk($urls, 50000);
-        $sitemaps = [];
-
-        foreach ($chunkedUrls as $index => $chunk) {
-            $filename = "sitemap_" . ($index + 1) . ".xml";
-            $sitemapContent = view('cms::layouts.sitemap-xml', ['urls' => $chunk])->render();
-            $sitemapContentWithDeclaration = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . $sitemapContent;
-            File::put($dir . DIRECTORY_SEPARATOR . $filename, $sitemapContentWithDeclaration);
-
-            $sitemaps[] = [
-                'loc' => $baseUrl . '/' . $filename,
-                'lastmod' => now()->toIso8601String(),
-            ];
-        }
-
-        $sitemapIndexContent = view('cms::layouts.sitemap-index', ['sitemaps' => $sitemaps])->render();
-        $sitemapIndexWithDeclaration = '<?xml version="1.0" encoding="UTF-8"?>' . "\n" . $sitemapIndexContent;
-        File::put($dir . DIRECTORY_SEPARATOR . 'sitemap.xml', $sitemapIndexWithDeclaration);
-    }
-
     public function sitemap_xml()
     {
-        abort_if(get_option('allow_search_engine')=='N', 404);
-        abort_if(function_exists('is_custom_web_route_matched') && is_custom_web_route_matched(), 404);
-        $this->cleanupPublicSitemaps();
-
-        $hostKey = $this->sitemapHostKey();
-        $dir = $this->sitemapStorageDir();
-        $path = $dir . DIRECTORY_SEPARATOR . 'sitemap.xml';
-
-        Cache::remember("sitemap:{$hostKey}", 60, function () {
-            $this->generateSitemaps();
-            return true;
-        });
-
-        if (!File::exists($path)) {
-            $this->generateSitemaps();
-        }
-
-        return response(File::get($path))
-            ->header('Content-Type', 'application/xml');
+        return $this->kirimPeta('sitemap.xml');
     }
 
     public function sitemap_part($part)
     {
+        abort_if((int) $part < 1, 404);
+
+        return $this->kirimPeta('sitemap_' . (int) $part . '.xml');
+    }
+
+    private function kirimPeta(string $nama)
+    {
         abort_if(get_option('allow_search_engine')=='N', 404);
         abort_if(function_exists('is_custom_web_route_matched') && is_custom_web_route_matched(), 404);
         $this->cleanupPublicSitemaps();
 
-        $part = (int) $part;
-        abort_if($part < 1, 404);
+        $berkas = \Leazycms\Web\Support\SitemapBuilder::berkas($nama);
+        abort_if(!$berkas, 404);
 
-        $hostKey = $this->sitemapHostKey();
-        $dir = $this->sitemapStorageDir();
-        $path = $dir . DIRECTORY_SEPARATOR . "sitemap_{$part}.xml";
-
-        Cache::remember("sitemap:{$hostKey}", 60, function () {
-            $this->generateSitemaps();
-            return true;
-        });
-
-        if (!File::exists($path)) {
-            $this->generateSitemaps();
-        }
-
-        abort_if(!File::exists($path), 404);
-
-        return response(File::get($path))
-            ->header('Content-Type', 'application/xml');
+        // Dikirim langsung dari berkas, karena satu bagian bisa lebih dari 10 MB
+        return Response::file($berkas, ['Content-Type' => 'application/xml'])->setPrivate();
     }
 
     public function validate_file(\Illuminate\Http\Request $request)
