@@ -27,6 +27,24 @@ class TenantController extends Controller implements HasMiddleware
 
     public const STATUSES = ['active' => 'Aktif', 'maintenance' => 'Perbaikan', 'suspended' => 'Ditangguhkan', 'inactive' => 'Nonaktif'];
 
+    /** Status di daftar tenant: akun demo dan semua pilihan "Kapasitas & izin" di formulir. Opsi => [nama, penjelasan]. */
+    public const CIRI = [
+        'akun_demo' => ['Akun demo', 'Pengunjung bisa mencoba panelnya, data contoh terkunci'],
+        'bebas_iklan' => ['Bebas iklan', 'Iklan dari platform tidak tampil di website ini'],
+        'allow_api' => ['Akses API', 'Tenant bisa membuat kunci API'],
+        'show_master_brand' => ['Bebas merek', 'Tulisan merek platform tidak tampil di footer'],
+        'allow_backup' => ['Backup mandiri', 'Tenant bisa membuat dan memulihkan backup sendiri'],
+        'izin_adsense' => ['Google AdSense', 'Tenant bisa memasang akun AdSense miliknya'],
+        'allow_manage_user' => ['Kelola pengguna', 'Menu User tampil di panel tenant'],
+        'allow_edit_modules' => ['Edit modul', 'Tenant bisa mengubah berkas modules di editor template'],
+    ];
+
+    /** Menyala atau tidak, dibaca sama seperti di formulir. "Bebas merek" adalah kebalikan dari opsi "Tampilkan merek platform". */
+    public static function menyala(string $opsi, $nilai): bool
+    {
+        return in_array($nilai ?? ($opsi === 'show_master_brand' ? '1' : '0'), ['1', 1, 'true', true, 'Y', 'y'], true) !== ($opsi === 'show_master_brand');
+    }
+
 
 
     public function loginToTenant(Tenant $tenant)
@@ -94,7 +112,7 @@ class TenantController extends Controller implements HasMiddleware
         $urut = in_array($text('urut'), ['terlama', 'nama'], true) ? $text('urut') : '';
 
         $tenants = Tenant::query()
-            ->with(['options' => fn ($query) => $query->whereIn('name', ['category', 'template', 'parked_domain', 'parked_domain_status'])])
+            ->with(['options' => fn ($query) => $query->whereIn('name', ['category', 'template', 'parked_domain', 'parked_domain_status', ...array_keys(self::CIRI)])])
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($kategori !== '', fn ($query) => $this->whereCategory($query, $kategori))
             ->when($cari !== '', function ($query) use ($cari) {
@@ -121,6 +139,8 @@ class TenantController extends Controller implements HasMiddleware
 
         return view('cms::backend.tenants.index', compact('stats', 'tenants', 'status', 'kategori', 'cari', 'urut') + [
             'daftarStatus' => self::STATUSES,
+            'daftarCiri' => self::CIRI,
+            'cekCiri' => self::menyala(...),
             'jumlah' => DB::table('tenants')->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
             'totalPakai' => (int) $usage->sum('total_size'),
             'ukuran' => function (int $bytes): string {

@@ -84,7 +84,7 @@
                         $batas = (int) $tenant->disk_space * 1048576;
                         $persen = $batas ? round($tenant->pakai / $batas * 100) : 0;
                     @endphp
-                    <tr>
+                    <tr @class(['berciri' => !$utama])>
                         <td>
                             <div class="tnt-nama"><a wire:navigate href="{{ route('tenant.edit', $tenant->id) }}">{{ $tenant->name ?: $tenant->domain }}</a> @if($utama)<span class="tnt-cap">Utama</span>@endif</div>
                             <a href="{{ $protokol . $tenant->domain }}" target="_blank" rel="noopener" class="tnt-alamat">{{ $tenant->domain }}</a>
@@ -128,6 +128,14 @@
                             </div>
                         </td>
                     </tr>
+                    @unless($utama)
+                        <tr class="tnt-ciri"><td colspan="6"><ul aria-label="Status izin {{ $tenant->name }}">
+                            @foreach($daftarCiri as $kunci => [$nama, $jelas])
+                                @php $nyala = $cekCiri($kunci, $opsi->get($kunci)); @endphp
+                                <li class="{{ $nyala ? 'nyala' : 'mati' }}" title="{{ $nyala ? $jelas : $nama . ' tidak aktif' }}"><i class="fa {{ $nyala ? 'fa-check-circle' : 'fa-times' }}" aria-hidden="true"></i>{{ $nama }}<span class="sr-only">: {{ $nyala ? 'aktif' : 'tidak aktif' }}</span></li>
+                            @endforeach
+                        </ul></td></tr>
+                    @endunless
                 @endforeach
                 </tbody>
             </table>

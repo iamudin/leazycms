@@ -55,6 +55,11 @@
     .tnt-cap--maintenance { background: #e8f1fd; color: #1b4f99; }
     .tnt-cap--suspended { background: #fdf0d5; color: #7a4a00; }
     .tnt-cap--inactive { background: #fdebe9; color: #a92019; }
+    .tnt-tabel tr.berciri > td { border-bottom: 0; padding-bottom: 8px; }
+    .tnt-ciri > td { padding-top: 0 !important; }
+    .tnt-ciri ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+    .tnt-ciri li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--tnt-garis); border-radius: 99px; color: #64748b; font-size: 12px; white-space: nowrap; }
+    .tnt-ciri li.nyala { border-color: #bfe5cc; background: #e7f6ec; color: #17683a; font-weight: 600; }
     .tnt-ruang { min-width: 130px; }
     .tnt-meter { height: 6px; margin: 6px 0 4px; border-radius: 99px; background: #e8edf3; overflow: hidden; }
     .tnt-meter span { display: block; height: 100%; border-radius: 99px; background: #22946a; }
@@ -93,6 +98,10 @@
     .tnt-izin { display: grid; gap: 8px; }
     .tnt-simpan { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 12px; align-items: center; justify-content: flex-end; padding: 14px 24px; border-top: 1px solid var(--tnt-garis); border-radius: 0 0 12px 12px; background: #fff; }
 
+    @media (min-width: 768px) and (max-width: 1279px) {
+        #tnt-daftar .tnt-tabel :is(th, td) { padding-inline: 10px; }
+        #tnt-daftar .tnt-tabel .tnt-aksi { flex-wrap: wrap; }
+    }
     @media (max-width: 991px) {
         .tnt-atur { grid-template-columns: minmax(0, 1fr); gap: 12px; }
         .tnt-nav { position: static; flex-direction: row; overflow-x: auto; padding: 2px; }
@@ -106,6 +115,8 @@
         .tnt-tabel td[data-label] { display: flex; gap: 16px; justify-content: space-between; }
         .tnt-tabel td[data-label]::before { content: attr(data-label); flex: none; color: var(--tnt-redup); font-size: 13px; }
         .tnt-tabel td[data-label] > div { text-align: right; }
+        .tnt-tabel tr.berciri { padding-bottom: 0; }
+        .tnt-tabel tr.tnt-ciri { padding-top: 6px; border-top: 0; }
         .tnt-tabel td.aksi { padding-top: 10px; }
         .tnt-tabel td.aksi .tnt-tombol:not(.tnt-tombol--ikon) { flex: 1; }
         .tnt-saring select.tnt-isian { flex: 1 1 140px; }
