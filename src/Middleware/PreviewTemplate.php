@@ -4,13 +4,18 @@ namespace Leazycms\Web\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Leazycms\Web\Support\PostPreview;
 use Leazycms\Web\Support\TemplatePreview;
 
-/** Menampilkan draf dari editor template kepada admin yang mengeditnya. Lihat Support/TemplatePreview.php. */
+/** Menampilkan draf editor template (Support/TemplatePreview.php) dan pratinjau tulisan (Support/PostPreview.php) kepada pembuatnya. */
 class PreviewTemplate
 {
     public function handle(Request $request, Closure $next)
     {
+        if ($request->query->has(PostPreview::PARAM) && !$request->is(admin_path(), admin_path() . '/*')) {
+            return PostPreview::layani($request, $next);
+        }
+
         if (!$request->query->has(TemplatePreview::PARAM)) {
             return $next($request);
         }

@@ -78,6 +78,7 @@ window.addEventListener('DOMContentLoaded', function () {
         $('[data-status]').each(function () { this.setAttribute('aria-pressed', String(this.dataset.status) === status); });
         $('#pos-maksud').text($('[data-status][aria-pressed=true]').attr('data-maksud') || '');
         $('#btn-restore-all-trigger').toggleClass('d-none', status !== 'sampah');
+        $('#pos-teks-hapus').text(status === 'sampah' ? 'Kosongkan Sampah…' : 'Hapus semua…');
         var n = posIsian.filter(function (id) { return id !== 'tenant_id' && $('#' + id).val(); }).length;
         $('#pos-jumlah-saring').text(n).prop('hidden', !n);
         $('#pos-reset').prop('hidden', !(n || $('#pos-cari').val() || $('#tenant_id').val()));
@@ -303,6 +304,39 @@ window.addEventListener('DOMContentLoaded', function () {
     });
     // Mencentang baris tidak ikut membuka rincian baris di layar sempit
     $(table.table().body()).on('click', '.dt-checkbox', function (e) { e.stopPropagation(); });
+    // Layar HP: tombol tiap baris diringkas menjadi satu menu di bagian bawah layar
+    $('.datatable').on('click', '.pos-lagi', function (e) {
+        e.stopPropagation();
+        var pemicu = this, menu = document.createElement('dialog'), judul = document.createElement('h2');
+        var tutup = function () { menu.close(); menu.remove(); pemicu.removeAttribute('aria-expanded'); };
+        menu.className = 'pos-menu';
+        judul.textContent = pemicu.dataset.nama || 'Data tanpa judul';
+        judul.id = 'pos-menu-judul';
+        menu.setAttribute('aria-labelledby', judul.id);
+        menu.appendChild(judul);
+        $(pemicu).siblings('.pos-aksi').each(function () {
+            var asal = this, b = document.createElement('button'), ikon = document.createElement('i');
+            b.type = 'button';
+            if (asal.classList.contains('bahaya')) b.className = 'bahaya';
+            ikon.className = asal.querySelector('i').className;
+            ikon.setAttribute('aria-hidden', 'true');
+            b.append(ikon, asal.getAttribute('aria-label'));
+            b.addEventListener('click', function () { tutup(); asal.click(); });
+            menu.appendChild(b);
+        });
+        var batal = document.createElement('button');
+        batal.type = 'button'; batal.className = 'pos-menu-batal'; batal.textContent = 'Batal';
+        batal.addEventListener('click', tutup);
+        menu.appendChild(batal);
+        menu.addEventListener('cancel', function (e) { e.preventDefault(); tutup(); pemicu.focus(); });
+        menu.addEventListener('click', function (e) { if (e.target === menu && e.clientY < menu.getBoundingClientRect().top) tutup(); });
+        document.addEventListener('livewire:navigating', function () { if (menu.isConnected) tutup(); }, { once: true });
+        pemicu.setAttribute('aria-expanded', 'true');
+        document.body.appendChild(menu);
+        menu.tabIndex = -1;
+        menu.showModal();
+        menu.focus(); // supaya pilihan pertama tidak tampak seperti sudah dipilih
+    });
     $('.datatable').on('click', '[data-salin]', function () { copy(this.dataset.salin); });
     $('.datatable').on('click', '[data-pulihkan]', function (e) {
         e.preventDefault();
@@ -367,8 +401,9 @@ window.addEventListener('DOMContentLoaded', function () {
                     table.ajax.reload(null, false);
                 }
             },
-            error: function () {
-                notif('Status gagal diubah.', 'danger');
+            error: function (x) {
+                var pesan = x.status === 422 && x.responseJSON && x.responseJSON.message;
+                notif(pesan ? $('<i>').text(pesan).html() : 'Status gagal diubah.', pesan ? 'warning' : 'danger');
                 $el.prop('checked', !$el.prop('checked'));
             }
         });

@@ -737,7 +737,7 @@ if(!is_main_domain()){
             ['Jump To Top Button', 'top_button'],
             ['Widget Aksesibilitas', 'accessibility_widget'],
             ['Disable Pencarian Konten', 'disable_search'],
-        ), is_main_domain() ? [['Brand Footer Watermark', 'footer_brand_status']] : []);
+        ));
         $data['security'] = array(
 
             ['Filter Request Client', 'Aktifkan / Nonaktifkan'],

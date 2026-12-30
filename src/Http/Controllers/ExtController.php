@@ -43,34 +43,13 @@ class ExtController extends Controller
 
     public function tts()
     {
-        $text = request()->get('text');
-        if (empty($text)) {
-            abort('404');
+        $berkas = \Leazycms\Web\Support\PageVoice::berkas(request()->query('text'), get_client_ip());
+        if (is_int($berkas)) {
+            // Jawaban kosong: pemutar suara di halaman beralih ke suara bawaan browser
+            return Response::make('', $berkas, ['Cache-Control' => 'no-store']);
         }
 
-        $text = mb_substr(trim($text), 0, 250);
-        $url = 'https://translate.google.com/translate_tts?ie=UTF-8&tl=id&client=tw-ob&q=' . urlencode($text);
-
-        try {
-            $ch = curl_init($url);
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_USERAGENT, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36');
-            curl_setopt($ch, CURLOPT_REFERER, 'https://translate.google.com/');
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_TIMEOUT, 8);
-            $audio = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            curl_close($ch);
-
-            if ($httpCode === 200 && $audio && strlen($audio) > 50) {
-                return Response::make($audio, 200, [
-                    'Content-Type' => 'audio/mpeg',
-                    'Cache-Control' => 'public, max-age=86400'
-                ]);
-            }
-        } catch (\Throwable $e) {}
-
-        abort('404');
+        return Response::file($berkas, ['Content-Type' => 'audio/mpeg', 'Cache-Control' => 'public, max-age=86400']);
     }
 
     private function sitemapHostKey(): string

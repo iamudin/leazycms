@@ -103,9 +103,10 @@
         var kotak = e.target.closest('[data-status-menu]');
         if (!kotak) return;
         kotak.disabled = true;
-        $.post('{{ route('post.status') }}', { _token: token, id: kotak.dataset.statusMenu, status: kotak.checked ? 'publish' : 'draft' }).done(function () { location.reload(); }).fail(function () {
+        $.post('{{ route('post.status') }}', { _token: token, id: kotak.dataset.statusMenu, status: kotak.checked ? 'publish' : 'draft' }).done(function () { location.reload(); }).fail(function (x) {
+          var pesan = x.status === 422 && x.responseJSON && x.responseJSON.message;
           kotak.disabled = false; kotak.checked = !kotak.checked;
-          notif('Status menu gagal diubah.', 'danger');
+          notif(pesan ? $('<i>').text(pesan).html() : 'Status menu gagal diubah.', pesan ? 'warning' : 'danger');
         });
       });
       wadah.addEventListener('click', function (e) {

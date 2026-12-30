@@ -330,6 +330,9 @@
         </div>
     </div>
 </form>
+{{-- Di luar formulir edit, karena dialognya punya formulir sendiri --}}
+@include('cms::backend.posts.cetak-skrip')
+@include('cms::backend.posts.cetak-satu')
 
 @if ($post->mime != 'html' && $post->type != 'docs' && isset($module->form->editor) && $module->form->editor)
     @push('styles')
@@ -418,6 +421,7 @@
     </script>
     @include('cms::backend.layout.js')
     @include('cms::backend.posts.form-simpan')
+    @includeWhen(\Leazycms\Web\Support\PostPreview::punyaHalaman($module), 'cms::backend.posts.pratinjau-formulir')
 @endpush
 
 @if (isset($module->form->editor) && $module->form->editor && isset($module->form->ai_generator) && $module->form->ai_generator)

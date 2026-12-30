@@ -22,7 +22,7 @@ class DemoGuard
         'media-manager.index', 'media-manager.list', 'media-manager.check-usage', 'setting', 'setting.pratinjau_login', 'appearance', 'appearance.preview_image',
         'option', 'profile', 'user.account', 'tag', 'tag.create', 'tag.edit', 'polling', 'polling.create', 'polling.edit', 'login', 'login.latar', 'logout',
     ];
-    private const LIHAT_MODUL = ['', '.create', '.edit', '.category', '.category.create', '.category.edit'];
+    private const LIHAT_MODUL = ['', '.create', '.edit', '.show', '.category', '.category.create', '.category.edit'];
     private const UNGGAH = ['media.upload', 'media-manager.upload', 'upload_image_summernote'];
 
     public function handle(Request $request, Closure $next)
@@ -116,7 +116,7 @@ class DemoGuard
         }
 
         return in_array($nama, ['login', 'logout', 'visitor.data', ...self::UNGGAH], true)
-            || ($modul && in_array($ekor, ['.datatable', '.category.datatable'], true))
+            || ($modul && in_array($ekor, ['.datatable', '.category.datatable', '.pratinjau'], true))
             || ($modul && in_array($ekor, ['.update', '.destroyer'], true) && DemoMode::milikSaya('post', $this->kunci($request->route('post'))))
             || (in_array($nama, ['post.status', 'post.toggle_field', 'post.date_selector_field'], true) && DemoMode::milikSaya('post', $request->input('id')))
             || (in_array($nama, ['media-manager.destroy', 'media-manager.edit-image'], true) && DemoMode::milikSaya('file', $request->route('id')));

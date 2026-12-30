@@ -1,6 +1,7 @@
 {{-- Menyimpan formulir modul tanpa memuat ulang, dipakai form biasa dan form menu. --}}
 @if(\Leazycms\Web\Support\DemoMode::aktif() && !\Leazycms\Web\Support\DemoMode::milikSaya('post', $post->id))
 <script>
+    window.isianPratinjau = null;
     $(function () { $('.editorForm').on('submit', function (e) { e.preventDefault(); notif(@json(\Leazycms\Web\Support\DemoMode::TERKUNCI), 'warning'); }); });
 </script>
 @else
@@ -49,7 +50,7 @@
         function hapusSalah(el) { $(el).removeClass('is-invalid baris-kurang').closest('td, .form-group, [class*=col-], .editor-sidebar-card, .title-box-container, .post-url-card').find('.frm-salah').remove(); }
         $(form).on('input change', '.is-invalid, .baris-kurang', function () { hapusSalah(this); });
 
-        function tampilkanSalah(errors) {
+        function tampilkanSalah(errors, umum) {
             $('.frm-salah', form).remove(); $('.is-invalid', form).removeClass('is-invalid');
             var pertama = null, sisa = [];
             Object.keys(errors).forEach(function (k) {
@@ -62,7 +63,7 @@
                 if ($isian.is('[type=radio]') && $isian.closest('fieldset').length) $isian.closest('fieldset').append($p); else if ($tempat.length) $tempat.after($p); else if ($isian.is(':visible')) $isian.after($p); else if ($wadah.length) $wadah.append($p); else $isian.parent().append($p);
                 pertama = pertama || $p[0];
             });
-            notif(sisa.length ? $('<i>').text(sisa.join(' ')).html() : 'Belum tersimpan. Periksa isian yang ditandai merah.', 'danger');
+            notif(sisa.length ? $('<i>').text(sisa.join(' ')).html() : umum || 'Belum tersimpan. Periksa isian yang ditandai merah.', 'danger');
             if (pertama) pertama.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
 
@@ -216,6 +217,9 @@
                 var baru = typeof balasan === 'string' ? new DOMParser().parseFromString(balasan, 'text/html') : null;
                 if (!baru || !baru.querySelector('.editorForm')) { if (!auto) notif('Belum tentu tersimpan. Muat ulang halaman lalu periksa lagi.', 'danger'); return; }
                 $('.frm-salah', form).remove(); $('.is-invalid, .baris-kurang', form).removeClass('is-invalid baris-kurang');
+                // Server bisa menahan konten sebagai draf untuk diperiksa admin
+                var kini = baru.getElementById('frm-nilai-status'), ditahan = status === 'publish' && kini && kini.value === 'draft';
+                if (ditahan) status = 'draft';
                 var sebelum = nilaiStatus.value;
                 nilaiStatus.value = status;
                 abaikan = true; segarkan(baru, auto); abaikan = false;
@@ -223,6 +227,11 @@
                 tandai();
                 hapusCadangan(); $('.frm-cadangan').remove();
                 if (auto) { $('#frm-diubah').text('Tersimpan otomatis pukul ' + jam()); kabar('Draf tersimpan otomatis'); return; }
+                if (ditahan) {
+                    notif('Belum terbit, disimpan sebagai draf untuk diperiksa dulu.', 'warning');
+                    document.getElementById('frm-tahan').scrollIntoView({ block: 'center', behavior: 'smooth' });
+                    return;
+                }
                 notif(status === sebelum ? 'Perubahan tersimpan.' : (status === 'publish' ? @json(in_array($post->type, ['menu', 'banner']) ? $module->title . ' ditampilkan di website.' : 'Tersimpan dan sudah terbit.') : @json(in_array($post->type, ['menu', 'banner']) ? 'Tersimpan. ' . $module->title . ' tidak tampil di website.' : 'Tersimpan sebagai draf.')), 'success');
             }).fail(function (x) {
                 var r = x.responseJSON || {};
@@ -239,6 +248,17 @@
             });
         }
         window.simpanForm = simpan;
+        // Isian sekarang untuk pratinjau, tanpa berkas yang belum diunggah
+        window.isianPratinjau = function () {
+            samakanEditor();
+            var data = new FormData(), berkas = 0;
+            new FormData(form).forEach(function (nilai, nama) {
+                if (nilai instanceof File) berkas += nilai.size ? 1 : 0;
+                else if (nama !== '_method') data.append(nama, nilai);
+            });
+            data.set('status', nilaiStatus.value);
+            return { data: data, berkas: berkas, salah: tampilkanSalah };
+        };
         tawarkanCadangan();
 
         $(form).on('click', '[data-simpan]', function () { simpan(this.dataset.simpan); });

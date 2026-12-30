@@ -279,7 +279,11 @@
             if (onDone) onDone();
         };
 
-        audio.onerror = () => {
+        /* Satu kegagalan memicu onerror dan play() sekaligus: cukup ditangani sekali */
+        let gagal = false;
+        const pakaiSuaraBrowser = (e) => {
+            if (gagal || (e && e.name === 'AbortError')) return;
+            gagal = true;
             currentAudio = null;
             const indVoice = getIndonesianVoice();
             if (synth && indVoice) {
@@ -294,21 +298,8 @@
                 onDone();
             }
         };
-
-        audio.play().catch(() => {
-            const indVoice = getIndonesianVoice();
-            if (synth && indVoice) {
-                const u = new SpeechSynthesisUtterance(text);
-                u.lang = 'id-ID';
-                u.voice = indVoice;
-                u.rate = currentSpeed;
-                u.onend = onDone;
-                u.onerror = onDone;
-                synth.speak(u);
-            } else if (onDone) {
-                onDone();
-            }
-        });
+        audio.onerror = pakaiSuaraBrowser;
+        audio.play().catch(pakaiSuaraBrowser);
     }
 
     let subQueue = [];

@@ -24,12 +24,12 @@
         <div class="dropdown">
           <button type="button" class="tnt-tombol tnt-tombol--ikon" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Tindakan lain"><i class="fa fa-ellipsis-h" aria-hidden="true"></i></button>
           <div class="dropdown-menu dropdown-menu-right">
-            <button type="button" class="dropdown-item" onclick="window.printFilteredPosts()"><i class="fa fa-print" aria-hidden="true"></i> Cetak daftar ini</button>
+            <button type="button" class="dropdown-item" data-toggle="modal" data-target="#modal-cetak"><i class="fa fa-print" aria-hidden="true"></i> Cetak atau unduh daftar</button>
             @if(!empty($module->guide))<button type="button" class="dropdown-item" data-toggle="modal" data-target="#guideModal"><i class="fa fa-question-circle-o" aria-hidden="true"></i> Panduan modul</button>@endif
             @if($saya->isAdmin() && need_sync_dummy())<button type="button" class="dropdown-item btn-sync-dummy"><i class="fa fa-refresh" aria-hidden="true"></i> Sinkron data contoh</button>@endif
             @if($bolehHapus)
               <button type="button" class="dropdown-item d-none" id="btn-restore-all-trigger" data-toggle="modal" data-target="#modal-restore-all"><i class="fa fa-undo" aria-hidden="true"></i> Pulihkan semua</button>
-              <button type="button" class="dropdown-item bahaya" data-toggle="modal" data-target="#modal-delete-all"><i class="fa fa-trash-o" aria-hidden="true"></i> Hapus semua…</button>
+              <button type="button" class="dropdown-item bahaya" data-toggle="modal" data-target="#modal-delete-all"><i class="fa fa-trash-o" aria-hidden="true"></i> <span id="pos-teks-hapus">Hapus semua…</span></button>
             @endif
           </div>
         </div>
@@ -220,6 +220,10 @@
     </div>
   </div>
   @include('cms::backend.posts.datatable')
+  @include('cms::backend.posts.massal-skrip')
+  @include('cms::backend.posts.cetak-skrip')
+  @include('cms::backend.posts.cetak')
+  @if(!in_array($module->name, ['menu', 'banner']))@include('cms::backend.posts.cetak-satu')@endif
   @include('cms::backend.posts.delete_all_modal')
   @include('cms::backend.posts.restore_all_modal')
   @include('cms::backend.posts.bulk_action_modal')
@@ -565,8 +569,10 @@
                 finishBulkActionModal(
                   'fas fa-check-circle text-success',
                   'Proses Selesai!',
-                  'Berhasil memproses ' + bulkActionState.processedCount + ' data (' + meta.doneVerb + ').',
-                  true
+                  bulkActionState.ditahan
+                    ? (bulkActionState.processedCount - bulkActionState.ditahan) + ' data ' + meta.doneVerb + '. ' + bulkActionState.ditahan + ' lainnya disimpan sebagai draf untuk diperiksa dulu.'
+                    : 'Berhasil memproses ' + bulkActionState.processedCount + ' data (' + meta.doneVerb + ').',
+                  !bulkActionState.ditahan
                 );
               }
             }
@@ -612,6 +618,7 @@
 
               bulkActionState.attemptedCount += chunk.length;
               bulkActionState.processedCount += parseInt((res && res.processed) || chunk.length, 10);
+              bulkActionState.ditahan = (bulkActionState.ditahan || 0) + parseInt((res && res.ditahan) || 0, 10);
               bulkActionState.chunkIndex++;
 
               if (res && Array.isArray(res.titles)) {
@@ -675,6 +682,7 @@
 
           bulkActionState.isRunning = true;
           bulkActionState.isCancelled = false;
+          bulkActionState.ditahan = 0;
           bulkActionState.chunks = chunks;
           bulkActionState.chunkIndex = 0;
           bulkActionState.totalSelected = selectedIds.length;
@@ -756,330 +764,7 @@
             }
           );
         });
-
-        // Handler Konfirmasi Input Kata HAPUS pada Modal Delete All
-        $('#confirmDeleteAllText').on('input', function () {
-          var val = $(this).val().trim().toUpperCase();
-          $('#btn-execute-delete-all').prop('disabled', val !== 'HAPUS');
-        });
-
-        function collectActiveFilterParams(scope, baseData) {
-          var postData = Object.assign({
-            _token: $('meta[name="csrf-token"]').attr('content'),
-            scope: scope
-          }, baseData || {});
-
-          if (scope === 'filtered') {
-            postData.status = $("#status").val();
-            postData.user_id = $("#user_id").val();
-            postData.from_date = $("#from_date").val();
-            postData.to_date = $("#to_date").val();
-            postData.search = $("#pos-cari").val();
-            @if(current_module()->form->post_parent)
-              postData.parent_id = $("#parent_id").val();
-            @endif
-            @if(current_module()->form->category)
-              postData.category_id = $("#category_id").val();
-            @endif
-            @if(current_module()->form->tag)
-              postData.tag_id = $("#tag_id").val();
-            @endif
-          }
-          // Website yang dipilih selalu dikirim: "semua data" berarti semua data di website itu
-          @if(config('modules.multisite_enabled') && is_main_domain())
-            postData.tenant_id = $("#tenant_id").val();
-          @endif
-          return postData;
-        }
-
-        function initMassBatchModal(cfg) {
-          var prefix = cfg.prefix;
-          var $modal = $('#modal-' + prefix);
-          if (!$modal.length || !cfg.url) return;
-
-          var state = {
-            isRunning: false,
-            isCancelled: false,
-            total: 0,
-            processed: 0,
-            batchSize: 30,
-            retryCount: 0,
-            lastParams: null
-          };
-
-          function switchView(stage) {
-            $('#' + prefix + '-form-view').toggle(stage === 'form');
-            $('#' + prefix + '-progress-view').toggle(stage === 'progress');
-            $('#' + prefix + '-done-view').toggle(stage === 'done');
-
-            $('#' + prefix + '-footer-form').toggleClass('d-flex', stage === 'form').toggleClass('d-none', stage !== 'form');
-            $('#' + prefix + '-footer-progress').toggleClass('d-flex', stage === 'progress').toggleClass('d-none', stage !== 'progress');
-            $('#' + prefix + '-footer-done').toggleClass('d-flex', stage === 'done').toggleClass('d-none', stage !== 'done');
-          }
-
-          function showDone(iconClass, title, summary) {
-            state.isRunning = false;
-            $('#' + prefix + '-header-close').prop('disabled', false);
-            $('#' + prefix + '-done-icon').attr('class', iconClass);
-            $('#' + prefix + '-done-title').text(title);
-            $('#' + prefix + '-done-summary').text(summary);
-            switchView('done');
-
-            selectedPostIds.clear();
-            $('#select-all').prop('checked', false);
-            updateCheckboxUI();
-            $(".datatable").DataTable().ajax.reload(null, false);
-          }
-
-          function resetModal() {
-            state.isRunning = false;
-            state.isCancelled = false;
-            state.total = 0;
-            state.processed = 0;
-            state.retryCount = 0;
-            $('#' + prefix + '-header-close').prop('disabled', false);
-            $('#' + prefix + '-progress-bar')
-              .addClass('progress-bar-striped progress-bar-animated ' + cfg.barClass)
-              .removeClass('bg-success')
-              .css('width', '0%')
-              .attr('aria-valuenow', 0);
-            $('#' + prefix + '-pct-badge').text('0%');
-            $('#' + prefix + '-stage-text').text(cfg.initStageText);
-            $('#' + prefix + '-status-detail').text(cfg.initDetailText);
-            $('#' + prefix + '-counter').text('0 / 0');
-            $('#' + prefix + '-activity-log').html('<div class="text-muted text-center py-2">Menunggu pemrosesan batch...</div>');
-            switchView('form');
-            if (typeof cfg.onReset === 'function') cfg.onReset();
-          }
-
-          function finalizeOperation(cancelled) {
-            updateBatchBarUI(prefix, 98, 'Memperbarui cache modul...', state.processed, state.total);
-            $.ajax({
-              url: cfg.url,
-              type: 'POST',
-              timeout: 60000,
-              data: Object.assign({}, state.lastParams, { action: 'finish' }),
-              complete: function () {
-                $('#' + prefix + '-progress-bar')
-                  .removeClass('progress-bar-striped progress-bar-animated ' + cfg.barClass)
-                  .addClass('bg-success');
-                updateBatchBarUI(prefix, 100, 'Selesai', state.processed, state.total);
-                if (cancelled) {
-                  showDone('fas fa-exclamation-circle text-warning', cfg.abortedTitle, cfg.formatAbortedSummary(state.processed, state.total));
-                } else {
-                  showDone('fas fa-check-circle text-success', cfg.doneTitle, cfg.formatDoneSummary(state.processed, state.lastParams));
-                }
-              }
-            });
-          }
-
-          function runNextBatch() {
-            if (state.isCancelled) {
-              finalizeOperation(true);
-              return;
-            }
-
-            var currentPct = state.total > 0 ? Math.min(97, Math.round((state.processed / state.total) * 100)) : 0;
-            updateBatchBarUI(prefix, currentPct, cfg.processingText, state.processed, state.total);
-
-            $.ajax({
-              url: cfg.url,
-              type: 'POST',
-              timeout: 60000,
-              data: Object.assign({}, state.lastParams, { action: 'batch', batch_size: state.batchSize }),
-              success: function (res) {
-                if (!res || !res.success) {
-                  handleBatchError((res && res.message) ? res.message : cfg.errorMessage);
-                  return;
-                }
-
-                state.retryCount = 0;
-                var processedNow = parseInt(res.processed || 0, 10);
-                state.processed += processedNow;
-                var remainingNow = parseInt(res.remaining || 0, 10);
-                state.total = Math.max(state.total, state.processed + remainingNow);
-
-                appendBatchActivityLog(prefix, res.titles, cfg.logIconClass);
-
-                var nextPct = state.total > 0 ? Math.min(98, Math.round((state.processed / state.total) * 100)) : 98;
-                var lastTitle = (Array.isArray(res.titles) && res.titles.length) ? res.titles[res.titles.length - 1] : '';
-                updateBatchBarUI(prefix, nextPct, lastTitle ? (cfg.itemVerb + ': ' + lastTitle) : cfg.processingText, state.processed, state.total);
-
-                if (state.isCancelled) {
-                  finalizeOperation(true);
-                  return;
-                }
-
-                if (res.has_more) {
-                  setTimeout(runNextBatch, 60);
-                } else {
-                  finalizeOperation(false);
-                }
-              },
-              error: function (xhr) {
-                if (state.isCancelled) {
-                  finalizeOperation(true);
-                  return;
-                }
-                if (state.retryCount < 3) {
-                  state.retryCount++;
-                  updateBatchBarUI(prefix, currentPct, 'Koneksi terganggu, mencoba ulang (' + state.retryCount + '/3)...', state.processed, state.total);
-                  setTimeout(runNextBatch, 1500);
-                  return;
-                }
-                var errMsg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : cfg.errorMessage;
-                handleBatchError(errMsg);
-              }
-            });
-          }
-
-          function handleBatchError(errMsg) {
-            state.isRunning = false;
-            $('#' + prefix + '-header-close').prop('disabled', false);
-            showDone('fas fa-times-circle text-danger', 'Proses Terhenti', errMsg + (state.processed > 0 ? ' (' + state.processed + ' data telah diproses sebelum terhenti).' : ''));
-          }
-
-          $modal.on('show.bs.modal', function () {
-            if (!state.isRunning) {
-              resetModal();
-            }
-          });
-
-          $modal.on('hide.bs.modal', function (e) {
-            if (state.isRunning) {
-              e.preventDefault();
-            }
-          });
-
-          $('#btn-execute-' + prefix).on('click', function () {
-            if (state.isRunning) return;
-            state.lastParams = cfg.getParams();
-            state.isRunning = true;
-            state.isCancelled = false;
-            state.processed = 0;
-            state.retryCount = 0;
-
-            $('#' + prefix + '-header-close').prop('disabled', true);
-            switchView('progress');
-            updateBatchBarUI(prefix, 0, 'Menghitung total data...', 0, 0);
-
-            $.ajax({
-              url: cfg.url,
-              type: 'POST',
-              timeout: 60000,
-              data: Object.assign({}, state.lastParams, { action: 'init' }),
-              success: function (res) {
-                if (!res || !res.success) {
-                  handleBatchError((res && res.message) ? res.message : cfg.errorMessage);
-                  return;
-                }
-                state.total = parseInt(res.total || 0, 10);
-                state.batchSize = parseInt(res.batch_size || 30, 10);
-
-                if (state.total <= 0) {
-                  showDone('fas fa-info-circle text-warning', 'Tidak Ada Data', cfg.getEmptyMessage(state.lastParams));
-                  return;
-                }
-
-                $('#' + prefix + '-stage-text').text(cfg.getRunningStageText(state.lastParams));
-                updateBatchBarUI(prefix, 0, cfg.processingText, 0, state.total);
-                runNextBatch();
-              },
-              error: function (xhr) {
-                var errMsg = (xhr.responseJSON && xhr.responseJSON.message) ? xhr.responseJSON.message : cfg.errorMessage;
-                handleBatchError(errMsg);
-              }
-            });
-          });
-
-          $('#btn-abort-' + prefix).on('click', function () {
-            if (!state.isRunning) return;
-            state.isCancelled = true;
-            $(this).prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Menghentikan...');
-            $('#' + prefix + '-status-detail').text('Menghentikan setelah batch saat ini selesai...');
-          });
-
-          $modal.on('hidden.bs.modal', function () {
-            if (!state.isRunning) {
-              $('#btn-abort-' + prefix).prop('disabled', false).html('<i class="fas fa-stop mr-1"></i> Hentikan');
-              resetModal();
-            }
-          });
-        }
-
-        // Inisialisasi Progress Bar Hapus Semua Data
-        initMassBatchModal({
-          prefix: 'delete-all',
-          url: "{{ Route::has(get_post_type() . '.delete_all') ? route(get_post_type() . '.delete_all') : '' }}",
-          barClass: 'bg-danger',
-          initStageText: 'Menyiapkan penghapusan...',
-          initDetailText: 'Menghitung jumlah data...',
-          processingText: 'Menghapus data...',
-          itemVerb: 'Dihapus',
-          logIconClass: 'fas fa-trash-alt text-danger',
-          doneTitle: 'Penghapusan Selesai!',
-          abortedTitle: 'Penghapusan Dihentikan',
-          errorMessage: 'Gagal menghapus data.',
-          getParams: function () {
-            var deleteType = $('input[name="delete_all_type"]:checked').val();
-            var scope = $('input[name="delete_all_scope"]:checked').val();
-            return collectActiveFilterParams(scope, { delete_type: deleteType });
-          },
-          getRunningStageText: function (params) {
-            return params.delete_type === 'permanent' ? 'Menghapus Data Permanen...' : 'Memindahkan Data ke Sampah...';
-          },
-          getEmptyMessage: function (params) {
-            if (params.delete_type !== 'permanent' && params.scope === 'filtered' && params.status === 'sampah') {
-              return 'Data di tab Sampah sudah berada di kotak sampah. Pilih "Hapus Permanen" untuk menghapus selamanya.';
-            }
-            return 'Tidak ada data yang memenuhi kriteria untuk dihapus.';
-          },
-          formatDoneSummary: function (count, params) {
-            var actionText = params.delete_type === 'permanent' ? 'secara permanen' : 'ke kotak sampah';
-            return 'Berhasil menghapus ' + count + ' data ' + actionText + '.';
-          },
-          formatAbortedSummary: function (processed, total) {
-            return 'Proses dihentikan oleh pengguna. ' + processed + ' dari ' + total + ' data telah dihapus.';
-          },
-          onReset: function () {
-            $('#confirmDeleteAllText').val('');
-            $('#btn-execute-delete-all').prop('disabled', true);
-          }
-        });
-
-        // Inisialisasi Progress Bar Pulihkan Semua Data (Trashed)
-        initMassBatchModal({
-          prefix: 'restore-all',
-          url: "{{ Route::has(get_post_type() . '.restore_all') ? route(get_post_type() . '.restore_all') : '' }}",
-          barClass: 'bg-info',
-          initStageText: 'Menyiapkan pemulihan...',
-          initDetailText: 'Menghitung data di kotak sampah...',
-          processingText: 'Memulihkan data...',
-          itemVerb: 'Dipulihkan',
-          logIconClass: 'fas fa-check text-success',
-          doneTitle: 'Pemulihan Selesai!',
-          abortedTitle: 'Pemulihan Dihentikan',
-          errorMessage: 'Gagal memulihkan data.',
-          getParams: function () {
-            var restoreStatus = $('input[name="restore_all_status"]:checked').val();
-            var scope = $('input[name="restore_all_scope"]:checked').val();
-            return collectActiveFilterParams(scope, { restore_status: restoreStatus });
-          },
-          getRunningStageText: function () {
-            return 'Memulihkan Data dari Kotak Sampah...';
-          },
-          getEmptyMessage: function () {
-            return 'Tidak ada data di kotak sampah yang memenuhi kriteria untuk dipulihkan.';
-          },
-          formatDoneSummary: function (count) {
-            return 'Berhasil memulihkan ' + count + ' data dari kotak sampah.';
-          },
-          formatAbortedSummary: function (processed, total) {
-            return 'Proses dihentikan oleh pengguna. ' + processed + ' dari ' + total + ' data telah dipulihkan.';
-          }
-        });
       });
-
 
       $(document).ready(function () {
         $('.datatable').on('xhr.dt', function (e, settings, json) {
@@ -1098,15 +783,6 @@
           $('#bulkAction').val($(this).data('massal'));
           $('#applyAction').trigger('click');
         });
-        $('#modal-delete-all').on('show.bs.modal', function () {
-          var $web = $('#tenant_id');
-          if (!$web.length) return;
-          var nama = $web.val() ? $web.find('option:selected').text() : 'SEMUA website';
-          var $ket = $('#pos-cakupan');
-          if (!$ket.length) $ket = $('<div id="pos-cakupan" class="alert alert-danger py-2 px-3 mb-3"></div>').prependTo('#delete-all-form-view');
-          $ket.text('Berlaku untuk: ' + nama);
-        });
-
         $('#guideModal').on('hidden.bs.modal', function () {
           var $iframe = $(this).find('iframe');
           if ($iframe.length) {
@@ -1116,44 +792,6 @@
           }
         });
       });
-    </script>
-    <script>
-      // Cetak filtered posts PDF
-      window.printFilteredPosts = function () {
-        var form = document.createElement('form');
-        form.method = 'POST';
-        form.action = "{{ route('print.posts') }}";
-        form.target = '_blank';
-
-        var params = {
-          _token: "{{ csrf_token() }}",
-          type: "{{ get_post_type() }}",
-          search: $('#pos-cari').val() || '',
-          status: $('#status').val() || '',
-          category_id: $('#category_id').val() || '',
-          tag_id: $('#tag_id').val() || '',
-          parent_id: $('#parent_id').val() || '',
-          tenant_id: $('#tenant_id').val() || '',
-          user_id: $('#user_id').val() || '',
-          from_date: $('#from_date').val() || '',
-          to_date: $('#to_date').val() || ''
-        };
-
-        for (var key in params) {
-          if (params.hasOwnProperty(key)) {
-            var input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = key;
-            input.value = params[key];
-            form.appendChild(input);
-          }
-        }
-
-        document.body.appendChild(form);
-        form.submit();
-        document.body.removeChild(form);
-      };
-
     </script>
     {{datatable_asset('js')}}
     @include('cms::backend.layout.js')

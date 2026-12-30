@@ -312,6 +312,7 @@ class CmsServiceProvider extends ServiceProvider
 
         $this->registerResources();
         \Leazycms\Web\Support\SpaNavigate::registerTemplateMarker();
+        \Leazycms\Web\Support\SpaNavigate::guardLivewireEndpoints();
         $this->registerMigrations();
         $this->defineAssetPublishing();
         $this->cmsHandler();

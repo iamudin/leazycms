@@ -1,0 +1,1 @@
+@if($n['jenis'] === 'gambar')<img src="{{ $n['url'] }}" class="no-lazy" alt="">@elseif($n['jenis'] === 'berkas')Terlampir{{ $n['nilai'] !== '' ? ' (' . $n['nilai'] . ')' : '' }}@elseif($n['jenis'] === 'kosong')-@else{!! nl2br(e($n['nilai'])) !!}@endif

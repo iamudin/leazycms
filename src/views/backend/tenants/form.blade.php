@@ -28,7 +28,6 @@
         'seo' => ['fa-search', '#15803d', 'Judul, deskripsi, dan kode dari Google'],
     ];
     $izin = [
-        ['allow_park_domain', 'Pasang domain sendiri', 'Tenant bisa memasang domainnya sendiri lewat dashboard pelanggan.', '0', \Leazycms\Web\Support\SiteOption::baca('allow_parking_domain') !== '0'],
         ['allow_backup', 'Backup mandiri', 'Tenant bisa membuat dan memulihkan backup websitenya sendiri. Satu backup sehari, tiga terbaru disimpan.', '0', !$utama],
         ['allow_api', 'Akses API (premium)', 'Tenant bisa membuat kunci supaya aplikasi lain mengambil isi websitenya. Bila dimatikan, semua kuncinya langsung tidak berlaku.', '0', !$utama],
         ['allow_manage_user', 'Kelola pengguna', 'Menu User tampil di panel tenant.', '0', true],

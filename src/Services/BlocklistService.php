@@ -3,6 +3,7 @@
 namespace Leazycms\Web\Services;
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
@@ -274,7 +275,10 @@ class BlocklistService
         $cleanedKeywords = str_replace(' ', '', $rawKeywords);
         $keywords = explode(',', $cleanedKeywords);
 
-        if (Str::contains($this->urlToScan($request), array_unique(array_merge($keywords, forbidden_keyword())))) {
+        // Pengguna yang sudah masuk panel boleh mencari kata apa pun, misalnya saat memeriksa konten
+        $diPanel = $request->is(admin_path() . '/*') && Auth::check();
+        $terlarang = array_unique(array_merge($keywords, forbidden_keyword()));
+        if (!$diPanel && Str::contains($this->urlToScan($request), $terlarang) && !$this->alamatTerbit($request, $terlarang)) {
             $cacheKey = parse_url(config('app.url'), PHP_URL_HOST) . ':attack_attempt_ip_' . $ip;
             $sessionCacheKey = $sessionId ? parse_url(config('app.url'), PHP_URL_HOST) . ':attack_attempt_session_' . sha1($sessionId) : null;
 
@@ -390,6 +394,27 @@ class BlocklistService
         }
 
         return preg_replace('/(?<![a-z0-9])(?:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{64}|[0-9a-f]{40}|[0-9a-f]{32})(?![a-z0-9])/', '', $url) ?? $url;
+    }
+
+    /**
+     * Alamat tulisan, kategori, atau tag yang memang ada di website ini, misalnya berita berjudul "Bahaya Judi Online".
+     * Hanya bagian alamatnya yang dibebaskan; isian sesudah tanda tanya tetap diperiksa.
+     */
+    private function alamatTerbit(Request $request, array $terlarang): bool
+    {
+        if (!$request->isMethod('GET') || Str::contains(strtolower(rawurldecode((string) $request->getQueryString())), $terlarang)) {
+            return false;
+        }
+        $path = trim($request->path(), '/');
+        $tenant = config('modules.multisite_enabled') && app()->has('tenant') ? tenant()->id : null;
+
+        return (bool) rescue(function () use ($path, $tenant) {
+            $ada = fn (string $model, string $kolom, string $isi) => $model::query()->withoutGlobalScope('tenant')
+                ->when($tenant, fn ($q) => $q->where('tenant_id', $tenant))->where($kolom, $isi)->where('status', 'publish')->exists();
+
+            return $ada(\Leazycms\Web\Models\Post::class, 'url', $path) || $ada(\Leazycms\Web\Models\Category::class, 'url', $path)
+                || (str_starts_with($path, 'tags/') && $ada(\Leazycms\Web\Models\Tag::class, 'slug', substr($path, 5)));
+        }, false, false);
     }
 
     private function flushCaches(): void

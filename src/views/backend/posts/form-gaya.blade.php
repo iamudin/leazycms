@@ -11,6 +11,7 @@
     .frm-belum[hidden], .frm-belum:not([hidden]) ~ .frm-diubah { display: none; }
     .frm-kabar { position: fixed; right: 24px; bottom: 24px; z-index: 1040; max-width: min(360px, calc(100vw - 30px)); padding: 10px 14px; border-radius: 10px; background: #0f172a; color: #fff; font-size: 13px; font-weight: 600; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
     .frm-kabar.muncul { opacity: 1; transform: none; }
+    .frm-tahanan { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 14px; padding: 12px 16px; border-radius: 12px; background: #fdf0d5; color: #7a4a00; overflow-wrap: anywhere; } .frm-tahanan i { margin-top: 3px; } .frm-tahanan--tolak { background: #fdebe9; color: #a92019; }
     .frm-cadangan { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: #fdf0d5; color: #6b4100; font-weight: 600; }
     .frm-cadangan span { flex: 1 1 240px; }
     .frm-badan { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 340px); gap: 16px; align-items: start; }

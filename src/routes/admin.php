@@ -45,6 +45,12 @@ Route::controller(\Leazycms\Web\Http\Controllers\BlockedIpController::class)->pr
     Route::post('/', 'store')->name('blocked-ip.store');
     Route::post('tindak', 'tindak')->name('blocked-ip.tindak');
 });
+Route::controller(\Leazycms\Web\Http\Controllers\ContentReviewController::class)->prefix('pemeriksaan-konten')->name('konten')->group(function () {
+    Route::get('/', 'index');
+    Route::post('tindak', 'tindak')->name('.tindak');
+    Route::post('pindai', 'pindai')->middleware('throttle:120,1')->name('.pindai');
+    Route::post('aturan', 'aturan')->name('.aturan');
+});
 Route::controller(\Leazycms\Web\Http\Controllers\ApiAccessController::class)->prefix('api-akses')->name('api-akses')->group(function () {
     Route::get('/', 'index');
     Route::post('/', 'tindak')->name('.tindak');
@@ -62,6 +68,10 @@ foreach (get_module() as $value) {
             Route::get($value->name, 'index')->name($value->name);
             Route::post($value->name, 'datatable')->name($value->name . '.datatable');
             Route::match(['get', 'post'], $value->name . '/{id}/print', 'printDetail')->name($value->name . '.print_detail');
+            if (!in_array($value->name, ['menu', 'banner'])) {
+                Route::get($value->name . '/{id}/lihat', 'show')->whereNumber('id')->name($value->name . '.show');
+                Route::post($value->name . '/{post}/pratinjau', 'pratinjau')->whereNumber('post')->middleware('throttle:60,1')->name($value->name . '.pratinjau');
+            }
         }
         if (in_array('create', $value->route)) {
 
@@ -191,7 +201,6 @@ if (config('modules.multisite_enabled')) {
         Route::post('tenant/cpanel-config/form', 'cpanelApiConfigForm')->name('tenant.cpanel.form');
         Route::post('tenant/cpanel-config/save', 'cpanelApiConfigSave')->name('tenant.cpanel.save');
 
-        Route::post('tenant/izin-domain', 'izinDomain')->name('tenant.izin_domain');
 
         // Brand Master Configuration
         Route::get('tenant/brand-config/form', 'brandConfigForm')->name('tenant.brand.form');

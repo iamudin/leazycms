@@ -2,6 +2,8 @@
 
 namespace Leazycms\Web\Support;
 
+use Illuminate\Support\Facades\Cache;
+
 /**
  * Uji coba navigasi SPA panel admin dengan Livewire `wire:navigate`.
  *
@@ -84,6 +86,68 @@ class SpaNavigate
         }
 
         return static::livewireAssetsPublished();
+    }
+
+    private const KUNCI_KOMPONEN = 'livewire_dipakai';
+
+    /**
+     * Endpoint data Livewire (update dan unggah berkas) hanya dibuka bila ada komponen Livewire. SPA memakai Livewire
+     * untuk berpindah halaman saja, yang tidak membutuhkannya.
+     */
+    public static function guardLivewireEndpoints(): void
+    {
+        if (!static::livewireInstalled()) {
+            return;
+        }
+        \Illuminate\Support\Facades\Event::listen(\Illuminate\Routing\Events\RouteMatched::class, function ($e) {
+            if ($e->route->named('default-livewire.update', 'livewire.upload-file', 'livewire.preview-file') && !static::livewireComponentsUsed()) {
+                // Jawaban kosong: tenant belum dikenali di tahap ini, jadi halaman 404 template belum bisa ditampilkan
+                throw new \Illuminate\Http\Exceptions\HttpResponseException(response('', 404));
+            }
+        });
+        // Komponen dari plugin yang baru dipasang langsung dikenali saat pertama kali ditampilkan
+        \Livewire\on('mount', function () {
+            if (!static::livewireComponentsUsed()) {
+                Cache::put(self::KUNCI_KOMPONEN, 'ya', 86400);
+            }
+        });
+    }
+
+    /** Ada komponen Livewire di aplikasi, plugin, template, atau paket lain. Bila tidak bisa dipastikan, dianggap ada. */
+    public static function livewireComponentsUsed(): bool
+    {
+        return rescue(fn () => Cache::remember(self::KUNCI_KOMPONEN, 86400, fn () => static::scanLivewireComponents() ? 'ya' : 'tidak') !== 'tidak', true);
+    }
+
+    private static function scanLivewireComponents(?array $folders = null): bool
+    {
+        $paket = json_decode((string) file_get_contents(base_path('vendor/composer/installed.json')), true);
+        foreach ($paket['packages'] ?? $paket as $p) {
+            if (isset($p['require']['livewire/livewire']) && $p['name'] !== 'leazycms/web') {
+                return true;
+            }
+        }
+        foreach (array_filter($folders ?? [app_path(), resource_path('plugins'), resource_path('views')], 'is_dir') as $folder) {
+            $isi = new \RecursiveCallbackFilterIterator(
+                new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS),
+                fn ($f) => $f->isDir() ? !in_array($f->getFilename(), ['node_modules', 'vendor', '.git'], true) : $f->getExtension() === 'php'
+            );
+            foreach (new \RecursiveIteratorIterator($isi) as $f) {
+                if ($f->isFile() && preg_match('/\bLivewire\\\\(Component|Volt|Form)\b|<livewire:|@livewire\s*\(|Route::livewire|Livewire::(component|mount)/', (string) file_get_contents($f->getPathname()))) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Script Livewire untuk halaman publik, tanpa alamat endpoint yang tidak dipakai. */
+    private static function frontendScripts(): string
+    {
+        $script = \Livewire\Mechanisms\FrontendAssets\FrontendAssets::scripts();
+
+        return static::livewireComponentsUsed() ? $script : preg_replace('/ data-(update-uri|module-url)="[^"]*"/', ' data-$1=""', $script);
     }
 
     /** Request yang dikirim oleh `wire:navigate` (fetch HTML halaman berikutnya). */
@@ -265,7 +329,7 @@ class SpaNavigate
         }
 
         $tail = '<script>window.CmsSpa && window.CmsSpa.pageEnd();</script>'
-            . \Livewire\Mechanisms\FrontendAssets\FrontendAssets::scripts();
+            . static::frontendScripts();
 
         $bodyHtml = static::markTemplateScripts(substr($html, $bodyStart, $bodyEnd - $bodyStart));
         if (static::isNavigateRequest()) {

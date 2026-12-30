@@ -37,7 +37,7 @@ class Panel
                     ]
                 ]);
             }
-            if ($request->is($admin_path . '/' . $modul->name . '/*/show')) {
+            if ($request->is($admin_path . '/' . $modul->name . '/*/lihat', $admin_path . '/' . $modul->name . '/*/pratinjau')) {
 
                 config([
                     'modules.current' => [

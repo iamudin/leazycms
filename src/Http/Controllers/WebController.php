@@ -930,14 +930,20 @@ class WebController extends Controller
     public function detail(Request $request, Post $post, $name = null)
     {
 
+        $postType = get_post_type() ?? 'page';
+        $modul = get_module($postType);
+        if (\Leazycms\Web\Support\PostPreview::aktif()) {
+            $detail = \Leazycms\Web\Support\PostPreview::tulisan($postType);
+            abort_unless($detail, 404);
+
+            return $this->halamanTulisan($detail, $modul);
+        }
         $slug = Str::of($name)
             ->replaceMatches('/[^\p{L}\p{N}-]/u', '')
             ->toString();
         if (strlen($slug) < 5) {
             return app(\Leazycms\Web\Http\Controllers\NotFoundController::class)->error404();
         }
-        $postType = get_post_type() ?? 'page';
-        $modul = get_module($postType);
         $detail = $post->detail($postType, $slug);
         if (empty($detail)) {
             return app(\Leazycms\Web\Http\Controllers\NotFoundController::class)->error404();
@@ -1032,13 +1038,6 @@ class WebController extends Controller
             return redirect($detail->redirect_to);
         }
 
-        $data = array(
-            'module' => $modul,
-            'category' => $detail->category ?? null,
-            'detail' => $detail,
-            'history' => $detail->history
-        );
-
         if (!empty($detail->password)) {
 
             $sessionKey = "post_access_{$detail->id}";
@@ -1094,6 +1093,19 @@ class WebController extends Controller
             }
         }
 
+        return $this->halamanTulisan($detail, $modul);
+    }
+
+    /** Halaman satu tulisan. Pemeriksaan PIN dan pengalihan sudah selesai di detail(). */
+    private function halamanTulisan(Post $detail, $modul)
+    {
+        config(['modules.data' => $detail]);
+        $data = array(
+            'module' => $modul,
+            'category' => $detail->category ?? null,
+            'detail' => $detail,
+            'history' => $detail->history
+        );
         \Leazycms\Web\Support\PageExtras::siapkan($detail, $modul);
         if (View::exists('template.' . template() . '.' . $detail->type . '.' . $detail->slug)) {
             return view('template.' . template() . '.' . $detail->type . '.' . $detail->slug, $data);

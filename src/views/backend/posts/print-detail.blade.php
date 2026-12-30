@@ -1,279 +1,173 @@
 {{--
-    Cetakan PDF satu data (dompdf). Tersedia: $post, $module, $data, $title.
+    Cetakan satu data: halaman siap cetak di browser, dan PDF (dompdf, $pdf = true). Wajib: $post, $module.
     Template bisa memakai desain sendiri lewat berkas {modul}.print.blade.php.
 
     Batasan dompdf yang perlu diingat saat menyunting:
     - Jangan reset margin lewat '*': margin @page ikut hilang dan isi terpotong di tepi kertas.
     - Baris tabel tidak bisa dipecah antarhalaman: teks panjang harus di luar tabel, kalau tidak sebagian isinya hilang.
+    - Gambar wajib berkelas no-lazy, kalau tidak yang tercetak hanya gambar sementara.
 --}}
 @php
-    $clean = fn($text) => trim((string) $text);
+    use Leazycms\Web\Support\PostDetailPrint;
+    use Leazycms\Web\Support\PostPreview;
 
-    // Kop
-    $siteName = get_option('nama_organisasi') ?: config('app.name');
-    $logo = get_option('logo_organisasi') ? media(get_option('logo_organisasi'))->url() : media(get_option('logo'))->url();
-    $contact = implode('  |  ', array_filter([$clean(get_option('alamat')), get_option('telepon') ? 'Telp. ' . $clean(get_option('telepon')) : null]));
+    $pdf ??= true;
+    $kertas ??= 'A4 portrait';
+    $mendatar = false;
+    $kop ??= true;
+    $ttd ??= null;
+    $kosong ??= true;
+    $bagian ??= array_keys(PostDetailPrint::bagian($module));
+    $ada = fn ($k) => in_array($k, $bagian, true);
 
-    // Identitas
-    $dataField = (array) ($post->data_field ?? []);
-    $noReg = $dataField['no_pendaftaran'] ?? $dataField['nomor_pendaftaran'] ?? $dataField['kode_pendaftaran'] ?? null;
-    $titleLabel = $module->datatable->data_title ?? 'Judul';
-    $photo = !empty($post->media) ? $post->thumbnail : null;
-    $photo = $photo === noimage() ? null : $photo;
+    $data = (array) ($post->data_field ?? []);
+    $rapi = fn ($t) => trim(html_entity_decode(strip_tags((string) $t), ENT_QUOTES, 'UTF-8'));
+    $judulData = $rapi($post->title) ?: 'Tanpa judul';
+    $naskah = $ada('naskah') ? PostDetailPrint::naskah($post) : '';
+    // Tulisan (berita, halaman) dicetak seperti artikel; data formulir seperti lembar isian
+    $artikel = PostPreview::punyaHalaman($module) && !empty($module->form->editor);
+    $judul = trim((string) ($judul ?? '')) ?: ($artikel ? $judulData : 'Lembar Data ' . ($module->title ?? $module->name));
 
-    // Field modul dalam bentuk seragam: [label, kunci, meta]
-    $fields = collect($module->form->custom_field ?? [])->map(function ($row) {
-        $row = (array) $row;
-        $meta = $row[1] ?? [];
-        return [$row[0] ?? '', _us($row[0] ?? ''), is_string($meta) ? ['type' => $meta] : (array) $meta];
-    });
-    if ($fields->isEmpty()) {
-        $fields = collect($dataField)
-            ->except(['no_pendaftaran', 'nomor_pendaftaran', 'kode_pendaftaran', 'id_pendaftaran', 'last_editor', 'captcha', '_captcha'])
-            ->map(fn($value, $key) => [\Illuminate\Support\Str::headline($key), $key, []])->values();
+    $foto = $ada('gambar') && !empty($post->media) ? $post->thumbnail : null;
+    $foto = $foto === noimage() ? null : $foto;
+    $labelJudul = $module->datatable->data_title ?? 'Judul';
+    $nomor = $data['no_pendaftaran'] ?? $data['nomor_pendaftaran'] ?? $data['kode_pendaftaran'] ?? null;
+    $nomor = is_scalar($nomor) && trim((string) $nomor) !== '' ? trim((string) $nomor) : null;
+
+    // Isian: judul bagian, baris label dan nilai, atau teks panjang di luar tabel
+    $isian = PostPreview::isian($post, $module);
+    if (!$isian && empty($module->form->custom_field)) {
+        $lain = collect($data)->except(['no_pendaftaran', 'nomor_pendaftaran', 'kode_pendaftaran', 'id_pendaftaran', 'last_editor', 'captcha', '_captcha']);
+        $isian = [['judul' => null, 'isi' => $lain->map(fn ($v, $k) => ['label' => \Illuminate\Support\Str::headline($k), 'jenis' => ($t = custom_field_text($v)) === '' ? 'kosong' : (str_starts_with($t, '/media/') ? 'berkas' : 'teks'), 'nilai' => str_starts_with($t, '/media/') ? strtoupper(pathinfo($t, PATHINFO_EXTENSION)) : $t, 'url' => null])->values()->all()]];
     }
 
     // Status yang diisi petugas (mis. 'Status Laporan') lebih berarti daripada status terbit
-    $statusField = $fields->first(fn($f) => !empty($f[2]['admin_only']) && str_starts_with($f[1], 'status'));
-    if ($statusField) {
-        $choices = array_values((array) (is_array($statusField[2]['type'] ?? null) ? $statusField[2]['type'] : ($statusField[2]['options'] ?? [])));
-        $statusLabel = $statusField[0];
-        $statusText = custom_field_text($dataField[$statusField[1]] ?? null, $statusField[2]) ?: ($choices[0] ?? 'Belum diisi');
-    } else {
-        $statusLabel = 'Status Data';
-        $statusText = $post->status === 'publish' ? 'Dipublikasi' : 'Draft';
+    $kolomStatus = collect((array) ($module->form->custom_field ?? []))->map(fn ($b) => array_values((array) $b))
+        ->first(fn ($b) => str_starts_with(_us((string) ($b[0] ?? '')), 'status') && !empty(((array) ($b[1] ?? []))['admin_only']));
+    $status = ['Status', $post->status === 'publish' ? 'Terbit' : 'Draf'];
+    if ($kolomStatus) {
+        $meta = (array) $kolomStatus[1];
+        $pilihan = array_values((array) (is_array($meta['type'] ?? null) ? $meta['type'] : ($meta['options'] ?? [])));
+        $status = [$kolomStatus[0], custom_field_text($data[_us($kolomStatus[0])] ?? null, $meta) ?: ($pilihan[0] ?? 'Belum diisi')];
     }
 
-    $identity = array_filter([
-        $titleLabel => $noReg && $clean($post->title) !== $clean($noReg) ? $post->title : null,
-        'Kategori' => $post->category?->name,
-        is_string($module->form->post_parent[0] ?? null) ? $module->form->post_parent[0] : 'Induk' => $post->parent?->title,
-        'Dibuat pada' => $post->created_at?->translatedFormat('d F Y, H:i'),
-        $statusLabel => $statusText,
-    ]);
-
-    // Berkas: gambar ditampilkan, selain itu cukup ditandai karena nama berkasnya acak
-    $fileCell = function ($path) {
-        $ext = strtolower(pathinfo((string) $path, PATHINFO_EXTENSION));
-        return in_array($ext, ['jpg', 'jpeg', 'png', 'webp', 'gif'])
-            ? ['image', media($path)->url() ?: null]
-            : ['text', 'Terlampir' . ($ext ? ' (' . strtoupper($ext) . ')' : '')];
-    };
-
-    // Susun isian menjadi potongan: judul bagian, tabel, atau teks panjang di luar tabel
-    $blocks = [];
-    foreach ($fields as [$label, $key, $meta]) {
-        $type = $meta['type'] ?? 'text';
-        if ($type === 'break') {
-            $blocks[] = ['heading', $label];
-            continue;
-        }
-        if ($statusField && $key === $statusField[1]) {
-            continue;
-        }
-        $value = $dataField[$key] ?? $dataField[$label] ?? null;
-        if (in_array($type, ['file', 'image'], true) || (is_string($value) && str_starts_with($value, '/media/'))) {
-            $cell = is_string($value) && $value !== '' ? $fileCell($value) : ['text', ''];
-        } else {
-            $cell = ['text', custom_field_text($value, $meta)];
-            if (mb_strlen($cell[1]) > 500 || substr_count($cell[1], "\n") > 7) {
-                $blocks[] = ['long', $label, array_filter(array_map('trim', explode("\n", $cell[1])), 'strlen')];
+    $potongan = [];
+    foreach ($ada('isian') ? $isian : [] as $b) {
+        $isi = [];
+        foreach ($b['isi'] as $n) {
+            if (($kolomStatus && $n['label'] === $kolomStatus[0] && $ada('keterangan')) || ($n['jenis'] === 'kosong' && !$kosong)) {
                 continue;
             }
+            $panjang = $n['jenis'] === 'teks' && (mb_strlen($n['nilai']) > 500 || substr_count($n['nilai'], "\n") > 7);
+            $akhir = array_key_last($isi);
+            if ($panjang) {
+                $isi[] = ['panjang', $n['label'], array_filter(array_map('trim', explode("\n", $n['nilai'])), 'strlen')];
+            } elseif ($akhir !== null && $isi[$akhir][0] === 'baris') {
+                $isi[$akhir][1][] = $n;
+            } else {
+                $isi[] = ['baris', [$n]];
+            }
         }
-        $last = array_key_last($blocks);
-        if ($last === null || $blocks[$last][0] !== 'rows') {
-            $blocks[] = ['rows', []];
-            $last = array_key_last($blocks);
+        if ($isi) {
+            $potongan[] = [$b['judul'] ?: 'Rincian data', $isi];
         }
-        $blocks[$last][1][] = [$label, ...$cell];
     }
-    if ($blocks && $blocks[0][0] !== 'heading') {
-        array_unshift($blocks, ['heading', 'Rincian Data']);
-    }
+    $berulang = $ada('berulang') ? PostPreview::berulang($post, $module) : ['kolom' => [], 'baris' => []];
 
-    // Data berulang, mis. riwayat prestasi
-    $loopColumns = collect($module->form->looping_data ?? [])->map(fn($c) => (array) $c)->reject(fn($c) => ($c[0] ?? 'Sort') === 'Sort')->values();
-    $loopRows = $loopColumns->isEmpty() ? collect() : collect($post->data_loop ?? [])->map(fn($r) => (array) $r);
-
-    // Atribut dibuang supaya gaya tempelan dari editor tidak merusak cetakan
-    $content = preg_replace('/<(\w+)[^>]*>/', '<$1>', strip_tags((string) $post->content, '<p><br><ul><ol><li><strong><em><b><i>'));
+    $keterangan = array_filter($ada('keterangan') ? [
+        $labelJudul => !$artikel && $nomor && $nomor !== $judulData ? $judulData : null,
+        is_string($module->form->post_parent[0] ?? null) ? $module->form->post_parent[0] : 'Induk' => $rapi($post->parent?->title),
+        'Kategori' => $rapi($post->category?->name),
+        'Tag' => $rapi($post->tags?->pluck('name')->implode(', ')),
+        'Penulis' => $artikel ? $rapi($post->user?->name) : null,
+        'Tanggal' => $post->created_at?->locale('id')->translatedFormat('j F Y, H:i'),
+        $status[0] => $status[1],
+        'Alamat' => $artikel && $post->status === 'publish' ? $post->link : null,
+    ] : [], fn ($v) => filled($v));
 @endphp
 <!DOCTYPE html>
 <html lang="id">
-
 <head>
     <meta charset="UTF-8">
-    <title>{{ $post->title ?? 'Detail Data' }}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title>{{ $artikel || $judulData === 'Tanpa judul' ? $judul : $judul . ' - ' . $judulData }}</title>
     <style>
-        @page { margin: 1.5cm 1.8cm 2cm 1.8cm; }
-
-        body, body * { margin: 0; padding: 0; }
-        body { font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; line-height: 1.45; color: #1f2937; }
-        table { width: 100%; border-collapse: collapse; }
-        td, th { vertical-align: top; text-align: left; }
-
-        .footer { position: fixed; left: 0; right: 0; bottom: -1.1cm; border-top: 1px solid #d1d5db; padding-top: 5px; font-size: 7pt; color: #6b7280; }
-        .footer .page { text-align: right; }
-        .footer .page:after { content: "Halaman " counter(page); }
-
-        .kop td { vertical-align: middle; }
-        .kop .logo { width: 70px; }
-        .kop .logo img { max-width: 60px; max-height: 60px; }
-        .kop .name { font-size: 14pt; font-weight: bold; line-height: 1.25; color: #111827; text-transform: uppercase; }
-        .kop .contact { font-size: 8pt; color: #4b5563; margin-top: 3px; }
-        .kop-line { border-top: 2px solid #111827; border-bottom: 1px solid #111827; height: 2px; margin: 10px 0 18px; }
-
-        .doc-title { font-size: 12pt; font-weight: bold; text-align: center; text-transform: uppercase; color: #111827; margin-bottom: 16px; }
-
-        .identity { margin-bottom: 6px; }
-        .identity .number-label { font-size: 8pt; color: #6b7280; }
-        .identity .number { font-size: 14pt; font-weight: bold; color: #0f766e; margin-bottom: 8px; }
-        .identity .pairs td { padding: 2px 0; }
-        .identity .pairs .label { width: 34%; color: #6b7280; }
-        .identity .pairs .value { font-weight: bold; color: #111827; }
-        .identity .photo { width: 125px; text-align: right; }
-        .identity .photo img { max-width: 113px; max-height: 151px; border: 1px solid #d1d5db; }
-
-        .heading { font-size: 9.5pt; font-weight: bold; color: #0f766e; margin: 16px 0 6px; page-break-after: avoid; }
-
-        .rows td, .rows th { border: 1px solid #d1d5db; padding: 4px 9px 7px; word-wrap: break-word; }
-        .rows th { background-color: #f3f4f6; font-size: 8.5pt; color: #374151; }
-        .rows .label { width: 34%; background-color: #f9fafb; color: #4b5563; }
-        .rows tr { page-break-inside: avoid; }
-        .rows img { max-width: 260px; max-height: 190px; margin-top: 4px; }
-
-        .long { border-left: 2px solid #d1d5db; padding: 2px 0 4px 10px; margin: 10px 0; }
-        .long .label { color: #4b5563; margin-bottom: 4px; page-break-after: avoid; }
-        .long p, .content p { margin-bottom: 5px; }
-        .content ul, .content ol { margin: 0 0 5px 18px; }
-
-        .sign { margin-top: 28px; page-break-inside: avoid; }
-        .sign .box { width: 210px; text-align: center; }
-        .sign .space { height: 62px; }
-        .sign .name { font-weight: bold; color: #111827; border-top: 1px solid #374151; padding-top: 4px; }
+        @include('cms::backend.posts.print-gaya')
+        body { font-family: {!! $pdf ? "'DejaVu Sans'" : 'Arial, Helvetica' !!}, sans-serif; font-size: {{ $pdf ? '9pt' : '10.5pt' }}; line-height: 1.5; color: #111; background: #fff; }
+        .lembar h1 { margin-bottom: 14px; font-size: 14pt; line-height: 1.35; text-align: center; }
+        .lembar.artikel h1 { font-size: 17pt; text-align: left; }
+        .lembar h2 { margin: 18px 0 6px; font-size: 11pt; page-break-after: avoid; }
+        .label-nomor { font-size: 9pt; color: #555; }
+        .nomor { margin-bottom: 8px; font-size: 14pt; font-weight: bold; line-height: 1.35; overflow-wrap: anywhere; }
+        .pasangan td { padding: 2px 0; } .pasangan .label { width: 26%; padding-right: 10px; color: #555; } .pasangan .nilai { overflow-wrap: anywhere; }
+        .photo { width: 125px; text-align: right; } .photo img { max-width: 113px; max-height: 151px; border: 1px solid #aaa; }
+        .sampul { margin: 12px 0; text-align: center; } .sampul img { max-width: 100%; max-height: 330px; }
+        .baris td, .baris th { padding: 5px 9px; border: 1px solid #999; word-wrap: break-word; overflow-wrap: anywhere; }
+        .baris th { background: #e8ecf1; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .baris thead { display: table-header-group; }
+        .baris .label { width: 32%; background: #f3f5f8; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .baris tr { page-break-inside: avoid; }
+        .baris img { max-width: 260px; max-height: 190px; }
+        .panjang { margin: 10px 0; } .panjang .label { margin-bottom: 4px; font-weight: bold; page-break-after: avoid; } .panjang p { margin-bottom: 5px; }
+        .naskah { margin-top: 12px; overflow-wrap: anywhere; }
+        .naskah p, .naskah ul, .naskah ol, .naskah blockquote, .naskah table, .naskah figure { margin-bottom: 9px; }
+        .naskah ul, .naskah ol { padding-left: 24px; } .naskah li { margin-bottom: 3px; }
+        .naskah h3 { margin: 14px 0 6px; font-size: 12pt; page-break-after: avoid; } .naskah h4 { margin: 12px 0 5px; font-size: 11pt; page-break-after: avoid; }
+        .naskah blockquote { padding-left: 12px; border-left: 3px solid #999; }
+        .naskah img { max-width: 100%; max-height: 640px; page-break-inside: avoid; } .naskah figcaption { font-size: 9pt; color: #555; }
+        .naskah td, .naskah th { padding: 4px 7px; border: 1px solid #999; }
+        .naskah pre { white-space: pre-wrap; } .naskah .video { color: #555; }
+        .catatan-gambar { font-size: 8.5pt; color: #555; }
+        .kaki-artikel { margin-top: 20px; padding-top: 10px; border-top: 1px solid #999; font-size: 9pt; }
     </style>
 </head>
-
 <body>
-    <div class="footer">
-        <table>
-            <tr>
-                <td>Dicetak dari {{ $siteName }} pada {{ now()->translatedFormat('d F Y, H:i') }}</td>
-                <td class="page"></td>
-            </tr>
-        </table>
-    </div>
-
-    {{-- Kop --}}
-    <table class="kop">
-        <tr>
-            @if($logo)
-                <td class="logo"><img src="{{ $logo }}" alt=""></td>
-            @endif
-            <td>
-                <div class="name">{{ $siteName }}</div>
-                @if($contact)
-                    <div class="contact">{{ $contact }}</div>
-                @endif
-            </td>
-        </tr>
-    </table>
-    <div class="kop-line"></div>
-
-    <div class="doc-title">Lembar Data {{ $module->title ?? $module->name }}</div>
-
-    {{-- Identitas dan foto --}}
-    <table class="identity">
-        <tr>
-            <td>
-                <div class="number-label">{{ $noReg ? 'Nomor Registrasi' : $titleLabel }}</div>
-                <div class="number">{{ $noReg ?: ($post->title ?? '-') }}</div>
-                <table class="pairs">
-                    @foreach($identity as $label => $value)
-                        <tr>
-                            <td class="label">{{ $label }}</td>
-                            <td class="value">{{ $value }}</td>
-                        </tr>
-                    @endforeach
-                </table>
-            </td>
-            @if($photo)
-                <td class="photo"><img src="{{ $photo }}" alt=""></td>
-            @endif
-        </tr>
-    </table>
-
-    {{-- Isian formulir --}}
-    @foreach($blocks as $block)
-        @if($block[0] === 'heading')
-            <div class="heading">{{ $block[1] }}</div>
-        @elseif($block[0] === 'long')
-            <div class="long">
-                <div class="label">{{ $block[1] }}</div>
-                @foreach($block[2] as $paragraph)
-                    <p>{{ $paragraph }}</p>
-                @endforeach
-            </div>
+    @if($pdf)
+        <div class="kaki"><table><tr><td>Dicetak {{ now()->format('d/m/Y H:i') }}</td><td class="hal"></td></tr></table></div>
+    @else
+        @include('cms::backend.posts.print-bilah', ['teks' => 'Siap dicetak'])
+    @endif
+    <div class="lembar {{ $artikel ? 'artikel' : '' }}">
+        @if($kop) @include('cms::backend.posts.print-kop') @endif
+        <h1>{{ $judul }}</h1>
+        @if($artikel)
+            @if($foto)<div class="sampul"><img src="{{ $foto }}" class="no-lazy" alt=""></div>@endif
         @else
-            <table class="rows">
-                @foreach($block[1] as [$label, $kind, $value])
-                    <tr>
-                        <td class="label">{{ $label }}</td>
-                        <td>
-                            @if($kind === 'image' && $value)
-                                <img src="{{ $value }}" alt="">
-                            @else
-                                {!! nl2br(e($value ?: '-')) !!}
-                            @endif
-                        </td>
-                    </tr>
-                @endforeach
+            <table class="identitas"><tr>
+                <td>
+                    <div class="label-nomor">{{ $nomor ? 'Nomor pendaftaran' : $labelJudul }}</div>
+                    <div class="nomor">{{ $nomor ?: $judulData }}</div>
+                    @if($keterangan)<table class="pasangan">@foreach($keterangan as $l => $v)<tr><td class="label">{{ $l }}</td><td class="nilai">{{ $v }}</td></tr>@endforeach</table>@endif
+                </td>
+                @if($foto)<td class="photo"><img src="{{ $foto }}" class="no-lazy" alt=""></td>@endif
+            </tr></table>
+        @endif
+
+        @if($naskah !== '' && $artikel)<div class="naskah">{!! $naskah !!}</div>@endif
+
+        @foreach($potongan as [$nama, $isi])
+            <h2>{{ $nama }}</h2>
+            @foreach($isi as $p)
+                @if($p[0] === 'panjang')
+                    <div class="panjang"><div class="label">{{ $p[1] }}</div>@foreach($p[2] as $alinea)<p>{{ $alinea }}</p>@endforeach</div>
+                @else
+                    <table class="baris">@foreach($p[1] as $n)<tr><td class="label">{{ $n['label'] }}</td><td>@include('cms::backend.posts.print-nilai')</td></tr>@endforeach</table>
+                @endif
+            @endforeach
+        @endforeach
+
+        @if($berulang['baris'])
+            <h2>{{ PostDetailPrint::bagian($module)['berulang'] ?? 'Data tambahan' }}</h2>
+            <table class="baris">
+                <thead><tr>@foreach($berulang['kolom'] as $k)<th>{{ $k }}</th>@endforeach</tr></thead>
+                <tbody>@foreach($berulang['baris'] as $r)<tr>@foreach($r as $n)<td>@include('cms::backend.posts.print-nilai')</td>@endforeach</tr>@endforeach</tbody>
             </table>
         @endif
-    @endforeach
 
-    {{-- Data berulang --}}
-    @if($loopRows->isNotEmpty())
-        <div class="heading">{{ $module->form->looping_name ?: 'Data Tambahan' }}</div>
-        <table class="rows">
-            <thead>
-                <tr>
-                    @foreach($loopColumns as $column)
-                        <th>{{ $column[0] }}</th>
-                    @endforeach
-                </tr>
-            </thead>
-            <tbody>
-                @foreach($loopRows as $row)
-                    <tr>
-                        @foreach($loopColumns as $column)
-                            @php $cell = $row[_us($column[0])] ?? null; @endphp
-                            <td>{{ (is_string($cell) && str_starts_with($cell, '/media/') ? 'Terlampir' : custom_field_text($cell, ['type' => $column[1] ?? 'text'])) ?: '-' }}</td>
-                        @endforeach
-                    </tr>
-                @endforeach
-            </tbody>
-        </table>
-    @endif
-
-    @if(trim(strip_tags($content)) !== '')
-        <div class="heading">Keterangan</div>
-        <div class="content">{!! $content !!}</div>
-    @endif
-
-    {{-- Tanda tangan petugas yang mencetak --}}
-    <table class="sign">
-        <tr>
-            <td></td>
-            <td class="box">
-                <div>{{ now()->translatedFormat('d F Y') }}</div>
-                <div>Petugas,</div>
-                <div class="space"></div>
-                <div class="name">{{ auth()->user()?->name ?? 'Administrator' }}</div>
-            </td>
-        </tr>
-    </table>
+        @if($naskah !== '' && !$artikel)<h2>Keterangan</h2><div class="naskah">{!! $naskah !!}</div>@endif
+        @if($artikel && $keterangan)<div class="kaki-artikel"><table class="pasangan">@foreach($keterangan as $l => $v)<tr><td class="label">{{ $l }}</td><td class="nilai">{{ $v }}</td></tr>@endforeach</table></div>@endif
+        @if($ttd) @include('cms::backend.posts.print-ttd') @endif
+    </div>
 </body>
-
 </html>

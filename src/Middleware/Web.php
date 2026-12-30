@@ -67,7 +67,7 @@ class Web
                                 $content
                             );
                         }
-                        if (strpos($content, 'webprofile-footer-brand') === false && get_option('footer_brand_status', 'Y') !== 'N') {
+                        if (strpos($content, 'master-footer-brand') === false && config('modules.multisite_enabled') && !is_main_domain() && get_option('footer_brand_status', 'Y') !== 'N') {
                             $brandFooterHtml = init_brand_footer();
                             if (!empty($brandFooterHtml)) {
                                 if (stripos($content, '</footer>') !== false) {

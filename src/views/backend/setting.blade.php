@@ -88,7 +88,6 @@
                     @include('cms::backend.setting.saklar', ['nama' => 'disable_search', 'label' => 'Matikan pencarian di website', 'bantuan' => 'Pengunjung tidak bisa mencari konten, dan halaman pencarian tidak ditemukan (404).', 'aktif' => $ya('disable_search')])
                     @include('cms::backend.setting.saklar', ['nama' => 'cache_web', 'label' => 'Percepat halaman dengan cache', 'bantuan' => 'Halaman disimpan sementara supaya cepat dibuka. Perubahan bisa sedikit terlambat terlihat.' . ($multi || app()->routesAreCached() ? '' : ' Baru bekerja bila Cache alamat halaman di bagian Cache menyala.'), 'aktif' => $ya('cache_web')])
                     @include('cms::backend.setting.saklar', ['nama' => 'default_jquery', 'label' => 'Muat jQuery bawaan', 'bantuan' => 'Nyalakan hanya bila template membutuhkannya.', 'aktif' => $ya('default_jquery')])
-                    @if($utama)@include('cms::backend.setting.saklar', ['nama' => 'footer_brand_status', 'label' => 'Tulisan pembuat di bagian bawah', 'bantuan' => 'Menampilkan keterangan platform di footer website.', 'aktif' => $ya('footer_brand_status', 'Y')])@endif
                 </div>
             </section>
 

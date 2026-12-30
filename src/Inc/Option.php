@@ -160,7 +160,6 @@ if (!function_exists('disallow_option_key')) {
             'app_debug',
             'allow_manage_user',
             'allow_park_domain',
-            'allow_parking_domain',
             'parked_domain',
             'parked_domain_status',
             'parked_domain_verified_at',

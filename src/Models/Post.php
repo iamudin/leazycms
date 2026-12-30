@@ -16,6 +16,10 @@ class Post extends BaseModel
     use SoftDeletes, Commentable;
     protected static $requestCache = [];
     protected static $registryChecked = [];
+
+    /** Hasil pemeriksaan isi pada penyimpanan terakhir, lihat ContentGuard. */
+    public ?array $pemeriksaan = null;
+
     public $selected = ['id', 'description', 'redirect_to', 'short_content', 'type', 'category_id', 'user_id', 'title', 'created_at', 'updated_at', 'deleted_at', 'parent_id', 'media', 'media_description', 'url', 'slug', 'data_field', 'data_loop', 'pinned', 'sort', 'status', 'shortcut', 'shortcut_counter', 'custom_page', 'visited', 'allow_comment', 'password'];
 
     protected $fillable = [
@@ -108,11 +112,13 @@ class Post extends BaseModel
                     }
                 }
             }
+            \Leazycms\Web\Support\ContentGuard::sebelumSimpan($post);
             // Flush cache dilakukan sekali di event "saved" (Eloquent selalu memicu "saved"
             // setelah "created"/"updated"), sebelumnya cache di-flush 2-3x per penyimpanan.
         });
 
         static::saved(function ($post) {
+            \Leazycms\Web\Support\ContentGuard::sesudahSimpan($post);
             if (!empty($post->media) && media_exists($post->media)) {
                 // Jika ada media baru, hapus cache thumbnail karena sudah tidak diperlukan
                 Cache::forget($post->getCacheHost() . ':thumbnail:' . $post->id);
@@ -126,6 +132,9 @@ class Post extends BaseModel
         });
 
         static::deleted(function ($post) {
+            if ($post->isForceDeleting()) {
+                \Leazycms\Web\Support\ContentGuard::lupakan($post);
+            }
             try {
                 self::flushCacheTags(self::postCacheTags($post));
             } catch (\Exception $e) {
@@ -569,6 +578,12 @@ class Post extends BaseModel
      * For taggable drivers (Redis, Memcached): uses native Cache::tags()->flush().
      * For non-taggable drivers (file, database, array): forgets all registered keys for those tags.
      */
+    /** Untuk perubahan yang ditulis langsung ke tabel, tanpa event model. */
+    public static function segarkanCache(string $type): void
+    {
+        rescue(fn () => self::flushCacheTags(['posts', "type_{$type}", 'categories', 'tags', 'authors']));
+    }
+
     private static function flushCacheTags(array $tags): void
     {
         self::$requestCache = [];

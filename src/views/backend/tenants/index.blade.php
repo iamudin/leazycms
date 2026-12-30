@@ -27,8 +27,6 @@
                     <button type="button" class="dropdown-item" onclick="openAdsModal()"><i class="fa fa-bullhorn" aria-hidden="true"></i> Iklan</button>
                     <button type="button" class="dropdown-item" onclick="openBrandConfig()"><i class="fa fa-tag" aria-hidden="true"></i> Merek di footer</button>
                     <button type="button" class="dropdown-item" onclick="openCpanelConfig()"><i class="fa fa-plug" aria-hidden="true"></i> API cPanel</button>
-                    <div class="dropdown-divider"></div>
-                    <label class="dropdown-item tnt-izin-domain"><input type="checkbox" id="tnt-izin-domain" @checked(\Leazycms\Web\Support\SiteOption::baca('allow_parking_domain') !== '0')><span>Izinkan fitur parkir domain<small>Izin "Pasang domain sendiri" tampil di formulir tenant</small></span></label>
                 </div>
             </div>
             <a wire:navigate href="{{ route('tenant.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Tambah tenant</a>
@@ -168,15 +166,6 @@ document.addEventListener('DOMContentLoaded', function () {
     daftar.dataset.siap = '1';
     var token = '{{ csrf_token() }}';
     var saring = document.getElementById('tnt-saring');
-    var izinDomain = document.getElementById('tnt-izin-domain');
-    izinDomain.closest('label').addEventListener('click', function (e) { e.stopPropagation(); });
-    izinDomain.addEventListener('change', function () {
-        izinDomain.disabled = true;
-        kirim('{{ route('tenant.izin_domain') }}', 'POST', { nyala: izinDomain.checked ? 1 : 0 }).done(function (r) { notif(r.success, 'success'); }).fail(function (xhr) {
-            izinDomain.checked = !izinDomain.checked;
-            gagal(xhr, 'Pengaturan belum tersimpan. Coba lagi.');
-        }).always(function () { izinDomain.disabled = false; });
-    });
 
     function muat(alamat) {
         if (window.Livewire && window.Livewire.navigate) window.Livewire.navigate(alamat); else window.location.href = alamat;

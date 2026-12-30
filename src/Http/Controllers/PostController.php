@@ -17,7 +17,13 @@ use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Tag;
 use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Support\BannerPosition;
+use Leazycms\Web\Support\ContentGuard;
+use Leazycms\Web\Support\DemoMode;
 use Leazycms\Web\Support\MenuPosition;
+use Leazycms\Web\Support\PostDetailPrint;
+use Leazycms\Web\Support\PostListPrint;
+use Leazycms\Web\Support\PostPreview;
+use Leazycms\Web\Support\SimpleXlsx;
 use Leazycms\Web\Models\User;
 use Barryvdh\DomPDF\Facade\Pdf as PDF;
 use Leazycms\Web\Services\DummyGenerator;
@@ -136,146 +142,151 @@ class PostController extends Controller implements HasMiddleware
         ]);
     }
 
+    /** Cetak daftar: halaman siap cetak, PDF, atau Excel. Isinya mengikuti saringan dan urutan tabel, atau data yang dicentang. */
     public function printPosts(Request $request)
     {
-        $type = $request->type ?: get_post_type();
-        $module = get_module($type);
+        // get_module() tanpa nama mengembalikan semua modul, jadi namanya diperiksa dulu
+        $nama = is_string($request->type) && $request->type !== '' ? $request->type : get_post_type();
+        $module = $nama ? get_module($nama) : null;
         if (!$module) {
-            abort(404, 'Modul tidak ditemukan.');
+            $pesan = 'Buka daftar datanya di panel, lalu pilih "Cetak atau unduh daftar".';
+            return $request->expectsJson() ? response()->json(['message' => $pesan], 404) : response()->view('cms::backend.posts.print-pesan', ['pesan' => $pesan], 404);
         }
 
         $user = $request->user();
         // hasRole(..., true) mengembalikan true bila TIDAK berhak
         abort_if($user->hasRole($module->name, 'index', true), 403, 'Akses terbatas');
         $canSeeAll = $user->isAdmin() || !$user->hasRole($module->name, 'admin', true);
+        $request->validate([
+            'format' => 'nullable|in:cetak,pdf,excel', 'kertas' => 'nullable|in:a4,f4', 'arah' => 'nullable|in:otomatis,tegak,mendatar',
+            'judul' => 'nullable|string|max:150', 'kolom' => 'nullable|string|max:5000', 'ids' => 'nullable|string|max:200000',
+            'jabatan' => 'nullable|string|max:150', 'nama' => 'nullable|string|max:150', 'nip' => 'nullable|string|max:60', 'tempat' => 'nullable|string|max:100',
+        ]);
+        $format = $request->input('format') ?: 'pdf';
 
-        $query = Post::query()->whereType($module->name)
-            ->withTenant()
+        $query = Post::selectedColumn()->withTenant()->whereType($module->name)->whereIn('status', ['publish', 'draft'])
             ->when(!$canSeeAll, fn($q) => $q->whereBelongsTo($user));
-
-        if ($status = $request->status) {
-            if ($status === 'sampah') {
-                $query->onlyTrashed();
-            } elseif ($status === 'disematkan') {
-                $query->where(fn($q) => $q->where('pinned', 'Y')->orWhere('pinned', 1));
-            } else {
-                $query->where('status', $status);
-            }
+        $ids = array_values(array_filter(array_map('intval', explode(',', (string) $request->input('ids')))));
+        if ($request->filled('ids')) {
+            $query->withTrashed()->whereIn('id', $ids);
         } else {
-            $query->whereNull('deleted_at');
+            $this->saringDaftar($query, $request, null, $module);
         }
-
-        if ($category_id = $request->category_id) {
-            $query->where('category_id', $category_id);
-        }
-
-        if ($parent_id = $request->parent_id) {
-            $query->where('parent_id', $parent_id);
-        }
-
-        if ($tenant = $request->tenant_id ?? $request->tenant) {
-            if ($tenant === 'main') {
-                $query->whereNull('tenant_id');
-            } elseif (is_numeric($tenant)) {
-                $query->where('tenant_id', $tenant);
-            } else {
-                $query->whereHas('tenant', function ($q) use ($tenant) {
-                    $q->where('domain', $tenant);
-                });
-            }
-        }
-
-        if ($request->from_date && $request->to_date) {
-            $from = $request->from_date;
-            $to = $request->to_date;
-            if (strtotime($from) <= strtotime($to)) {
-                $query->whereBetween('created_at', [$from . ' 00:00:00', $to . ' 23:59:59']);
-            } else {
-                $query->whereDate('created_at', $from);
-            }
-        } elseif ($request->from_date) {
-            $query->whereDate('created_at', '>=', $request->from_date);
-        } elseif ($request->to_date) {
-            $query->whereDate('created_at', '<=', $request->to_date);
-        }
-
-        if ($request->user_id) {
-            $query->where('user_id', $request->user_id);
-        }
-
-        if ($request->tag_id) {
-            $query->whereHas('tags', function ($q) use ($request) {
-                $q->where('tags.id', $request->tag_id);
-            });
-        }
-
-        if ($search = ($request->search ?? $request->q ?? $request->keyword)) {
-            $query->where(function ($q) use ($search, $module) {
-                $q->where('title', 'like', '%' . $search . '%')
-                    ->orWhere('data_field', 'like', '%' . $search . '%')
-                    ->orWhere('description', 'like', '%' . $search . '%')
-                    ->orWhere('keyword', 'like', '%' . $search . '%');
-                if ($module->form->category) {
-                    $q->orWhereHas('category', function ($q) use ($search) {
-                        $q->where('name', 'like', '%' . $search . '%');
-                    });
-                }
-                if ($module->form->post_parent) {
-                    $q->orWhereHas('parent', function ($q) use ($search) {
-                        $q->where('title', 'like', '%' . $search . '%');
-                    });
-                }
-            });
-        }
-
         if ($module->web->sortable ?? false) {
-            $query->orderBy('sort', 'ASC')->orderBy('id', 'DESC');
+            $query->orderBy('sort');
         } else {
-            $query->orderBy('id', 'DESC');
+            $urut = in_array($request->input('urut'), ['created_at', 'updated_at', 'visited'], true) ? $request->input('urut') : 'created_at';
+            $query->orderBy($urut, $request->input('urut_arah') === 'asc' ? 'asc' : 'desc');
+        }
+        $query->orderByDesc('id');
+
+        // Kolom di luar yang tampil di daftar memuat isian lengkap, jadi haknya sama dengan membuka datanya
+        $kolom = PostListPrint::kolom($module, $this->canPrintDetail($user, $module->name));
+        $pilihan = $request->has('kolom') ? explode(',', (string) $request->input('kolom')) : null;
+        $kolom = array_filter($kolom, fn($k, $kunci) => $pilihan === null ? $k['bawaan'] : in_array($kunci, $pilihan, true), ARRAY_FILTER_USE_BOTH);
+        if ($format === 'excel') {
+            unset($kolom['gambar']);
         }
 
-        $posts = $query->with('category', 'user', 'tags', 'parent')->get();
+        $jumlah = (clone $query)->count();
+        $batas = PostListPrint::BATAS[$format === 'pdf' && isset($kolom['gambar']) ? 'pdf_gambar' : $format];
+        if ($jumlah > $batas) {
+            $pesan = 'Datanya ' . number_format($jumlah, 0, ',', '.') . ', paling banyak ' . number_format($batas, 0, ',', '.') . ' sekali jalan. Pakai saringan supaya datanya lebih sedikit.';
+            return $request->expectsJson() ? response()->json(['message' => $pesan], 422) : response()->view('cms::backend.posts.print-pesan', ['pesan' => $pesan], 422);
+        }
+        @set_time_limit(300);
+        @ini_set('memory_limit', '512M');
 
-        // Ambil daftar custom columns dari modul
-        $rawCustom = $module->datatable->custom_column ?? $module->form->custom_column ?? [];
-        if ($rawCustom && !is_array($rawCustom)) {
-            $customColumns = [$rawCustom];
-        } elseif (is_array($rawCustom)) {
-            $customColumns = $rawCustom;
-        } else {
-            $customColumns = [];
+        $judulKolom = $module->datatable->data_title ?: 'Judul';
+        $total = PostListPrint::total($query, $kolom);
+        $berkas = 'daftar-' . Str::slug($module->title ?? $module->name) . '-' . date('Ymd');
+        if ($format === 'excel') {
+            $lebar = fn($kunci) => match (true) {
+                in_array($kunci, ['status', 'dilihat'], true) || str_starts_with($kunci, 'jumlah:') => 12,
+                in_array($kunci, ['dibuat', 'diubah'], true) => 18,
+                default => 28,
+            };
+            $kepala = [['nama' => 'No', 'lebar' => 6], ['nama' => $judulKolom, 'lebar' => 45]];
+            foreach ($kolom as $kunci => $k) {
+                $kepala[] = ['nama' => $k['nama'], 'lebar' => $lebar($kunci)];
+            }
+            $isi = (function () use ($query, $kolom) {
+                $no = 0;
+                foreach (PostListPrint::baris($query, $kolom, true) as $b) {
+                    yield [++$no, ...array_values($b)];
+                }
+            })();
+            $lokasi = SimpleXlsx::tulis((string) $module->title, $kepala, $isi, $total ? [null, 'Jumlah', ...array_map(fn($k) => $total[$k] ?? null, array_keys($kolom))] : null);
+
+            return response()->download($lokasi, $berkas . '.xlsx', ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Cache-Control' => 'private, no-store'])->deleteFileAfterSend();
         }
 
-        $filters = [
-            'status' => $request->status,
-            'category_id' => $request->category_id,
-            'search' => $search,
-            'from_date' => $request->from_date,
-            'to_date' => $request->to_date,
-            'user_id' => $request->user_id,
-        ];
-
-        $html = View::make('cms::backend.posts.print', [
-            'posts' => $posts,
+        $pertama = (clone $query)->with(['user:id,name', 'category:id,name', 'tags:id,name', 'parent:id,title'])->first();
+        $f4 = $request->input('kertas') === 'f4';
+        $mendatar = match ($request->input('arah')) {
+            'tegak' => false,
+            'mendatar' => true,
+            default => count($kolom) > 4,
+        };
+        $data = [
+            'judul' => trim((string) $request->input('judul')) ?: 'Daftar ' . $module->title,
             'module' => $module,
-            'customColumns' => $customColumns,
-            'filters' => $filters,
-        ])->render();
+            'judulKolom' => $judulKolom,
+            'kolom' => $kolom,
+            'baris' => iterator_to_array(PostListPrint::baris($query, $kolom), false),
+            'total' => $total,
+            'saringan' => $request->filled('ids') ? [] : $this->uraianSaringan($request, $module, $pertama),
+            'kop' => !$request->has('kop') || $request->boolean('kop'),
+            'ttd' => $request->boolean('ttd') ? array_map(fn($k) => trim((string) $request->input($k)), ['tempat' => 'tempat', 'jabatan' => 'jabatan', 'nama' => 'nama', 'nip' => 'nip']) : null,
+            'kertas' => $f4 ? ($mendatar ? '330mm 215mm' : '215mm 330mm') : ($mendatar ? 'A4 landscape' : 'A4 portrait'),
+            'mendatar' => $mendatar,
+            'pdf' => $format === 'pdf',
+            'skrip' => !$request->expectsJson(),
+        ];
+        if ($format === 'cetak') {
+            return response()->view('cms::backend.posts.print', $data)->header('Cache-Control', 'private, no-store');
+        }
 
-        $pdf = PDF::loadHTML($this->embedLocalImages($html))
-            ->setOption('isRemoteEnabled', true)
+        // Hanya gambar milik situs yang disisipkan. Alamat luar tidak diambil server.
+        $html = preg_replace('/<img\b(?![^>]*\bsrc="data:)[^>]*>/i', '', $this->embedLocalImages(View::make('cms::backend.posts.print', $data)->render(), 160));
+        $pdf = PDF::loadHTML($html)
+            ->setOption('isRemoteEnabled', false)
             ->setOption('isHtml5ParserEnabled', true)
             ->setOption('isFontSubsettingEnabled', true)
-            ->setPaper('a4', 'landscape');
+            ->setPaper($f4 ? [0, 0, 609.45, 935.43] : 'a4', $mendatar ? 'landscape' : 'portrait');
 
-        return $pdf->download('rekap-' . Str::slug($module->title ?? $module->name) . '-' . date('Ymd-His') . '.pdf');
+        return $pdf->download($berkas . '.pdf');
+    }
+
+    /** Saringan yang dipakai, untuk ditulis di bawah judul cetakan. Namanya diambil dari datanya sendiri. */
+    private function uraianSaringan(Request $request, object $module, ?Post $pertama): array
+    {
+        $tanggal = fn($t) => is_string($t) && strtotime($t) ? \Carbon\Carbon::parse($t)->translatedFormat('j F Y') : null;
+        $dari = $tanggal($request->input('from_date'));
+        $sampai = $tanggal($request->input('to_date'));
+
+        return array_filter([
+            'Status' => ['publish' => 'Terbit', 'draft' => 'Draf', 'disematkan' => 'Disematkan', 'sampah' => 'Sampah'][$request->input('status')] ?? null,
+            'Website' => config('modules.multisite_enabled') && is_main_domain() && $request->filled('tenant_id') ? $pertama?->tenant?->domain : null,
+            'Kategori' => $request->filled('category_id') ? $pertama?->category?->name : null,
+            'Tag' => $request->filled('tag_id') ? $pertama?->tags->firstWhere('id', (int) $request->input('tag_id'))?->name : null,
+            is_string($module->form->post_parent[0] ?? null) ? $module->form->post_parent[0] : 'Induk' => $request->filled('parent_id') ? $pertama?->parent?->title : null,
+            'Penulis' => $request->filled('user_id') ? $pertama?->user?->name : null,
+            'Dibuat' => match (true) {
+                $dari && $sampai => $dari === $sampai ? $dari : "$dari sampai $sampai",
+                (bool) $dari => "mulai $dari",
+                (bool) $sampai => "sampai $sampai",
+                default => null,
+            },
+            'Pencarian' => is_string($request->input('search')) && trim($request->input('search')) !== '' ? '"' . trim($request->input('search')) . '"' : null,
+        ]);
     }
 
     /**
      * Pembuat PDF mengambil gambar lewat HTTP tanpa sesi login, jadi foto privat kiriman form publik akan kosong.
      * Sisipkan isi gambar langsung, hanya bila petugas yang mencetak memang boleh membukanya.
      */
-    private function embedLocalImages(string $html): string
+    private function embedLocalImages(string $html, ?int $lebar = null): string
     {
         $pattern = '/(<img\b[^>]*\bsrc=")([^"]*\/media\/([^"\/?]+)[^"]*)(")/i';
         if (!preg_match_all($pattern, $html, $matches)) {
@@ -289,9 +300,13 @@ class PostController extends Controller implements HasMiddleware
             // Nama yang sama bisa dipakai beberapa situs, jadi utamakan berkas situs yang sedang dibuka
             ->map(fn($group) => $group->count() === 1 ? $group->first() : $group->firstWhere('host', request()->getHost()));
 
-        return preg_replace_callback($pattern, function ($m) use ($files) {
+        return preg_replace_callback($pattern, function ($m) use ($files, $lebar) {
             $file = $files->get($m[3]);
             $content = $file ? Storage::disk($file->disk)->get($file->file_path) : null;
+            if ($content && $lebar) {
+                // Foto kecil di daftar tidak perlu memuat berkas aslinya yang bisa beberapa MB
+                $content = rescue(fn() => \Intervention\Image\Laravel\Facades\Image::decode($content)->scaleDown(width: $lebar)->encodeUsingFileExtension(pathinfo($file->file_path, PATHINFO_EXTENSION), quality: 80)->toString(), $content, false);
+            }
 
             // Alamat relatif tidak dikenali pembuat PDF, jadi sisanya ditulis lengkap
             return $m[1] . ($content ? 'data:' . $file->file_type . ';base64,' . base64_encode($content) : url($m[2])) . $m[4];
@@ -307,94 +322,65 @@ class PostController extends Controller implements HasMiddleware
         return !$user->hasRole($module, 'show', true) || !$user->hasRole($module, 'update', true);
     }
 
+    /** Cetak satu data: halaman siap cetak atau PDF. Template boleh punya rancangan sendiri ({modul}.print.blade.php). */
     public function printDetail(Request $request, $id)
     {
         $post = Post::with('category', 'user', 'tags', 'parent')->withTenant()->findOrFail($id);
         $module = get_module($post->type);
-        if (!$module) {
-            abort(404, 'Modul tidak ditemukan.');
-        }
-
-        $user = $request->user();
-        abort_unless($this->canPrintDetail($user, $module->name), 403, 'Akses terbatas');
+        abort_if(!$module, 404, 'Modul tidak ditemukan.');
         // Tanpa hak 'admin' di modul ini, petugas hanya boleh mencetak datanya sendiri
-        $canSeeAll = $user->isAdmin() || !$user->hasRole($module->name, 'admin', true);
-        abort_if(!$canSeeAll && $post->user_id != $user->id, 403, 'Akses terbatas');
+        abort_unless($this->bolehLihat($request->user(), $post), 403, 'Akses terbatas');
+        $request->validate([
+            'format' => 'nullable|in:cetak,pdf', 'kertas' => 'nullable|in:a4,f4', 'judul' => 'nullable|string|max:200', 'bagian' => 'nullable|string|max:200',
+            'jabatan' => 'nullable|string|max:150', 'nama' => 'nullable|string|max:150', 'nip' => 'nullable|string|max:60', 'tempat' => 'nullable|string|max:100',
+        ]);
+        @set_time_limit(120);
+        @ini_set('memory_limit', '512M');
 
-        $theme = template(); // contoh: 'theme-ma-alhuda'
-        $printLayout = $module->datatable->print_layout
-            ?? $module->form->print_layout
-            ?? null;
+        // Halaman siap cetak hanya untuk panel, yang menampilkannya tanpa mengizinkan skrip. Dibuka langsung = PDF.
+        $cetak = $request->input('format') === 'cetak' && $request->expectsJson();
+        $f4 = $request->input('kertas') === 'f4';
+        $ttd = array_map(fn($k) => trim((string) $request->input($k)), ['tempat' => 'tempat', 'jabatan' => 'jabatan', 'nama' => 'nama', 'nip' => 'nip']);
+        if (!$request->has('ttd')) {
+            $ttd = ['tempat' => '', 'jabatan' => 'Petugas', 'nama' => (string) $request->user()->name, 'nip' => ''];
+        }
+        $data = ['post' => $post, 'module' => $module, 'data' => $post->data_field ?? [], 'title' => $post->title];
 
-        $viewData = [
-            'post' => $post,
-            'module' => $module,
-            'data' => $post->data_field ?? [],
-            'title' => $post->title,
-        ];
-
-        $html = null;
-
-        // 1. Jika print_layout ditentukan pada konfigurasi modul (misal: 'namamodule.print')
-        if ($printLayout) {
-            $layoutClean = trim($printLayout, '/.');
-            $candidates = [
-                resource_path("views/template/{$theme}/{$layoutClean}.blade.php"),
-                resource_path("views/template/{$theme}/" . str_replace('.', '/', $layoutClean) . ".blade.php"),
-                resource_path("views/template/{$theme}/" . str_replace('/', '.', $layoutClean) . ".blade.php"),
-            ];
-
-            foreach ($candidates as $filePath) {
-                if (\Illuminate\Support\Facades\File::exists($filePath)) {
-                    $html = View::file($filePath, $viewData)->render();
-                    break;
-                }
+        if ($sendiri = PostDetailPrint::tampilanSendiri($module)) {
+            $html = View::file($sendiri, $data)->render();
+            if ($cetak) {
+                $bilah = View::make('cms::backend.posts.print-bilah', ['teks' => 'Siap dicetak'])->render();
+                $html = stripos($html, '</body>') !== false ? substr_replace($html, $bilah, strripos($html, '</body>'), 0) : $html . $bilah;
+                // Kelas penanda supaya gambarnya tidak diganti gambar sementara
+                $html = preg_replace('/<img\b(?![^>]*no-lazy)/i', '<img data-cetak="no-lazy"', $html);
             }
-
-            if (!$html) {
-                $bladeView = 'template.' . $theme . '.' . str_replace('/', '.', $layoutClean);
-                if (View::exists($bladeView)) {
-                    $html = View::make($bladeView, $viewData)->render();
-                }
-            }
+        } else {
+            $html = View::make('cms::backend.posts.print-detail', $data + [
+                'pdf' => !$cetak,
+                'kertas' => $f4 ? '215mm 330mm' : 'A4 portrait',
+                'judul' => $request->input('judul'),
+                'kop' => !$request->has('kop') || $request->boolean('kop'),
+                'kosong' => !$request->has('kosong') || $request->boolean('kosong'),
+                'ttd' => !$request->has('ttd') || $request->boolean('ttd') ? $ttd : null,
+            ] + ($request->has('bagian') ? ['bagian' => explode(',', (string) $request->input('bagian'))] : []))->render();
+        }
+        if ($cetak) {
+            return response($html)->header('Cache-Control', 'private, no-store');
         }
 
-        // 2. Jika belum ketemu, cari konvensi template di folder tema: template/{theme}/{namamodule}.print.blade.php
-        if (!$html) {
-            $moduleCandidates = [
-                resource_path("views/template/{$theme}/{$module->name}.print.blade.php"),
-                resource_path("views/template/{$theme}/{$module->name}/print.blade.php"),
-                resource_path("views/template/{$theme}/{$module->name}-print.blade.php"),
-            ];
-
-            foreach ($moduleCandidates as $filePath) {
-                if (\Illuminate\Support\Facades\File::exists($filePath)) {
-                    $html = View::file($filePath, $viewData)->render();
-                    break;
-                }
-            }
-
-            if (!$html && View::exists("template.{$theme}.{$module->name}.print")) {
-                $html = View::make("template.{$theme}.{$module->name}.print", $viewData)->render();
-            }
+        $html = $this->embedLocalImages($html, 1000);
+        if (!$sendiri) {
+            // Hanya gambar milik situs yang disisipkan. Alamat luar tidak diambil server.
+            $html = preg_replace('/<img\b(?![^>]*\bsrc="data:)[^>]*>/i', '<span class="catatan-gambar">[Gambar tidak bisa dimuat di PDF]</span>', $html);
         }
-
-        // 3. Fallback: Template default detail print bawaan sistem
-        if (!$html) {
-            $html = View::make('cms::backend.posts.print-detail', $viewData)->render();
-        }
-
-        $pdf = PDF::loadHTML($this->embedLocalImages($html))
-            ->setOption('isRemoteEnabled', true)
+        $pdf = PDF::loadHTML($html)
+            ->setOption('isRemoteEnabled', (bool) $sendiri)
             ->setOption('isHtml5ParserEnabled', true)
             ->setOption('isFontSubsettingEnabled', true)
-            ->setPaper('a4', 'portrait');
+            ->setPaper($f4 ? [0, 0, 609.45, 935.43] : 'a4', 'portrait');
+        $nomor = data_get($post->data_field, 'no_pendaftaran');
 
-        $docTitle = !empty($post->data_field['no_pendaftaran'])
-            ? $post->data_field['no_pendaftaran']
-            : ($post->title ?? 'detail-' . $post->id);
-
-        return $pdf->download('cetak-' . Str::slug($docTitle) . '.pdf');
+        return $pdf->download('cetak-' . (Str::slug(Str::limit((string) (is_scalar($nomor) && $nomor ? $nomor : $post->title), 80, '')) ?: $post->id) . '.pdf');
     }
 
     public function filterOptions(Request $request)
@@ -635,13 +621,7 @@ class PostController extends Controller implements HasMiddleware
         abort_if(!is_numeric($id), '403');
         $module = current_module();
 
-        if (Route::is($module->name . '.edit')) {
-            $request->user()->hasRole(get_post_type(), 'update');
-        } elseif (Route::is($module->name . '.show')) {
-            $request->user()->hasRole(get_post_type(), 'show');
-        } else {
-        }
-
+        $request->user()->hasRole(get_post_type(), 'update');
 
         $data = $request->user()->isAdmin() || !$request->user()->hasRole(get_post_type(), 'admin', true) ? $post->with('category', 'user', 'tags')->whereType(get_post_type())->find($id) : $post->whereBelongsTo($request->user())->with('category', 'user', 'tags')->whereType(get_post_type())->find($id);
         if (!$data) {
@@ -676,21 +656,90 @@ class PostController extends Controller implements HasMiddleware
         }
         $this->recache(get_post_type(), $post->tenant_id);
     }
-    public function show(Post $post, $id)
-    {
-        abort_if(!is_numeric($id), '403');
 
-        $data = $post->with('category', 'user', 'tags')->find($id);
-        if (!$data || $data->type != get_post_type()) {
+    /** Halaman lihat: tampilan di website dan isiannya, tanpa bisa mengubah apa pun. */
+    public function show(Request $request, $id)
+    {
+        $module = current_module();
+        $post = Post::with('category', 'user', 'tags', 'parent')->withTenant()->whereType(get_post_type())->find($id);
+        if (!$post || !$this->bolehLihat($request->user(), $post)) {
             return redirect(admin_url(get_post_type()))->with('danger', get_module_info('title') . ' Tidak Ditemukan');
         }
-        return $data;
+
+        return view('cms::backend.posts.show', [
+            'post' => $post,
+            'module' => $module,
+            'pratinjau' => PostPreview::punyaHalaman($module) ? PostPreview::buat($post, null, $request->user()) : null,
+            'catatan' => PostPreview::catatan($post),
+            'isian' => PostPreview::isian($post, $module),
+            'berulang' => PostPreview::berulang($post, $module),
+        ]);
     }
+
+    /** Alamat pratinjau untuk isian yang sedang dikerjakan. Tidak ada yang disimpan. */
+    public function pratinjau(Request $request, Post $post)
+    {
+        $module = current_module();
+        abort_unless($post->type === $module->name && PostPreview::punyaHalaman($module) && $this->bolehLihat($request->user(), $post), 404);
+        if (!$request->has('title')) {
+            return response()->json(['url' => PostPreview::buat($post, null, $request->user()), 'catatan' => PostPreview::catatan($post)]);
+        }
+        $this->authorizePostWrite($request, $post);
+        abort_if($request->allFiles(), 422, 'Berkas tidak dikirim ke pratinjau.');
+
+        \Illuminate\Support\Facades\DB::beginTransaction();
+        try {
+            $data = $this->dataFormulir($request, $post, true);
+            if ($data instanceof \Illuminate\Http\JsonResponse) {
+                return $data;
+            }
+            $hasil = (clone $post)->fill($data);
+            $isi = $hasil->getDirty() + [
+                '_tag' => $post->tags()->pluck('tags.id')->all(),
+                '_kategori' => $hasil->category_id ? Category::find($hasil->category_id)?->getAttributes() : null,
+            ];
+        } finally {
+            \Illuminate\Support\Facades\DB::rollBack();
+        }
+
+        return response()->json(['url' => PostPreview::buat($post, $isi, $request->user()), 'catatan' => PostPreview::catatan($hasil)]);
+    }
+
+    /** Haknya sama dengan mencetak: boleh membuka atau mengubah, dan tanpa hak 'admin' hanya miliknya sendiri. */
+    private function bolehLihat(User $user, Post $post): bool
+    {
+        return $this->canPrintDetail($user, $post->type) && ($user->isAdmin() || !$user->hasRole($post->type, 'admin', true) || (int) $post->user_id === (int) $user->id);
+    }
+
     public function update(Request $request, Post $post)
     {
         $request->user()->hasRole(get_post_type(), 'update');
         $this->authorizePostWrite($request, $post);
 
+        $module = current_module();
+        $data = $this->dataFormulir($request, $post);
+        if ($data instanceof \Illuminate\Http\JsonResponse) {
+            return $data;
+        }
+        if ($larangan = ContentGuard::cegah((clone $post)->fill($data))) {
+            return response()->json(['errors' => ['status' => [$larangan]]], 422);
+        }
+        $post->update($data);
+        Cache::forget(get_current_host() . ':' . $post->type);
+        Cache::forget(get_current_host() . ':' . $post->id);
+        $this->recache(get_post_type(), $post->tenant_id);
+
+        return back()->with(...($pesan = ContentGuard::pesanTahan($post)) ? ['warning', $pesan] : ['success', $module->title . ' Berhasil diperbarui']);
+    }
+
+    /**
+     * Isian formulir menjadi kolom tulisan. Dipakai juga oleh pratinjau, supaya hasilnya sama persis dengan bila disimpan;
+     * di sana isian wajib boleh kosong dan semua yang ditulis ke database dibatalkan oleh pemanggilnya.
+     *
+     * @return array|\Illuminate\Http\JsonResponse kolom tulisan, atau pesan kesalahan isian
+     */
+    private function dataFormulir(Request $request, Post $post, bool $pratinjau = false)
+    {
         $module = current_module();
         $custom_field = [];
 
@@ -699,6 +748,9 @@ class PostController extends Controller implements HasMiddleware
                 $custom_f[_us($row[0])] = (isset($row[1]->required) && $row[1]->required ? 'required' : 'nullable');
             }
 
+            if ($pratinjau) {
+                $custom_f = array_fill_keys(array_keys($custom_f), 'nullable');
+            }
             foreach (array_keys($custom_f) as $row) {
                 $msg[$row . '.required'] = str($row)->headline() . ' tidak boleh kosong';
             }
@@ -1106,12 +1158,7 @@ class PostController extends Controller implements HasMiddleware
             $data['category_id'] = $newCat->id;
         }
 
-        $post->update($data);
-        Cache::forget(get_current_host() . ':' . $post->type);
-        Cache::forget(get_current_host() . ':' . $post->id);
-        $this->recache(get_post_type(), $post->tenant_id);
-
-        return back()->with('success', $module->title . ' Berhasil diperbarui');
+        return $data;
     }
 
     /** Mengganti nama atau menghapus posisi menu buatan sendiri. Posisi dari template tidak bisa diubah di sini. */
@@ -1217,9 +1264,9 @@ class PostController extends Controller implements HasMiddleware
     }
 
     /** Saringan daftar konten. Dipakai tabel dan tindakan massal, supaya yang diproses sama dengan yang terlihat. */
-    private function saringDaftar($kueri, Request $req, ?string $status = null)
+    private function saringDaftar($kueri, Request $req, ?string $status = null, ?object $modul = null)
     {
-        $modul = current_module();
+        $modul ??= current_module();
         foreach (['parent_id', 'category_id', 'user_id'] as $kolom) {
             if ($req->filled($kolom)) {
                 $kueri->where($kolom, $req->input($kolom));
@@ -1481,12 +1528,13 @@ class PostController extends Controller implements HasMiddleware
         $boleh = fn($aksi) => $pengguna->isAdmin() || !$pengguna->hasRole($current_module->name, $aksi, true);
         $bolehUbah = $boleh('update') && Route::has($current_module->name . '.edit');
         $bolehHapus = $boleh('delete') && Route::has($current_module->name . '.destroyer');
+        $bolehLihat = ($boleh('show') || $boleh('update')) && Route::has($current_module->name . '.show');
         $aman = fn($teks) => e(strip_tags((string) utf8_clean($teks)), false);
         $waktu = fn($tanggal, $oleh) => $tanggal
             ? '<span class="pos-waktu" title="' . $tanggal->locale('id')->translatedFormat('l, j F Y, H:i') . '">' . ($tanggal->gt(now()->subWeek()) ? $tanggal->locale('id')->diffForHumans() : $tanggal->locale('id')->translatedFormat('j M Y')) . '</span>' . ($oleh ? '<span class="tnt-redup d-block">' . $aman($oleh) . '</span>' : '')
             : '<span class="tnt-redup">–</span>';
 
-        $dt->addColumn('title', function ($row) use ($current_module, $maindomain, $aman, $bolehUbah) {
+        $dt->addColumn('title', function ($row) use ($current_module, $maindomain, $aman, $bolehUbah, $bolehLihat) {
             $judul = trim($aman($row->title)) ?: '<i class="tnt-redup">Tanpa judul</i>';
             $html = '<div class="pos-judul">';
             if (!empty($row->password)) {
@@ -1495,7 +1543,7 @@ class PostController extends Controller implements HasMiddleware
             if (in_array((string) $row->pinned, ['Y', '1'], true)) {
                 $html .= '<i class="fa fa-thumb-tack pos-sematan" title="Disematkan"></i> ';
             }
-            $html .= $bolehUbah && !$row->trashed() ? '<a wire:navigate href="' . route($row->type . '.edit', $row->id) . '">' . $judul . '</a></div>' : $judul . '</div>';
+            $html .= ($bolehUbah || $bolehLihat) && !$row->trashed() ? '<a wire:navigate href="' . route($row->type . ($bolehUbah ? '.edit' : '.show'), $row->id) . '">' . $judul . '</a></div>' : $judul . '</div>';
 
             $ket = [];
             if ($current_module->form->category && $row->category) {
@@ -1796,9 +1844,8 @@ class PostController extends Controller implements HasMiddleware
                 . $titles .
                 '</a>';
         });
-        $hasPrintLayout = !empty(is_array($current_module->datatable ?? null) ? ($current_module->datatable['print_layout'] ?? null) : ($current_module->datatable->print_layout ?? null));
-        $bolehCetak = $hasPrintLayout && $this->canPrintDetail($pengguna, $current_module->name);
-        $dt->addColumn('action', function ($row) use ($current_module, $bolehUbah, $bolehHapus, $bolehCetak, $pengguna) {
+        $bolehCetak = $bolehLihat && !DemoMode::aktif() && Route::has($current_module->name . '.print_detail');
+        $dt->addColumn('action', function ($row) use ($current_module, $bolehUbah, $bolehHapus, $bolehCetak, $bolehLihat, $pengguna) {
             $tombol = fn($judul, $ikon, $atribut, $kelas = '') => '<a class="pos-aksi ' . $kelas . '" title="' . $judul . '" aria-label="' . $judul . '" ' . $atribut . '><i class="fa ' . $ikon . '"></i></a>';
             $html = '';
             if ($row->trashed()) {
@@ -1806,11 +1853,14 @@ class PostController extends Controller implements HasMiddleware
                     $html .= $tombol('Pulihkan', 'fa-undo', 'href="' . route($row->type . '.restore', $row->id) . '" data-pulihkan');
                 }
             } else {
+                if ($bolehLihat) {
+                    $html .= $tombol(PostPreview::punyaHalaman($current_module) ? 'Pratinjau' : 'Lihat', 'fa-eye', 'wire:navigate href="' . route($row->type . '.show', $row->id) . '"');
+                }
                 if ($current_module->web->detail && $row->status == 'publish') {
                     $html .= $tombol('Lihat di website', 'fa-external-link', 'href="' . e($row->link) . '" target="_blank" rel="noopener"');
                 }
                 if ($bolehCetak) {
-                    $html .= $tombol('Cetak', 'fa-print', 'href="' . (Route::has($row->type . '.print_detail') ? route($row->type . '.print_detail', $row->id) : route('post.print_detail', $row->id)) . '" target="_blank"');
+                    $html .= $tombol('Cetak', 'fa-print', 'role="button" tabindex="0" data-cetak-satu="' . route($row->type . '.print_detail', $row->id) . '" data-nama="' . e(Str::limit(strip_tags((string) $row->title), 120)) . '"', 'pos-aksi--lebar');
                 }
                 if ($bolehUbah) {
                     $html .= $tombol('Edit', 'fa-pencil', 'wire:navigate href="' . route($row->type . '.edit', $row->id) . '"');
@@ -1820,7 +1870,10 @@ class PostController extends Controller implements HasMiddleware
                 $html .= $tombol($row->trashed() ? 'Hapus permanen' : 'Hapus', 'fa-trash-o', 'role="button" tabindex="0" data-hapus="' . route($row->type . '.destroyer', $row->id) . '" data-nama="' . e(Str::limit(strip_tags((string) $row->title), 80)) . '"' . ($row->trashed() ? ' data-permanen' : ''), 'bahaya');
             }
 
-            return '<div class="pos-deret">' . $html . '</div>';
+            // Di layar HP tombolnya diringkas menjadi satu menu; satu tombol saja tidak perlu menu
+            $menu = substr_count($html, 'class="pos-aksi ') > 1;
+
+            return '<div class="pos-deret' . ($menu ? ' pos-deret--menu' : '') . '">' . $html . ($menu ? '<button type="button" class="pos-lagi" aria-haspopup="dialog" aria-label="Tindakan untuk ' . e(Str::limit(strip_tags((string) $row->title), 80) ?: 'data tanpa judul') . '" data-nama="' . e(Str::limit(strip_tags((string) $row->title), 120)) . '"><i class="fa fa-ellipsis-v" aria-hidden="true"></i></button>' : '') . '</div>';
         });
         $dt->addColumn('checkbox', fn($row) => $bolehHapus || $bolehUbah
             ? '<input type="checkbox" name="id[]" value="' . $row->id . '" class="dt-checkbox" data-keadaan="' . ($row->trashed() ? 'sampah' : ($row->status == 'publish' ? 'publish' : 'draft')) . '"' . (strlen((string) $row->title) < 5 ? ' data-tanpa-judul' : '') . ' aria-label="Pilih ' . e(Str::limit(strip_tags((string) $row->title), 60)) . '">' : '');
@@ -1975,9 +2028,16 @@ class PostController extends Controller implements HasMiddleware
             return response()->json(['message' => $kurang . '.'], 422);
         }
 
+        $calon = (clone $post)->fill(['status' => $request->status]);
+        if ($larangan = ContentGuard::cegah($calon)) {
+            return response()->json(['message' => $larangan], 422);
+        }
         $post->status = $request->status;
         $post->save();
         $this->recache($post->type, $post->tenant_id);
+        if ($pesan = ContentGuard::pesanTahan($post)) {
+            return response()->json(['message' => $pesan], 422);
+        }
         return response()->json(['success' => true]);
     }
 
@@ -2134,6 +2194,9 @@ class PostController extends Controller implements HasMiddleware
             'count' => count($val)
         ]);
     }
+    /** Jumlah konten yang tidak jadi terbit pada tindakan massal ini. */
+    private int $ditahan = 0;
+
     protected function processBulkActionItems($baseQuery, string $action): array
     {
         $posts = (clone $baseQuery)->get(['id', 'title', 'status', 'deleted_at']);
@@ -2149,8 +2212,13 @@ class PostController extends Controller implements HasMiddleware
                     }
                 }
                 break;
-            case 'draft':
             case 'publish':
+                $tahan = ContentGuard::ditahan((clone $baseQuery)->get());
+                $this->ditahan = count($tahan);
+                (clone $baseQuery)->whereIn('id', $tahan)->update(['status' => 'draft', 'deleted_at' => null]);
+                $baseQuery->whereNotIn('id', $tahan)->update(['status' => 'publish', 'deleted_at' => null]);
+                break;
+            case 'draft':
                 $baseQuery->update(['status' => $action, 'deleted_at' => null]);
                 break;
         }
@@ -2200,11 +2268,12 @@ class PostController extends Controller implements HasMiddleware
                     'success' => true,
                     'processed' => count($titles),
                     'titles' => $titles,
+                    'ditahan' => $this->ditahan,
                 ], 200);
             }
 
             $this->recache($postType);
-            return response()->json(['message' => 'Success'], 200);
+            return response()->json(['message' => 'Success', 'ditahan' => $this->ditahan], 200);
         }
 
         return response()->json(['message' => 'No files selected.'], 400);
@@ -2224,7 +2293,8 @@ class PostController extends Controller implements HasMiddleware
         if ($scope === 'filtered') {
             return $this->saringDaftar($query->withTenant()->whereIn('status', ['publish', 'draft']), $request, $forcedStatus);
         }
-        $this->saringWebsite($query, $request);
+        // "Semua" berarti semua yang terlihat di daftar, jadi jumlahnya sama dengan angka di tab
+        $this->saringWebsite($query->withTenant()->whereIn('status', ['publish', 'draft']), $request);
         if ($forcedStatus === 'sampah') {
             $query->onlyTrashed();
         }
@@ -2249,6 +2319,10 @@ class PostController extends Controller implements HasMiddleware
         \Illuminate\Support\Facades\DB::disableQueryLog();
 
         $action = $request->input('action');
+        // Data yang masuk setelah jumlahnya dihitung tidak ikut diproses
+        if ($request->filled('sampai')) {
+            $targetQuery->where('id', '<=', (int) $request->input('sampai'));
+        }
 
         if ($action === 'init') {
             $total = (clone $targetQuery)->count();
@@ -2261,29 +2335,37 @@ class PostController extends Controller implements HasMiddleware
 
         if ($action === 'batch') {
             $batchSize = max(1, min(200, (int) $request->input('batch_size', $defaultBatchSize)));
+            // Berjalan dari ID terakhir, supaya data yang gagal diproses tidak diulang terus
+            $targetQuery->where('id', '>', (int) $request->input('sesudah'));
             $posts = (clone $targetQuery)->orderBy('id')->limit($batchSize)->get();
             $processed = 0;
+            $gagal = 0;
             $titles = [];
 
             foreach ($posts as $post) {
+                if (rescue(fn() => $itemHandler($post), false) === false) {
+                    $gagal++;
+                    continue;
+                }
                 $titles[] = $post->title ?: ('#' . $post->id);
-                $itemHandler($post);
                 $processed++;
             }
 
-            $remaining = (clone $targetQuery)->count();
+            $remaining = $posts->isEmpty() ? 0 : (clone $targetQuery)->where('id', '>', $posts->last()->id)->count();
 
             return response()->json([
                 'success' => true,
                 'processed' => $processed,
                 'remaining' => $remaining,
-                'has_more' => $remaining > 0 && $processed > 0,
+                'gagal' => $gagal,
+                'terakhir' => $posts->last()?->id,
+                'has_more' => $remaining > 0,
                 'titles' => $titles,
             ]);
         }
 
         if ($action === 'finish') {
-            $this->recache($postType);
+            $this->recache($postType, is_numeric($request->tenant_id) ? (int) $request->tenant_id : null);
             return response()->json([
                 'success' => true,
                 'message' => 'Cache modul diperbarui.',
@@ -2317,13 +2399,17 @@ class PostController extends Controller implements HasMiddleware
         $deleteType = $request->input('delete_type', 'trash'); // 'trash' atau 'permanent'
         $scope = $request->input('scope', 'all'); // 'all' atau 'filtered'
 
+        if ($request->input('action') === 'hitung') {
+            return $this->hitungMassal($request, $postType);
+        }
+
         $targetQuery = $this->buildMassActionQuery($request, $postType, $scope);
         if ($deleteType !== 'permanent') {
             $targetQuery->whereNull('deleted_at');
         }
 
         $batchSize = $deleteType === 'permanent' ? 20 : 40;
-        $actionText = $deleteType === 'permanent' ? 'secara permanen' : 'ke kotak sampah';
+        $actionText = $deleteType === 'permanent' ? 'secara permanen' : 'ke Sampah';
 
         return $this->handleBatchPostOperation(
             $request,
@@ -2331,14 +2417,25 @@ class PostController extends Controller implements HasMiddleware
             $targetQuery,
             $batchSize,
             function ($post) use ($deleteType) {
-                if ($deleteType === 'permanent') {
-                    $post->forceDelete();
-                } else {
-                    $post->delete();
-                }
+                return ($deleteType === 'permanent' ? $post->forceDelete() : $post->delete()) !== false;
             },
             fn($total) => "Berhasil menghapus {$total} data {$actionText}."
         );
+    }
+
+    /** Jumlah data yang akan terkena, ditampilkan di dialog sebelum pengguna menyetujui. */
+    private function hitungMassal(Request $request, string $postType)
+    {
+        $semua = fn() => $this->buildMassActionQuery($request, $postType, 'all');
+        $tampil = fn() => $this->buildMassActionQuery($request, $postType, 'filtered');
+
+        return response()->json([
+            'success' => true,
+            'aktif' => $semua()->whereNull('deleted_at')->count(),
+            'sampah' => $semua()->whereNotNull('deleted_at')->count(),
+            'tampil' => $tampil()->count(),
+            'sampai' => (int) $semua()->max('id'),
+        ]);
     }
 
     public function restoreAll(Request $request)
@@ -2346,6 +2443,10 @@ class PostController extends Controller implements HasMiddleware
         $postType = get_post_type();
         if ($request->user()->hasRole($postType, 'delete')) {
             return response()->json(['message' => 'Akses terbatas.'], 403);
+        }
+
+        if ($request->input('action') === 'hitung') {
+            return $this->hitungMassal($request, $postType);
         }
 
         $scope = $request->input('scope', 'all'); // 'all' atau 'filtered'
@@ -2365,9 +2466,10 @@ class PostController extends Controller implements HasMiddleware
                 if ($restoreStatus !== 'keep') {
                     $post->status = $restoreStatus;
                 }
-                $post->restore();
+
+                return $post->restore() !== false;
             },
-            fn($total) => "Berhasil memulihkan {$total} data dari kotak sampah."
+            fn($total) => "Berhasil memulihkan {$total} data dari Sampah."
         );
     }
 

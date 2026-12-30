@@ -52,6 +52,18 @@
     .pos-waktu, .pos-angka { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .pos-deret { display: flex; gap: 4px; justify-content: flex-end; }
     .pos-aksi { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; color: #475569 !important; font-size: 15px; cursor: pointer; text-decoration: none !important; }
+    .pos-lagi { display: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: #334155; font-size: 18px; }
+    .pos-lagi:active, .pos-lagi[aria-expanded=true] { background: #e2e8f0; } .pos-lagi:focus-visible { outline: 2px solid var(--tnt-utama); outline-offset: -2px; }
+    .pos-menu { width: 100%; max-width: 560px; max-height: 80vh; margin: auto auto 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); overflow: auto; border: 0; border-radius: 16px 16px 0 0; background: #fff; color: #0f172a; box-shadow: 0 -12px 40px rgba(15, 23, 42, .25); animation: pos-naik .16s ease-out; }
+    .pos-menu:focus { outline: none; }
+    .pos-menu::backdrop { background: rgba(15, 23, 42, .5); }
+    .pos-menu h2 { display: -webkit-box; margin: 6px 12px 8px; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .pos-menu button { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 10px 12px; border: 0; border-radius: 10px; background: none; color: inherit; font-size: 15px; text-align: left; }
+    .pos-menu button i { width: 22px; color: #475569; font-size: 16px; text-align: center; }
+    .pos-menu button:active, .pos-menu button:hover { background: #f1f5f9; } .pos-menu button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+    .pos-menu .bahaya, .pos-menu .bahaya i { color: #b42318; } .pos-menu .pos-menu-batal { justify-content: center; margin-top: 6px; border-radius: 0 0 10px 10px; border-top: 1px solid #e2e8f0; font-weight: 600; }
+    @keyframes pos-naik { from { transform: translateY(24px); opacity: 0; } }
+    @media (prefers-reduced-motion: reduce) { .pos-menu { animation: none; } }
     .pos-aksi:hover { background: #e2e8f0; color: #0f172a !important; }
     .pos-aksi.bahaya:hover { background: #fdebe9; color: #a92019 !important; }
     .pos .page-item.active .page-link { background: var(--tnt-utama); border-color: var(--tnt-utama); color: #fff; }
@@ -77,6 +89,9 @@
         .pos-saklar b { display: none; }
         .pos-deret { gap: 0; }
         .pos-deret .pos-aksi[target=_blank] { display: none; }
+        .pos-deret--menu .pos-aksi { display: none; }
+        .pos-deret--menu .pos-lagi { display: inline-flex; margin: -6px -4px; }
+        .pos-tabel thead th:last-child { width: 44px !important; }
         .pos-tabel .pos-aksi { width: 32px; }
         .pos-judul { min-width: 130px; }
         .pos .tnt-kaki { justify-content: center; }

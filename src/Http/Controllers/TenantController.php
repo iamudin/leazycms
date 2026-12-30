@@ -20,7 +20,6 @@ use Leazycms\Web\Models\User;
 use Leazycms\Web\Services\TenantRemover;
 use Leazycms\Web\Support\DemoMode;
 use Leazycms\Web\Support\SiteCategory;
-use Leazycms\Web\Support\SiteOption;
 
 class TenantController extends Controller implements HasMiddleware
 {
@@ -932,17 +931,6 @@ class TenantController extends Controller implements HasMiddleware
         rewrite_env($envData);
 
         return response()->json(['status' => 'success', 'message' => 'Konfigurasi cPanel API berhasil disimpan!']);
-    }
-
-    /** Sakelar fitur parkir domain untuk semua tenant. Bawaannya menyala. */
-    public function izinDomain(Request $request)
-    {
-        $nyala = $request->validate(['nyala' => 'required|boolean'])['nyala'];
-        SiteOption::tulis('allow_parking_domain', $nyala ? '1' : '0');
-
-        return response()->json(['success' => $nyala
-            ? 'Fitur parkir domain dinyalakan. Izinnya tampil di formulir setiap tenant.'
-            : 'Fitur parkir domain dimatikan. Domain yang sudah terpasang tetap berjalan.']);
     }
 
     public function brandConfigForm(Request $request)

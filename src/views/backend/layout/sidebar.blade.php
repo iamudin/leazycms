@@ -467,9 +467,10 @@
                                 PLUGIN</span>
                         </li>
 
+                        {{-- Halaman tambahan dibuka tanpa muat ulang hanya bila add_route-nya memakai 'spa' => true --}}
                         @foreach ($standaloneMenus as $cs)
                             <li title="{{ $cs['title'] }}">
-                                <a class="app-menu__item {{ active_item($cs['path']) }}" href="{{ admin_url($cs['path']) }}"><i
+                                <a @if (!empty($cs['spa'])) wire:navigate @endif class="app-menu__item {{ active_item($cs['path']) }}" href="{{ admin_url($cs['path']) }}"><i
                                         class="app-menu__icon fa {{ $cs['icon'] }} "></i>
                                     <span class="app-menu__label">{{ str($cs['title'])->title()->limit(20) }}</span></a>
                             </li>
@@ -495,7 +496,7 @@
                                     <li class="treeview-header-title">{{ str(str_replace('-', ' ', $pluginName))->title()->limit(20) }}</li>
                                     @foreach ($menus as $cs)
                                         <li>
-                                            <a class="treeview-item {{ active_item($cs['path']) }}" href="{{ admin_url($cs['path']) }}"><i
+                                            <a @if (!empty($cs['spa'])) wire:navigate @endif class="treeview-item {{ active_item($cs['path']) }}" href="{{ admin_url($cs['path']) }}"><i
                                                     class="icon fa {{ $cs['icon'] }}"></i> {{ str($cs['title'])->limit(20) }}</a>
                                         </li>
                                     @endforeach
@@ -585,6 +586,12 @@
                         <a wire:navigate class="app-menu__item {{ active_item(['logs']) }}" href="{{ route('panel.logs') }}"><i
                                 class="app-menu__icon fa fa-history "></i>
                             <span class="app-menu__label">Logs</span></a>
+                    </li>
+                    @php $perluDilihat = \Leazycms\Web\Support\ContentGuard::jumlahPerluDilihat(); @endphp
+                    <li title="Pemeriksaan Konten">
+                        <a wire:navigate class="app-menu__item {{ active_item(['pemeriksaan-konten']) }}" href="{{ route('konten') }}"><i
+                                class="app-menu__icon fa fa-shield "></i>
+                            <span class="app-menu__label">Pemeriksaan Konten</span>@if($perluDilihat)<span class="badge badge-pill badge-warning ml-1">{{ $perluDilihat > 99 ? '99+' : $perluDilihat }}</span>@endif</a>
                     </li>
                     <li>
                         <a wire:navigate
