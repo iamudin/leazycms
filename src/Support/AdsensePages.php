@@ -219,7 +219,7 @@ class AdsensePages
     /** Tautan ke halaman yang belum ditautkan oleh template atau menunya. Google dan pengunjung harus bisa menemukannya. */
     public static function pasang(string $html, Response $balasan): string
     {
-        if ($balasan->getStatusCode() !== 200 || str_contains($html, 'error-code') || !Adsense::punyaSendiri() || !Adsense::setelan()['id'] || !self::tautanAktif()) {
+        if ($balasan->getStatusCode() !== 200 || str_contains($html, 'error-code') || !Adsense::boleh() || !Adsense::setelan()['id'] || !self::tautanAktif()) {
             return $html;
         }
         $tautan = Cache::remember(self::kunciSimpanan(config('modules.multisite_enabled') ? (int) tenant()->id : null), 600, fn () => array_values(array_map(

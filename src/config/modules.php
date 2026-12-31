@@ -1628,7 +1628,8 @@ return [
     'custom_controllers' => array(),
     'sidebar' => array(),
     'multisite_enabled' => env('MULTISITE_ENABLED', false),
-    // Menu Google AdSense dan Pesanan Iklan. Bila mati, tersembunyi di domain utama, website tunggal, dan semua tenant.
+    // Menu Google AdSense dan Pesanan Iklan. Bila mati, tersembunyi di domain utama, website tunggal, dan semua tenant,
+    // dan AdSense yang sudah aktif di database ikut berhenti.
     'ads_tools' => filter_var(env('ADS_TOOLS', false), FILTER_VALIDATE_BOOLEAN),
     'view_stats' => null,
     'static_menu_profile' => array(),
