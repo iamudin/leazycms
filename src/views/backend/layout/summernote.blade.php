@@ -131,32 +131,6 @@
         </div>
     </div>
 </div>
-<div class="modal fade aiModal" id="aiModal" tabindex="-1" role="dialog" aria-labelledby="aiModalLabel"
-    aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-
-            <div class="modal-header">
-                <h5 class="modal-title" id="aiModalLabel">Generate Artikel dengan AI</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-
-            <div class="modal-body">
-                <textarea id="aiPrompt" class="form-control" rows="4"
-                    placeholder="Masukkan perintah artikel..."></textarea>
-            </div>
-
-            <div class="modal-footer">
-
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Tutup</button>
-                <button type="button" id="btnGenerateAI" data-dismiss="modal" class="btn btn-primary">Generate</button>
-            </div>
-
-        </div>
-    </div>
-</div>
 <!-- Table Style Modal -->
 <div class="modal fade" id="tableStyleModal" tabindex="-1" role="dialog">
     <div class="modal-dialog" role="document">
@@ -259,9 +233,7 @@
     </div>
 </div>
 @include('cms::backend.layout.summernote-cari')
-@push('scripts')
-    <script src="https://js.puter.com/v2/"></script>
-@endpush
+@include('cms::backend.layout.summernote-ai')
 <script type="text/javascript">
     function sanitizeVideoIframe($node) {
         if (!$node) return $node;
@@ -1150,72 +1122,13 @@
             }
         });
 
-        let firstRequest = true;
-
         function aiButton(context) {
-            var ui = $.summernote.ui;
-            return ui.button({
-                contents: '<i class="note-icon-magic"></i> AI Generate',
-                tooltip: 'Generate Artikel dengan AI',
-                click: function () {
-                    $('#btnGenerateAI').removeAttr('disabled');
-                    $('#btnGenerateAI').text('Generate');
-                    var myModal = new bootstrap.Modal(document.getElementById('aiModal'));
-                    myModal.show();
-                }
+            return $.summernote.ui.button({
+                contents: '<i class="fa fa-magic" aria-hidden="true"></i> Tulis dengan AI',
+                tooltip: 'Buat atau perbaiki tulisan dengan AI',
+                click: function () { if (window.bukaAi) window.bukaAi(); }
             }).render();
         }
-        $('#btnGenerateAI').on('click', async function () {
-            let prompt = $('#aiPrompt').val().trim();
-            if (!prompt) {
-                kabari("Masukkan prompt terlebih dahulu!", 'warning');
-                return;
-            } else {
-                $('#btnGenerateAI').attr('disabled', true);
-                $('#btnGenerateAI').text('Generating...');
-            }
-
-            let current = $('#editor').summernote('code');
-
-            if (!firstRequest) {
-                current += "<br><br>";
-                $('#editor').summernote('code', current);
-            }
-            firstRequest = false;
-
-            const resp = await puter.ai.chat(prompt, {
-                model: 'gpt-4o-mini',
-                stream: true
-            });
-
-            let carry = "";
-            for await (const part of resp) {
-                if (part?.text) {
-                    carry += part.text;
-                    if ((carry.match(/\*\*/g) || []).length % 2 === 0) {
-                        let processed = carry
-                            .replaceAll('\n', '<br>')
-                            .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
-                        current += processed;
-                        $('#editor').summernote('code', current);
-                        carry = "";
-                    }
-                }
-            }
-
-            if (carry) {
-                let processed = carry
-                    .replaceAll('\n', '<br>')
-                    .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>');
-                current += processed;
-                $('#editor').summernote('code', current);
-                updateSummernoteCounter();
-            }
-            $('#aiModal').hide();
-            $('.modal-backdrop').hide();
-            
-            updateSummernoteCounter();
-        });
 
         let defaultPlaceholder = 'Tuliskan keterangan tentang {{ current_module()->datatable->data_title }} disini...';
         let initialTitle = $('[name="title"]').val();
