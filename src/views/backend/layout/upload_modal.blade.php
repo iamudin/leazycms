@@ -748,7 +748,18 @@
             $('#globalMediaModal').modal('show');
         });
 
+        /* Pemilih untuk skrip lain: pilihMedia({ jenis: ['jpg'], terpilih: fn(alamat), tutup: fn() }) */
+        window.pilihMedia = function (opsi) {
+            currentTextInput = currentFileInput = currentFileWrapper = null;
+            window.currentSummernoteObj = null;
+            penerimaMedia = opsi;
+            if (opsi.jenis) $('#globalMediaModal').data('allowedExts', opsi.jenis); else $('#globalMediaModal').removeData('allowedExts');
+            siapkanPustaka();
+            $('#globalMediaModal').modal('show');
+        };
+
         window.gmediaLoaded = false;
+        let penerimaMedia = null;
         let currentMediaPage = 1;
 
         const gmGambar = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'svg', 'ico'];
@@ -1340,7 +1351,12 @@
             let selectedVal = $('#global-library-select').val();
             if (!selectedVal) return;
 
-            if (currentFileInput && currentFileWrapper) {
+            if (penerimaMedia) {
+                let ext = String(selectedVal).split('.').pop().toLowerCase();
+                if (penerimaMedia.jenis && !penerimaMedia.jenis.includes(ext)) return kabari('Pilih berkas ' + penerimaMedia.jenis.map(e => e.toUpperCase()).join(', '), 'warning');
+                penerimaMedia.terpilih('/media/' + selectedVal);
+                $('#globalMediaModal').modal('hide');
+            } else if (currentFileInput && currentFileWrapper) {
                 let fieldName = currentFileInput.attr('name') || currentFileInput.data('name');
                 if (!fieldName) return;
 
@@ -1466,7 +1482,11 @@
             }
         });
 
-        $('#globalMediaModal').on('hidden.bs.modal', function () {
+        $('#globalMediaModal').on('hidden.bs.modal', function (e) {
+            if (e.target !== this) return;
+            let penerima = penerimaMedia;
+            penerimaMedia = null;
+            if (penerima && penerima.tutup) penerima.tutup();
             window.currentSummernoteObj = null;
             $('#global-library-select').val('');
             $('.media-grid-item').removeClass('selected-media');

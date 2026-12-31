@@ -70,29 +70,6 @@
 @endif
 <input type="file" id="replaceImageInput" accept="image/*" style="display:none;">
 <input type="file" id="fileUploadInput" style="display:none;" accept="{{ allow_mime() }}">
-<div class="modal fade" id="editImageModal" tabindex="-1">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5>Edit Gambar</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-
-            <div class="modal-body">
-                <input type="text" id="edit-image-url" class="form-control mb-2" placeholder="URL">
-                <input type="text" id="edit-image-alt" class="form-control mb-2" placeholder="ALT">
-                <input type="text" id="edit-image-caption" class="form-control" placeholder="Caption">
-            </div>
-
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Batal</button>
-                <button class="btn btn-primary" type="button" id="btnSaveImageEdit">Simpan</button>
-            </div>
-        </div>
-    </div>
-</div>
 <div class="modal fade" id="embedModal" tabindex="-1" role="dialog" aria-labelledby="embedModalLabel"
     aria-hidden="true">
     <div class="modal-dialog" role="document">
@@ -234,6 +211,7 @@
 </div>
 @include('cms::backend.layout.summernote-cari')
 @include('cms::backend.layout.summernote-ai')
+@include('cms::backend.layout.summernote-gambar')
 <script type="text/javascript">
     function sanitizeVideoIframe($node) {
         if (!$node) return $node;
@@ -1699,7 +1677,7 @@
                 image: [
                     ['image', ['resizeFull', 'resizeHalf', 'resizeQuarter', 'resizeNone']],
                     ['float', ['floatLeft', 'floatRight', 'floatNone']],
-                    ['custom', ['editImage']],
+                    ['custom', ['gantiGambar', 'editImage']],
                     ['remove', ['removeMedia']],
                 ],
                 link: [
@@ -1895,31 +1873,18 @@
                     }).render();
                 },
 
+                gantiGambar: function () {
+                    return $.summernote.ui.button({
+                        contents: '<i class="fa fa-exchange" aria-hidden="true"></i> Ganti',
+                        tooltip: 'Ganti dengan gambar lain',
+                        click: function () { window.gantiGambar(currentImage && currentImage[0]); }
+                    }).render();
+                },
                 editImage: function () {
-                    var ui = $.summernote.ui;
-
-                    return ui.button({
-                        contents: '<i class="fa fa-edit"></i>',
-                        tooltip: 'Edit Image',
-
-                        click: function () {
-
-                            if (!currentImage || !currentImage.length) {
-                                kabari('Klik gambar dulu', 'warning');
-                                return;
-                            }
-
-                            let src = currentImage.attr('src') || '';
-                            let alt = currentImage.attr('alt') || '';
-                            let caption = currentImage.closest('figure').find(
-                                'figcaption').text().trim();
-
-                            $('#edit-image-url').val(src);
-                            $('#edit-image-alt').val(alt);
-                            $('#edit-image-caption').val(caption);
-
-                            $('#editImageModal').modal('show');
-                        }
+                    return $.summernote.ui.button({
+                        contents: '<i class="fa fa-edit" aria-hidden="true"></i> Edit',
+                        tooltip: 'Ubah gambar dan keterangannya',
+                        click: function () { window.editGambar(currentImage && currentImage[0]); }
                     }).render();
                 }
             },
@@ -1945,80 +1910,6 @@
 
         $(document).on('input keyup change paste', '.note-editable, .note-codable', function () {
             updateSummernoteCounter();
-        });
-
-        $('#btnSaveImageEdit').on('click', function () {
-            if (!currentImage || !currentImage.length) return;
-
-            let url = $('#edit-image-url').val().trim();
-            let alt = $('#edit-image-alt').val().trim();
-            let caption = $('#edit-image-caption').val().trim();
-
-            if (url) currentImage.attr('src', url);
-            currentImage.attr('alt', alt);
-
-            let figure = currentImage.closest('figure');
-
-            if (figure.length) {
-                let cap = figure.children('figcaption');
-                if (caption) {
-                    if (cap.length) {
-                        cap.html(`<small>${caption}</small>`);
-                    } else {
-                        figure.append(`<figcaption style="font-style: italic; color: #666;"><small>${caption}</small></figcaption>`);
-                    }
-                } else {
-                    if (cap.length) {
-                        cap.remove();
-                    }
-                    if (currentImage.parent().is('figure')) {
-                        currentImage.unwrap();
-                    }
-                }
-            } else if (caption) {
-                let $fig = $('<figure style="text-align: center; margin: 10px 0;"></figure>');
-                let $cap = $(`<figcaption style="font-style: italic; color: #666;"><small>${caption}</small></figcaption>`);
-
-                currentImage.css({ 'max-width': '100%', 'height': 'auto' });
-
-                let $parentP = currentImage.parent('p');
-                if ($parentP.length && $parentP.text().trim() === '' && $parentP.children().length === 1) {
-                    $parentP.replaceWith($fig);
-                    $fig.append(currentImage);
-                    $fig.append($cap);
-                } else {
-                    currentImage.wrap($fig);
-                    currentImage.after($cap);
-                }
-
-                if (!$fig.next().length) {
-                    $fig.after('<p><br></p>');
-                }
-            }
-
-            updateSummernoteCounter();
-
-            $('#editImageModal').modal('hide');
-
-            try {
-                var modalEl = document.getElementById('editImageModal');
-                if (window.bootstrap && bootstrap.Modal && typeof bootstrap.Modal.getInstance === 'function') {
-                    var modalInstance = bootstrap.Modal.getInstance(modalEl);
-                    if (modalInstance) {
-                        modalInstance.hide();
-                    }
-                }
-            } catch(e) {}
-
-            setTimeout(function() {
-                if ($('#editImageModal').is(':visible')) {
-                    $('#editImageModal').removeClass('show').hide();
-                }
-                if (!$('.modal.show').length) {
-                    $('body').removeClass('modal-open').css({ 'overflow': '', 'padding-right': '' });
-                    $('.modal-backdrop').remove();
-                }
-            }, 200);
         });
 
         /* Save Table Style Modal */
