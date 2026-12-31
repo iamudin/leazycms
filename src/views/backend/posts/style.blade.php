@@ -83,7 +83,9 @@
     .pos .dataTables_info, .pos .dataTables_length, .pos .dataTables_paginate { float: none; margin: 0; padding: 0 !important; color: var(--tnt-redup); font-size: 13px; }
     .pos .dataTables_length label { margin: 0; }
     .pos .dataTables_length select { width: auto; min-height: 34px; margin: 0 4px; border: 1px solid #cbd5e1; border-radius: 8px; }
-    .pos .dataTables_processing { z-index: 5; top: 120px; width: auto; margin: 0; padding: 10px 18px; transform: translateX(-50%); border: 1px solid var(--tnt-garis); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
+    /* Harus lebih kuat dari aturan bawaan DataTables. Pada daftar panjang tetap di bagian yang terlihat. */
+    .pos div.dataTables_wrapper { position: relative; }
+    .pos div.dataTables_wrapper div.dataTables_processing { z-index: 5; top: min(50%, 26vh); left: 50%; width: max-content; height: auto; margin: 0; padding: 10px 18px; transform: translate(-50%, -50%); border: 1px solid var(--tnt-garis); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(15, 23, 42, .12); }
     @media (max-width: 767px) {
         .pos-tabel tbody td, .pos-tabel thead th { padding: 11px 8px !important; }
         .pos-saklar b { display: none; }

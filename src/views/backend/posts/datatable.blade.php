@@ -120,7 +120,7 @@ window.addEventListener('DOMContentLoaded', function () {
         },
         dom: 'rt<"tnt-kaki"<li>p>',
         language: {
-            processing: 'Memuat…',
+            processing: '<i class="fa fa-spinner fa-spin" aria-hidden="true" style="margin-right:8px"></i>Memuat…',
             lengthMenu: 'Tampilkan _MENU_',
             info: '_START_–_END_ dari _TOTAL_',
             infoEmpty: 'Tidak ada data',
