@@ -12,6 +12,7 @@
     .bkp-kabar > i { font-size: 19px; }
     .bkp-perintah { display: block; padding: 11px 13px; border-radius: 8px; background: #0f172a; color: #e2e8f0; font-size: 12.5px; overflow-wrap: anywhere; user-select: all; }
     .bkp-kunci { display: block; margin: 12px 0; padding: 13px; border: 1px dashed #94a3b8; border-radius: 8px; color: #0f172a; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; user-select: all; }
+    @media (min-width: 768px) { #bkp .tnt-tabel th, #bkp .tnt-tabel td { padding-left: 10px; padding-right: 10px; } #bkp .tnt-tabel th:first-child, #bkp .tnt-tabel td:first-child { padding-left: 20px; } }
     .bkp-daftar { margin: 0; padding-left: 18px; } .bkp-daftar li { margin-bottom: 8px; }
 </style>
 @endpush
@@ -43,7 +44,7 @@
         <div class="bkp-kabar gawat"><i class="fa fa-exclamation-circle" aria-hidden="true"></i><p><b>{{ ($keadaan['proses'] ?? '') === 'pulih' ? 'Pemulihan gagal.' : 'Backup terakhir gagal.' }}</b> {{ $keadaan['pesan'] ?? '' }}</p></div>
     @endif
     @if($keadaan['status'] === 'selesai' && ($keadaan['proses'] ?? '') === 'pulih')
-        <div class="bkp-kabar bkp-kabar--baik"><i class="fa fa-check-circle" aria-hidden="true"></i><p><b>{{ $keadaan['sasaran'] ?? 'Website' }} sudah dipulihkan {{ \Carbon\Carbon::createFromTimestamp($keadaan['selesai'])->locale('id')->diffForHumans() }}.</b> {{ implode(' ', $keadaan['catatan'] ?? []) }} @if($keadaan['pengaman'] ?? true)Keadaan sebelumnya ada di daftar dengan tanda "Sebelum pemulihan".@endif</p></div>
+        <div class="bkp-kabar bkp-kabar--baik"><i class="fa fa-check-circle" aria-hidden="true"></i><p><b>{{ $keadaan['sasaran'] ?? 'Website' }} {{ !empty($keadaan['dari']) ? 'sekarang berisi ' . $keadaan['dari'] . ', dipasang' : 'sudah dipulihkan' }} {{ \Carbon\Carbon::createFromTimestamp($keadaan['selesai'])->locale('id')->diffForHumans() }}.</b> {{ implode(' ', $keadaan['catatan'] ?? []) }} @if($keadaan['pengaman'] ?? true)Keadaan sebelumnya ada di daftar dengan tanda "Sebelum pemulihan".@endif</p></div>
     @endif
     @if(!$tenant && $terlambat && $terakhir)
         <div class="bkp-kabar gawat"><i class="fa fa-exclamation-circle" aria-hidden="true"></i><p><b>Sudah lebih dari 2 hari tanpa backup.</b> {{ $atur['otomatis'] ? 'Backup otomatis aktif tetapi tidak berjalan. Periksa cron di bawah.' : 'Aktifkan backup otomatis atau buat sekarang.' }}</p></div>
@@ -63,7 +64,7 @@
                 <tbody>
                 @foreach($berkas as $b)
                     <tr>
-                        <td><div class="tnt-nama">{{ $b['waktu']->locale('id')->translatedFormat('j F Y, H:i') }}</div><span class="tnt-redup">{{ ['otomatis' => 'Otomatis', 'manual' => 'Manual', 'pengaman' => 'Sebelum pemulihan', 'hapus' => 'Sebelum dihapus', 'mandiri' => 'Dibuat tenant'][$b['jenis'] ?? ''] ?? '' }}@if(config('modules.multisite_enabled')){{ $b['jenis'] ? ', ' : '' }}{{ $b['domain'] ?? 'semua website' }}@endif</span></td>
+                        <td><div class="tnt-nama">{{ $b['waktu']->locale('id')->translatedFormat('j F Y, H:i') }}</div><span class="tnt-redup">{{ ['otomatis' => 'Otomatis', 'manual' => 'Manual', 'pengaman' => 'Sebelum pemulihan', 'hapus' => 'Sebelum dihapus', 'mandiri' => 'Dibuat tenant', 'pindah' => 'Untuk pindah'][$b['jenis'] ?? ''] ?? '' }}@if(config('modules.multisite_enabled')){{ $b['jenis'] ? ', ' : '' }}{{ $b['domain'] ?? 'semua website' }}@endif</span></td>
                         <td data-label="Isi"><div>@isset($b['media']){{ number_format($b['baris'], 0, ',', '.') }} data, {{ number_format($b['media'], 0, ',', '.') }} media @else &ndash; @endisset</div></td>
                         <td data-label="Ukuran"><div>{{ $ukuran($b['ukuran']) }}@if(($b['bertahap'] ?? null) === false)<div class="tnt-redup">Satu file lengkap</div>@elseif(!empty($b['media_baru']))<div class="tnt-redup">{{ number_format($b['media_baru'], 0, ',', '.') }} media baru</div>@endif</div></td>
                         <td data-label="Hasil"><div>
@@ -73,6 +74,7 @@
                         </div></td>
                         <td data-label="Google Drive"><div>@if($b['drive'] === true)<span class="tnt-cap tnt-cap--active">Terkirim</span>@elseif($b['drive'] === false)<span class="tnt-cap tnt-cap--inactive">Gagal terkirim</span>@else<span class="tnt-redup">Tidak dikirim</span>@endif</div></td>
                         <td class="aksi"><div class="tnt-aksi">
+                            @if(!empty($b['kunci_sendiri']))<button type="button" class="tnt-tombol tnt-tombol--ikon" data-kunci="{{ $b['nama'] }}" aria-label="Lihat kunci file {{ $b['waktu']->format('d-m-Y H:i') }}" title="Lihat kunci file ini"><i class="fa fa-key" aria-hidden="true"></i></button>@endif
                             <button type="button" class="tnt-tombol" data-pulih="{{ $b['nama'] }}" data-waktu="{{ $b['waktu']->locale('id')->translatedFormat('j F Y, H:i') }}" @disabled($berjalan)>Pulihkan</button>
                             <a class="tnt-tombol tnt-tombol--ikon" href="{{ route('backup.unduh', $b['nama']) }}" data-no-spa download @if($b['bertahap'] ?? false) data-tanpa-media="1" @endif aria-label="Unduh backup {{ $b['waktu']->format('d-m-Y H:i') }}" title="Unduh"><i class="fa fa-download" aria-hidden="true"></i></a>
                             <button type="button" class="tnt-tombol tnt-tombol--ikon" data-hapus="{{ route('backup.hapus', $b['nama']) }}" aria-label="Hapus backup {{ $b['waktu']->format('d-m-Y H:i') }}"><i class="fa fa-trash" aria-hidden="true"></i></button>
@@ -101,12 +103,29 @@
                     <div class="tnt-izin" role="radiogroup" aria-label="Cara menyimpan media">
                         <label class="tnt-pilih"><input type="radio" name="satu_file" value="0" checked><span><b>Bertahap</b><span class="tnt-redup">Hanya media baru yang disalin. Lebih cepat, hemat ruang, dan bisa dilanjutkan bila terputus.</span></span></label>
                         <label class="tnt-pilih"><input type="radio" name="satu_file" value="1"><span><b>Satu file lengkap</b><span class="tnt-redup">Semua media masuk ke satu file, untuk diunduh atau pindah server.</span></span></label>
+                        @if($tenant)<label class="tnt-pilih"><input type="radio" name="satu_file" value="pindah"><span><b>Untuk pindah ke website sendiri</b><span class="tnt-redup">Data, media, dan templatenya masuk ke satu file dengan kunci sendiri, untuk dipasang di CMS yang terpisah. Data langganan dan pengaturan server tidak ikut.</span></span></label>@endif
                     </div>
                 </div>
                 <div class="modal-footer"><button type="button" class="tnt-tombol" data-dismiss="modal">Batal</button><button type="submit" class="tnt-tombol tnt-tombol--utama">Buat backup</button></div>
             </form>
         </div>
     </div>
+
+    @if(collect($berkas)->contains(fn ($b) => !empty($b['kunci_sendiri'])))
+    <div class="modal fade" id="bkp-kunci-file" tabindex="-1" role="dialog" aria-labelledby="bkp-kunci-judul">
+        <div class="modal-dialog" role="document">
+            <form class="modal-content" id="bkp-kunci-isi" autocomplete="off">
+                <div class="modal-header"><h5 class="modal-title" id="bkp-kunci-judul">Kunci file ini</h5><button type="button" class="close" data-dismiss="modal" aria-label="Tutup"><span aria-hidden="true">&times;</span></button></div>
+                <div class="modal-body">
+                    <p>Kunci ini hanya membuka file tersebut, jadi boleh diberikan ke pemilik website bersama filenya. Kirim lewat jalur yang berbeda.</p>
+                    <div class="tnt-kolom mb-0" id="bkp-kunci-tanya"><label for="bkp-sandi3">Password akun Anda</label><input class="tnt-isian" id="bkp-sandi3" type="password" autocomplete="current-password" required></div>
+                    <code class="bkp-kunci" id="bkp-kunci-teks" hidden></code>
+                </div>
+                <div class="modal-footer"><button type="button" class="tnt-tombol" data-dismiss="modal">Tutup</button><button type="submit" class="tnt-tombol tnt-tombol--utama" id="bkp-kunci-lihat">Tampilkan</button></div>
+            </form>
+        </div>
+    </div>
+    @endif
 
     <div class="modal fade" id="bkp-modal" tabindex="-1" role="dialog" aria-labelledby="bkp-judul">
         <div class="modal-dialog" role="document">
@@ -125,8 +144,8 @@
                         <p id="bkp-ringkas"></p>
                         <ul class="bkp-daftar" id="bkp-ingat"></ul>
                         <div class="tnt-izin mb-3">
-                            <label class="tnt-pilih"><input type="checkbox" name="media" value="1" checked><span><b>Pulihkan media</b><span class="tnt-redup">Gambar dan file yang hilang atau berubah.</span></span></label>
-                            <label class="tnt-pilih" id="bkp-kode"><input type="checkbox" name="kode" value="1"><span><b id="bkp-kode-nama">Pulihkan template dan plugin</b><span class="tnt-redup">Perubahan template setelah backup akan ditimpa.</span></span></label>
+                            <label class="tnt-pilih" id="bkp-media"><input type="checkbox" name="media" value="1" checked><span><b>Pulihkan media</b><span class="tnt-redup">Gambar dan file yang hilang atau berubah.</span></span></label>
+                            <label class="tnt-pilih" id="bkp-kode"><input type="checkbox" name="kode" value="1"><span><b id="bkp-kode-nama">Pulihkan template dan plugin</b><span class="tnt-redup" id="bkp-kode-ket">Perubahan template setelah backup akan ditimpa.</span></span></label>
                         </div>
                         <p id="bkp-akibat"></p>
                         <div class="tnt-kolom"><label for="bkp-domain" id="bkp-ketik"></label><input class="tnt-isian" id="bkp-domain" name="domain" type="text" autocapitalize="none" spellcheck="false" required></div>
@@ -196,6 +215,11 @@
                 <ul class="bkp-daftar">
                     <li>Simpan juga file <code>.env</code> secara terpisah. File itu sengaja tidak ikut di backup, tetapi dibutuhkan untuk membuka media yang dienkripsi.</li>
                     <li>Pindah server: buat backup <b>Satu file lengkap</b>, pasang CMS di server baru, unggah filenya di halaman ini, lalu tekan Pulihkan dan masukkan kuncinya.</li>
+                    @if(config('modules.multisite_enabled'))
+                        <li>Memindahkan satu tenant ke CMS yang terpisah: di menu Tenant, buka backup tenant itu, buat backup <b>Untuk pindah ke website sendiri</b>, lalu unggah file itu di menu Backup CMS tujuan dan tekan Pulihkan.</li>
+                    @else
+                        <li>Menerima satu tenant dari CMS multisite: di sana buat backup <b>Untuk pindah ke website sendiri</b>, unggah filenya di halaman ini, lalu tekan Pulihkan dan masukkan kunci file itu. Isi website ini diganti dengan isi tenant tersebut.</li>
+                    @endif
                     <li>File juga bisa dibuka sendiri dengan 7-Zip atau Keka memakai kunci di atas. Isinya <code>database.sql</code> dan <code>kode.zip</code>, ditambah <code>media</code> pada satu file lengkap.</li>
                     <li>Kode khusus di folder app, routes, dan config tidak ditimpa otomatis. Ambil dari <code>kode.zip</code> bila perlu.</li>
                 </ul>
@@ -260,7 +284,8 @@ document.addEventListener('DOMContentLoaded', function () {
         if (el('bkp-mulai').disabled) return;
         el('bkp-mulai').disabled = true;
         $('#bkp-buat').modal('hide');
-        mulai('{{ route('backup.jalankan') }}', { tenant: tetap, satu_file: this.querySelector(':checked').value });
+        var cara = this.querySelector(':checked').value;
+        mulai('{{ route('backup.jalankan') }}', { tenant: tetap, satu_file: cara === '0' ? 0 : 1, untuk: cara === 'pindah' ? 'pindah' : '' });
     });
     if (el('bkp-drive-isi')) el('bkp-drive-isi').addEventListener('submit', function (e) {
         e.preventDefault();
@@ -304,8 +329,14 @@ document.addEventListener('DOMContentLoaded', function () {
             var angka = function (n) { return Number(n).toLocaleString('id-ID'); };
             el('bkp-ringkas').textContent = r.data === null ? 'Hanya data ' + r.domain + ' yang diambil dari backup penuh ini.' : 'Berisi ' + angka(r.data) + ' data dan ' + angka(r.media) + ' media dari ' + r.host + '.';
             el('bkp-ketik').textContent = 'Ketik ' + r.domain;
-            el('bkp-kode-nama').textContent = r.tenant ? 'Pulihkan template khusus tenant ini' : 'Pulihkan template dan plugin';
-            el('bkp-akibat').textContent = r.tenant
+            el('bkp-media').hidden = r.pindahan;
+            el('bkp-kode-nama').textContent = r.pindahan ? 'Timpa template ' + r.tema : (r.tenant ? 'Pulihkan template khusus tenant ini' : 'Pulihkan template dan plugin');
+            el('bkp-kode-ket').textContent = r.pindahan ? 'Template ini sudah ada di sini. Tanpa dicentang, yang sudah ada dipakai.' : 'Perubahan template setelah backup akan ditimpa.';
+            el('bkp-lanjut').textContent = r.pindahan ? 'Ganti isi website' : 'Pulihkan';
+            if (r.pindahan) el('bkp-judul').textContent = 'Jadikan ' + r.host + ' isi website ini';
+            el('bkp-akibat').textContent = r.pindahan
+                ? 'Website ini akan berisi data ' + r.host + ', dan alamat lamanya di dalam artikel diganti menjadi ' + r.domain + '. Admin dan pengguna website itu masuk dengan username dan password mereka. Akun Anda tetap bisa dipakai. Keadaan sekarang disimpan dulu, dan dikembalikan otomatis bila gagal. Website masuk mode perbaikan sebentar.'
+                : r.tenant
                 ? 'Data ' + r.domain + ' yang dibuat setelah backup ini akan hilang. Website lain tidak terpengaruh. Langganan, pembayaran, status, domain, password akun, dan statistik pengunjung tetap seperti sekarang. Keadaan sekarang disimpan dulu, dan dikembalikan otomatis bila pemulihan gagal.'
                 : 'Semua data yang dibuat setelah backup ini akan hilang. Keadaan sekarang disimpan dulu, dan dikembalikan otomatis bila pemulihan gagal. Website masuk mode perbaikan sebentar.';
             el('bkp-ingat').innerHTML = '';
@@ -314,8 +345,9 @@ document.addEventListener('DOMContentLoaded', function () {
             el('bkp-rincian').hidden = false;
             el('bkp-lanjut').disabled = false;
         }).fail(function (x) {
-            el('bkp-memuat').textContent = pesan(x);
-            el('bkp-minta-kunci').hidden = !/kunci/i.test(pesan(x));
+            var perlu = /kunci/i.test(pesan(x));
+            el('bkp-memuat').textContent = perlu && !kunci ? 'File ini perlu kuncinya sebelum bisa dibuka.' : pesan(x);
+            el('bkp-minta-kunci').hidden = !perlu;
         });
     };
     akar.querySelectorAll('[data-pulih]').forEach(function (b) {
@@ -328,6 +360,7 @@ document.addEventListener('DOMContentLoaded', function () {
             el('bkp-pulih').reset();
             el('bkp-minta-kunci').hidden = true;
             el('bkp-judul').textContent = 'Pulihkan backup ' + b.dataset.waktu;
+            el('bkp-lanjut').textContent = 'Pulihkan';
             $('#bkp-modal').modal('show');
             periksa();
         });
@@ -389,6 +422,27 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         info.textContent = 'Mengunggah 0%';
         kirimPotong(0, 0);
+    });
+
+    var fileKunci = '';
+    akar.querySelectorAll('[data-kunci]').forEach(function (b) {
+        b.addEventListener('click', function () {
+            fileKunci = b.dataset.kunci;
+            el('bkp-kunci-isi').reset();
+            el('bkp-kunci-teks').textContent = '';
+            el('bkp-kunci-teks').hidden = true;
+            el('bkp-kunci-tanya').hidden = el('bkp-kunci-lihat').hidden = false;
+            $('#bkp-kunci-file').modal('show');
+        });
+    });
+    if (el('bkp-kunci-isi')) el('bkp-kunci-isi').addEventListener('submit', function (e) {
+        e.preventDefault();
+        kirim('{{ route('backup.kunci') }}', { aksi: 'lihat', nama: fileKunci, password: el('bkp-sandi3').value }).done(function (r) {
+            el('bkp-kunci-teks').textContent = r.kunci;
+            el('bkp-kunci-teks').hidden = false;
+            el('bkp-kunci-tanya').hidden = el('bkp-kunci-lihat').hidden = true;
+            el('bkp-sandi3').value = '';
+        }).fail(function (x) { notif(pesan(x), 'danger'); });
     });
 
     el('bkp-mulai').addEventListener('click', function () {

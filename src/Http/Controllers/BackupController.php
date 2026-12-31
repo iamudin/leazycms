@@ -80,7 +80,8 @@ class BackupController extends Controller implements HasMiddleware
     public function jalankan(Request $request, FullBackupService $service)
     {
         $tenant = $this->tenant($request);
-        $jenis = $tenant && $request->input('untuk') === 'hapus' ? 'hapus' : 'manual';
+        $untuk = $request->input('untuk');
+        $jenis = $tenant && in_array($untuk, ['hapus', 'pindah'], true) ? $untuk : 'manual';
         if ($this->store->sedangBerjalan()) {
             return response()->json(['message' => 'Backup masih berjalan.'], 409);
         }
@@ -95,7 +96,7 @@ class BackupController extends Controller implements HasMiddleware
     {
         $data = $request->validate(['nama' => ['required', 'string'], 'kunci' => ['nullable', 'string', 'max:60'], 'tenant' => ['nullable', 'integer', 'min:2']]);
         try {
-            return response()->json($this->pulih->periksa($data['nama'], $data['kunci'] ?? null, $this->nomor($data)));
+            return response()->json($this->pulih->periksa($data['nama'], $data['kunci'] ?? null, $this->nomor($data), $request->getSchemeAndHttpHost()));
         } catch (Throwable $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -116,7 +117,7 @@ class BackupController extends Controller implements HasMiddleware
             return response()->json(['message' => 'Proses lain masih berjalan.'], 409);
         }
         try {
-            $r = $this->pulih->periksa($data['nama'], $data['kunci'] ?? null, $this->nomor($data));
+            $r = $this->pulih->periksa($data['nama'], $data['kunci'] ?? null, $this->nomor($data), $alamat = $request->getSchemeAndHttpHost());
         } catch (Throwable $e) {
             return response()->json(['message' => $e->getMessage()], 422);
         }
@@ -129,8 +130,8 @@ class BackupController extends Controller implements HasMiddleware
         }
         $this->store->ubahKeadaan(['status' => 'berjalan', 'proses' => 'pulih', 'tenant' => $r['tenant'], 'sasaran' => $r['tenant'] ? $r['domain'] : null, 'tahap' => 'Memeriksa backup', 'persen' => 0, 'mulai' => time(), 'pesan' => null, 'catatan' => []]);
         $id = $request->user()->id;
-        $pilihan = ['media' => $request->boolean('media'), 'kode' => $request->boolean('kode')];
-        FullBackupService::nanti(fn () => $this->pulih->jalankan($data['nama'], $data['kunci'] ?? null, $pilihan, $id, $r['tenant']));
+        $pilihan = ['media' => $r['pindahan'] || $request->boolean('media'), 'kode' => $request->boolean('kode')];
+        FullBackupService::nanti(fn () => $this->pulih->jalankan($data['nama'], $data['kunci'] ?? null, $pilihan, $id, $r['tenant'], $alamat));
 
         return response()->json(['message' => 'Pemulihan dimulai.']);
     }
@@ -286,7 +287,8 @@ class BackupController extends Controller implements HasMiddleware
 
     public function kunci(Request $request)
     {
-        $aksi = $request->validate(['aksi' => ['required', 'in:lihat,disimpan,baru']])['aksi'];
+        $data = $request->validate(['aksi' => ['required', 'in:lihat,disimpan,baru'], 'nama' => ['nullable', 'string']]);
+        $aksi = $data['aksi'];
         if ($aksi === 'disimpan') {
             $this->store->simpanPengaturan(['kunci_disimpan' => true]);
 
@@ -294,6 +296,16 @@ class BackupController extends Controller implements HasMiddleware
         }
         if (!Hash::check((string) $request->input('password'), $request->user()->password)) {
             return response()->json(['message' => 'Password salah.'], 422);
+        }
+        if (isset($data['nama'])) {
+            // Kunci satu file pindahan; kunci bersama tidak pernah ditampilkan di sini
+            try {
+                $kunci = $this->store->kunciBerkas($data['nama']);
+            } catch (Throwable $e) {
+                return response()->json(['message' => $e->getMessage()], 422);
+            }
+
+            return $kunci ? response()->json(['kunci' => $kunci]) : response()->json(['message' => 'File ini memakai kunci backup biasa.'], 422);
         }
         try {
             return response()->json(['kunci' => $this->store->kunci()]);

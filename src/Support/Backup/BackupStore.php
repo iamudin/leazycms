@@ -66,10 +66,36 @@ class BackupStore
         }
     }
 
-    public function kunciBaru(): string
+    /** Kunci backup pindahan; berkasnya diserahkan ke orang lain, jadi tidak memakai kunci bersama. Null untuk berkas lain. */
+    public function kunciBerkas(string $nama): ?string
+    {
+        $tersimpan = $this->baca('riwayat.json')[$nama]['kunci_sendiri'] ?? null;
+        if (!$tersimpan) {
+            return null;
+        }
+        try {
+            return Crypt::decryptString($tersimpan);
+        } catch (\Throwable) {
+            throw new RuntimeException('Kunci file ini tidak bisa dibaca karena APP_KEY berubah. Masukkan kuncinya.');
+        }
+    }
+
+    /** Dibuat sebelum media bernama dan berukuran sama ditimpa, jadi memulihkannya harus membandingkan isi. */
+    public function teliti(string $nama): bool
+    {
+        return (bool) ($this->baca('riwayat.json')[$nama]['teliti'] ?? false);
+    }
+
+    public static function kunciAcak(): string
     {
         $huruf = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        $kunci = implode('-', array_map(fn () => implode('', array_map(fn () => $huruf[random_int(0, 31)], range(1, 5))), range(1, 6)));
+
+        return implode('-', array_map(fn () => implode('', array_map(fn () => $huruf[random_int(0, 31)], range(1, 5))), range(1, 6)));
+    }
+
+    public function kunciBaru(): string
+    {
+        $kunci = self::kunciAcak();
         $this->simpanPengaturan(['kunci' => Crypt::encryptString($kunci), 'kunci_disimpan' => false]);
 
         return $kunci;

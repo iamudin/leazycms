@@ -16,7 +16,8 @@ class RunBackupCommand extends Command
     protected $signature = 'cms:backup:run
         {--otomatis : Hanya berjalan bila backup otomatis aktif dan sudah waktunya}
         {--tenant= : Hanya satu tenant, ditulis domain atau nomornya}
-        {--satu-file : Masukkan semua media ke file backup, untuk dipindah ke server lain}';
+        {--satu-file : Masukkan semua media ke file backup, untuk dipindah ke server lain}
+        {--pindah : Siapkan tenant itu untuk menjadi website sendiri (single site), dengan kunci terpisah}';
 
     protected $description = 'Buat backup terenkripsi, penuh atau satu tenant; yang penuh dikirim ke Google Drive bila terhubung';
 
@@ -37,7 +38,11 @@ class RunBackupCommand extends Command
         try {
             $tenant = $this->option('tenant');
             $id = $tenant ? (Tenant::where('domain', $tenant)->orWhere('id', ctype_digit($tenant) ? $tenant : 0)->value('id') ?? throw new \RuntimeException('Tenant tidak ditemukan.')) : null;
-            $hasil = $service->jalankan($otomatis ? 'otomatis' : 'manual', $id, (bool) $this->option('satu-file'));
+            $pindah = (bool) $this->option('pindah');
+            if ($pindah && !$id) {
+                throw new \RuntimeException('Tulis juga tenant yang dipindah, misalnya --tenant=domain.');
+            }
+            $hasil = $service->jalankan($pindah ? 'pindah' : ($otomatis ? 'otomatis' : 'manual'), $id, (bool) $this->option('satu-file'));
         } catch (Throwable $e) {
             $this->error('Backup gagal: ' . $e->getMessage());
             if ($otomatis) {
@@ -47,6 +52,9 @@ class RunBackupCommand extends Command
             return self::FAILURE;
         }
         $this->info('Backup selesai: ' . $hasil['nama']);
+        if ($pindah) {
+            $this->line('Kunci file ini: ' . $store->kunciBerkas($hasil['nama']));
+        }
         foreach ($hasil['catatan'] as $catatan) {
             $this->warn($catatan);
         }

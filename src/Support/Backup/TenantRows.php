@@ -16,15 +16,15 @@ use RuntimeException;
 class TenantRows
 {
     /** Catatan milik platform. Tidak pernah ikut mundur saat tenant dipulihkan. */
-    private const TABEL_PLATFORM = '/payment|invoice|billing|subscription|audit|^analytics_|^one_time_tokens$|^content_reviews$|^banner_orders$/i';
+    protected const TABEL_PLATFORM = '/payment|invoice|billing|subscription|audit|^analytics_|^one_time_tokens$|^content_reviews$|^banner_orders$/i';
 
-    private const OPSI_PLATFORM = '/^(parked_domain|custom_domain|voucher_|applied_voucher|reg_|register_|wb_|limit_|unlimited_|storage_upgrade|disk_space|_pulih)|payment|billing|expired|expires|licen[sc]e|lisensi|_package$/i';
+    protected const OPSI_PLATFORM = '/^(parked_domain|custom_domain|voucher_|applied_voucher|reg_|register_|wb_|limit_|unlimited_|storage_upgrade|disk_space|_pulih)|payment|billing|expired|expires|licen[sc]e|lisensi|_package$/i';
 
-    private const TANDA = '_pulih_tanda';
+    protected const TANDA = '_pulih_tanda';
 
-    private ?array $kolom = null;
+    protected ?array $kolom = null;
 
-    private array $relasi = [];
+    protected array $relasi = [];
 
     private ?array $aturan = null;
 
@@ -300,6 +300,12 @@ class TenantRows
         }
     }
 
+    /** @return array<int,string> opsi yang tidak boleh diubah tenant */
+    protected static function opsiTerkunci(): array
+    {
+        return array_merge(config('modules.disallow_option_keys', []), function_exists('disallow_option_key') ? (array) disallow_option_key() : []);
+    }
+
     /** Status, domain, kuota, modul, dan plugin diatur platform, jadi yang sekarang dipertahankan. */
     private function salinTenant(string $bayangan, int $id, bool $ada, bool $temaAda): void
     {
@@ -320,13 +326,13 @@ class TenantRows
         if (!$kini) {
             return $tetap;
         }
-        $platform = array_merge(config('modules.disallow_option_keys', []), function_exists('disallow_option_key') ? (array) disallow_option_key() : []);
+        $platform = self::opsiTerkunci();
         $semua = array_unique(array_merge($kini, $this->pdo()->query("SELECT a.name FROM {$this->kutip($bayangan)} a WHERE {$syarat[1]}")->fetchAll(PDO::FETCH_COLUMN)));
 
         return array_values(array_unique(array_merge($tetap, array_filter($semua, fn ($n) => in_array($n, $platform, true) || preg_match(self::OPSI_PLATFORM, (string) $n)))));
     }
 
-    private function pastikanTransaksi(array $tabel): void
+    protected function pastikanTransaksi(array $tabel): void
     {
         $bukan = $this->pdo()->query("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND ENGINE <> 'InnoDB' AND TABLE_NAME IN ({$this->daftar(['tenants', ...$tabel])})")->fetchAll(PDO::FETCH_COLUMN);
         if ($bukan) {
@@ -409,7 +415,7 @@ class TenantRows
 
     // ── Bentuk basis data ──
 
-    private function bacaBentuk(): void
+    protected function bacaBentuk(): void
     {
         $this->kolom = [];
         foreach ($this->sql->tabel() as $tabel) {
@@ -421,7 +427,7 @@ class TenantRows
     }
 
     /** @return array<string,array{kosong:bool,turunan:bool}> */
-    private function kolomDari(string $tabel): array
+    protected function kolomDari(string $tabel): array
     {
         $hasil = [];
         foreach ($this->pdo()->query('SHOW COLUMNS FROM ' . $this->kutip($tabel))->fetchAll(PDO::FETCH_ASSOC) as $k) {
@@ -431,17 +437,17 @@ class TenantRows
         return $hasil;
     }
 
-    private function daftar(array $isi): string
+    protected function daftar(array $isi): string
     {
         return $isi ? implode(', ', array_map(fn ($i) => $this->pdo()->quote((string) $i), $isi)) : 'NULL';
     }
 
-    private function pdo(): PDO
+    protected function pdo(): PDO
     {
         return $this->sql->pdo();
     }
 
-    private function kutip(string $nama): string
+    protected function kutip(string $nama): string
     {
         return '`' . str_replace('`', '``', $nama) . '`';
     }

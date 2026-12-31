@@ -34,7 +34,7 @@ class RestoreBackupCommand extends Command
             if ($r['henti']) {
                 throw new \RuntimeException($r['henti']);
             }
-            if (!$this->option('force') && !$this->confirm('Ganti ' . ($r['tenant'] ? "data {$r['domain']}" : 'seluruh data') . ' sekarang dengan isi backup ini?')) {
+            if (!$this->option('force') && !$this->confirm('Ganti ' . ($r['tenant'] ? "data {$r['domain']}" : ($r['pindahan'] ? "seluruh isi {$r['domain']}" : 'seluruh data')) . ' sekarang dengan isi backup ini?')) {
                 return self::SUCCESS;
             }
             $hasil = $service->jalankan($nama, $kunci, ['media' => !$this->option('tanpa-media'), 'kode' => (bool) $this->option('template')], null, $r['tenant']);

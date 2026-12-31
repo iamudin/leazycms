@@ -11,9 +11,11 @@ use Illuminate\Support\Facades\Storage;
 use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Support\Backup\BackupStore;
 use Leazycms\Web\Support\Backup\MediaPool;
+use Leazycms\Web\Support\Backup\SingleSiteRows;
 use Leazycms\Web\Support\Backup\SqlDumper;
 use Leazycms\Web\Support\Backup\SqlRestorer;
 use Leazycms\Web\Support\Backup\TenantRows;
+use Leazycms\Web\Support\CmsVersion;
 use RuntimeException;
 use Throwable;
 use ZipArchive;
@@ -43,16 +45,31 @@ class RestoreService
     /** @var array<string,string> disk asal => disk yang dipakai */
     private array $disk = [];
 
+    /** Isi website lain sedang dipasang di sini, jadi penyimpanan dan file yang kebetulan bernama sama tidak bisa dianggap miliknya. */
+    private bool $pindahan = false;
+
+    /** Ukuran yang sama belum tentu berarti isinya sama; bandingkan isinya juga. */
+    private bool $teliti = false;
+
+    private bool $tertukar = false;
+
     public function __construct(private BackupStore $store, private FullBackupService $backup, private SqlRestorer $sql)
     {
         $this->kolam = new MediaPool($store);
     }
 
     /** Ringkasan untuk ditampilkan sebelum memulihkan. Tidak mengubah apa pun. */
-    public function periksa(string $nama, ?string $kunci = null, ?int $tenant = null): array
+    public function periksa(string $nama, ?string $kunci = null, ?int $tenant = null, ?string $alamat = null): array
     {
         [$zip, $m] = $this->buka($nama, $this->kunciUntuk($nama, $kunci));
         $zip->close();
+        if ($this->dariTenant($m)) {
+            try {
+                return $this->periksaPindahan($nama, $m, $this->alamat($alamat));
+            } finally {
+                $this->sql->tutup();
+            }
+        }
         $khusus = $m['format'] === self::TENANT;
         $tenant = $khusus ? $m['tenant']['id'] : $tenant;
         $peringatan = [];
@@ -80,7 +97,7 @@ class RestoreService
         if ($m['media']['tidak_tersalin'] && (!$tenant || $khusus)) {
             $peringatan[] = count($m['media']['tidak_tersalin']) . ' file media memang tidak ada di backup ini.';
         }
-        if ($luput = count(array_filter($m['media']['isi'] ?? [], fn ($i) => !$this->kolam->ada(...$i)))) {
+        if ($luput = $this->mediaLuput($m)) {
             $peringatan[] = app(GoogleDriveService::class)->terhubung()
                 ? "{$luput} file media backup ini tidak ada di server dan akan diambil dari Google Drive."
                 : "{$luput} file media backup ini tidak ada di server. Salin dulu folder storage/app/leazycms-backup/media dari server asalnya, atau lanjutkan tanpa file itu.";
@@ -91,17 +108,84 @@ class RestoreService
         return [
             'nama' => $nama, 'dibuat' => $m['dibuat'], 'host' => $khusus ? $m['tenant']['domain'] : $m['host'], 'data' => $hitung ? array_sum($m['basis_data']['baris']) : null, 'media' => $hitung ? $m['media']['tersalin'] : null,
             'kode' => $m['kode'], 'peringatan' => $peringatan, 'henti' => $henti, 'domain' => $domain, 'tenant' => $tenant, 'khusus' => $khusus,
-            'pilihan' => $khusus ? [] : array_values(array_filter($m['tenant'] ?? [], fn ($t) => $t['id'] != 1)),
+            'pindahan' => false, 'pilihan' => $khusus ? [] : array_values(array_filter($m['tenant'] ?? [], fn ($t) => $t['id'] != 1)),
         ];
+    }
+
+    private function mediaLuput(array $m): int
+    {
+        return count(array_filter($m['media']['isi'] ?? [], fn ($i) => !$this->kolam->ada(...$i)));
+    }
+
+    /** Backup satu tenant di CMS single site: tenant itu dijadikan isi website ini. */
+    private function dariTenant(array $m): bool
+    {
+        return $m['format'] === self::TENANT && !config('modules.multisite_enabled');
+    }
+
+    private function alamat(?string $alamat): string
+    {
+        $alamat = rtrim($alamat ?: (string) config('app.url'), '/');
+
+        return parse_url($alamat, PHP_URL_HOST) ? $alamat : 'http://' . $this->store->host();
+    }
+
+    private function periksaPindahan(string $nama, array $m, string $alamat): array
+    {
+        $baris = $this->barisPindahan();
+        $host = strtolower((string) parse_url($alamat, PHP_URL_HOST));
+        $isi = $m['basis_data']['baris'];
+        $peringatan = [];
+        $tema = $m['tenant']['theme'];
+        $temaAda = $this->temaAda($tema);
+        if (!$henti = $baris->halanganPindah()) {
+            $kini = implode(', ', array_map(fn ($n, $apa) => number_format($n, 0, ',', '.') . " {$apa}", $baris->isiKini(), array_keys($baris->isiKini())));
+            $peringatan[] = "Semua isi {$host} yang sekarang ({$kini}) dihapus dan diganti.";
+            foreach ($baris->ikutHilang($baris->tabelMasuk(array_keys($isi))) as $tabel => $n) {
+                $peringatan[] = "{$n} data di tabel {$tabel} bergantung pada isi yang sekarang, jadi ikut terhapus.";
+            }
+            if ($tanpa = $baris->tanpaTempat($isi)) {
+                $peringatan[] = 'Data ini tidak ikut karena pluginnya belum terpasang di sini: ' . implode(', ', array_keys($tanpa)) . '. Pasang dulu pluginnya bila datanya diperlukan.';
+            }
+            if (!empty($m['cms']) && ($versi = CmsVersion::current()) && version_compare($m['cms'], $versi, '>')) {
+                $peringatan[] = "Backup dibuat dengan CMS versi {$m['cms']}, sedangkan di sini {$versi}. Sebaiknya perbarui CMS ini dulu.";
+            }
+            if (config('modules.template')) {
+                $peringatan[] = 'Template website ini dikunci lewat TEMPLATE_PATH di .env. Hapus baris itu supaya template dari backup terpakai.';
+            } elseif ($tema && !$temaAda && !$m['kode']) {
+                $peringatan[] = "Template {$tema} tidak ada di sini maupun di dalam file, jadi tampilan yang sekarang dipertahankan.";
+            }
+            if ($m['media']['tidak_tersalin']) {
+                $peringatan[] = count($m['media']['tidak_tersalin']) . ' file media memang tidak ada di backup ini.';
+            }
+            if ($luput = $this->mediaLuput($m)) {
+                $peringatan[] = "{$luput} file media tidak ada di dalam file ini. Di website asalnya, buat backup dengan pilihan \"Untuk pindah ke website sendiri\" supaya medianya ikut.";
+            }
+        }
+
+        return [
+            'nama' => $nama, 'dibuat' => $m['dibuat'], 'host' => $m['tenant']['domain'], 'data' => array_sum($isi), 'media' => $m['media']['tersalin'],
+            // Template yang belum ada selalu dipasang, jadi yang ditanyakan hanya menimpa yang sudah ada
+            'kode' => $m['kode'] && $temaAda, 'peringatan' => $peringatan, 'henti' => $henti, 'domain' => $host, 'tenant' => null, 'khusus' => true,
+            'pindahan' => true, 'tema' => $tema, 'pilihan' => [],
+        ];
+    }
+
+    private function temaAda(?string $tema): bool
+    {
+        return $tema && preg_match('/^[\w.-]*\w$/', $tema) && glob(base_path("resources/views/template/{$tema}/*.blade.php"));
     }
 
     private function jenisBerbeda(array $m): ?string
     {
-        if ($m['multisite'] === (bool) config('modules.multisite_enabled')) {
+        if ($m['multisite'] === (bool) config('modules.multisite_enabled') || $this->dariTenant($m)) {
             return null;
         }
+        if ($m['multisite']) {
+            return 'Backup ini berisi semua website dari CMS multisite. Untuk memindahkan satu tenant ke sini, buka halaman backup tenant itu dan buat backup "Untuk pindah ke website sendiri".';
+        }
 
-        return 'Backup ini dari CMS ' . ($m['multisite'] ? 'multisite' : 'single site') . ', sedangkan CMS ini ' . ($m['multisite'] ? 'single site' : 'multisite') . '.';
+        return 'Backup ini dari CMS single site, sedangkan CMS ini multisite.';
     }
 
     /** @return array{0:?string,1:string,2:array<int,string>} [penghalang, domain untuk konfirmasi, peringatan] */
@@ -139,24 +223,36 @@ class RestoreService
     /**
      * @param  array{media?:bool,kode?:bool}  $pilihan
      * @param  int|null  $tenant  pulihkan satu tenant ini saja dari backup penuh; backup tenant selalu untuk tenant pemiliknya
+     * @param  string|null  $alamat  alamat website ini, dipakai menggantikan domain tenant yang dipindah ke sini
      * @return array{catatan:array<int,string>,pengaman:?string}
      */
-    public function jalankan(string $nama, ?string $kunci = null, array $pilihan = [], ?int $pengguna = null, ?int $tenant = null): array
+    public function jalankan(string $nama, ?string $kunci = null, array $pilihan = [], ?int $pengguna = null, ?int $tenant = null, ?string $alamat = null): array
     {
         $this->bereskan();
         $giliran = $this->store->ambilGiliran() ?? throw new RuntimeException('Proses backup atau pemulihan lain masih berjalan.');
         $this->catatan = $this->disk = $this->takAda = [];
+        $this->pindahan = $this->tertukar = false;
         $tmp = $this->store->dir() . '/pemulihan';
         try {
-            $this->store->ubahKeadaan(['status' => 'berjalan', 'proses' => 'pulih', 'tenant' => $tenant, 'sasaran' => null, 'pengaman' => null, 'nama' => $nama, 'tahap' => 'Memeriksa backup', 'persen' => 1, 'mulai' => time(), 'selesai' => null, 'pesan' => null, 'catatan' => []]);
+            $this->store->ubahKeadaan(['status' => 'berjalan', 'proses' => 'pulih', 'tenant' => $tenant, 'sasaran' => null, 'dari' => null, 'pengaman' => null, 'nama' => $nama, 'tahap' => 'Memeriksa backup', 'persen' => 1, 'mulai' => time(), 'selesai' => null, 'pesan' => null, 'catatan' => []]);
             [$zip, $m] = $this->buka($nama, $this->kunciUntuk($nama, $kunci));
             if ($alasan = $this->jenisBerbeda($m)) {
                 throw new RuntimeException($alasan);
             }
             File::deleteDirectory($tmp);
-            $tenant = $m['format'] === self::TENANT ? (int) $m['tenant']['id'] : $tenant;
+            $this->pindahan = $this->dariTenant($m);
+            $this->teliti = $this->pindahan || $this->store->teliti($nama);
+            $tenant = match (true) {
+                $this->pindahan => null,
+                $m['format'] === self::TENANT => (int) $m['tenant']['id'],
+                default => $tenant,
+            };
             $this->store->ubahKeadaan(['tenant' => $tenant]);
-            $catatan = $tenant ? $this->satuTenant($zip, $m, $nama, $tmp, $pilihan, $tenant) : $this->semua($zip, $m, $nama, $tmp, $pilihan, $pengguna);
+            $catatan = match (true) {
+                $this->pindahan => $this->pindahkan($zip, $m, $nama, $tmp, $pilihan, $pengguna, $this->alamat($alamat)),
+                (bool) $tenant => $this->satuTenant($zip, $m, $nama, $tmp, $pilihan, $tenant),
+                default => $this->semua($zip, $m, $nama, $tmp, $pilihan, $pengguna),
+            };
 
             // Berhasil; sejak catatan ini tersimpan, tidak ada lagi jalan mundur
             $catatan['tahap'] = 'tuntas';
@@ -203,11 +299,7 @@ class RestoreService
         fclose($fh);
 
         // 2. Mulai dari sini tidak ada perubahan baru yang masuk
-        $catatan['perbaikan'] = !app()->maintenanceMode()->active();
-        $this->store->pemulihan($catatan);
-        if ($catatan['perbaikan']) {
-            app()->maintenanceMode()->activate(['except' => [], 'redirect' => null, 'retry' => 60, 'refresh' => null, 'secret' => null, 'status' => 503, 'template' => null]);
-        }
+        $catatan = $this->tutupWebsite($catatan);
         File::ensureDirectoryExists("{$tmp}/pengaman", 0700);
         $denganKode = ($pilihan['kode'] ?? false) && $m['kode'];
         $catatan['pengaman'] = $this->backup->pengaman("{$tmp}/pengaman", $denganKode, 36, 60)['nama'];
@@ -238,6 +330,99 @@ class RestoreService
         }
 
         return $catatan;
+    }
+
+    private function tutupWebsite(array $catatan): array
+    {
+        $catatan['perbaikan'] = !app()->maintenanceMode()->active();
+        $this->store->pemulihan($catatan);
+        if ($catatan['perbaikan']) {
+            app()->maintenanceMode()->activate(['except' => [], 'redirect' => null, 'retry' => 60, 'refresh' => null, 'secret' => null, 'status' => 503, 'template' => null]);
+        }
+
+        return $catatan;
+    }
+
+    /** Jadikan satu tenant isi website ini. Isi yang sekarang diganti seluruhnya, dalam satu transaksi. */
+    private function pindahkan(ZipArchive $zip, array $m, string $nama, string $tmp, array $pilihan, ?int $pengguna, string $alamat): array
+    {
+        $baris = $this->barisPindahan();
+        if ($henti = $baris->halanganPindah()) {
+            throw new RuntimeException($henti);
+        }
+        $this->store->ubahKeadaan(['sasaran' => strtolower((string) parse_url($alamat, PHP_URL_HOST)), 'dari' => $m['tenant']['domain']]);
+        $this->periksaIsi($zip, $m['basis_data']['sha256']);
+        $denganMedia = $pilihan['media'] ?? true;
+        $denganMedia && $this->siapkanMedia($m);
+
+        // 1. Muat ke tabel bayangan dan sesuaikan di sana; website masih memakai data asli
+        $catatan = ['tahap' => 'muat', 'nama' => $nama, 'tanda' => bin2hex(random_bytes(8)), 'pengaman' => null];
+        $this->store->pemulihan($catatan);
+        $masuk = $baris->tabelMasuk(array_keys($m['basis_data']['baris']));
+        $fh = $zip->getStream('database.sql');
+        $peta = $this->sql->muat($fh, $m['basis_data']['baris'], fn ($p) => $this->tahap('Memuat database', 10 + (int) (min(1, $p) * 15)), $masuk)['peta'];
+        fclose($fh);
+        $disk = [];
+        foreach (array_keys($this->daftarMedia($zip, $m)) as $entri) {
+            if (preg_match('#^media/([^/]+)/(.+)$#s', (string) $entri, $e)) {
+                $disk[$e[2]] ??= $e[1];
+            }
+        }
+        $baris->tandaiDisk($peta['files'], $disk, $m['disk'] ?? null);
+        array_push($this->catatan, ...$baris->sesuaikan($peta, $masuk, $m['tenant'], $alamat, $m['bekal'] ?? [], fn ($p) => $this->tahap('Menyesuaikan alamat', 25 + (int) ($p * 10))));
+
+        // 2. Mulai dari sini tidak ada perubahan baru yang masuk
+        $catatan = $this->tutupWebsite($catatan);
+        $tema = $m['tenant']['theme'];
+        $pasangTema = $m['kode'] && $tema && (!$this->temaAda($tema) || ($pilihan['kode'] ?? false));
+        File::ensureDirectoryExists("{$tmp}/pengaman", 0700);
+        $catatan['pengaman'] = $this->backup->pengaman("{$tmp}/pengaman", $pasangTema, 36, 60)['nama'];
+        $this->store->pemulihan($catatan);
+
+        // 3. Berkas
+        File::ensureDirectoryExists("{$tmp}/lama", 0700);
+        if ($denganMedia) {
+            $this->pulihkanMedia($zip, $m, $tmp, $peta);
+            // Supaya file lama yang tertimpa ikut kembali bila backup pengaman ini dipulihkan
+            $this->tertukar && $this->store->catat($catatan['pengaman'], ['teliti' => true]);
+        }
+        $baris->gantiDiskAsing($peta['files'], array_map('strval', array_keys((array) config('filesystems.disks'))), (string) config('filesystems.default'));
+        if ($pasangTema) {
+            $this->pulihkanKode($zip, $tmp, ["resources/views/template/{$tema}/"]);
+        }
+        $zip->close();
+        if (!$temaAda = $this->temaAda($tema)) {
+            $this->catatan[] = 'Template ' . ($tema ?: 'tenant ini') . ' tidak ada di server ini, jadi tampilan yang sekarang dipertahankan.';
+        }
+
+        // 4. Ganti
+        $this->tahap('Menukar data', 90);
+        $akun = $pengguna ? DB::table('users')->find($pengguna) : null;
+        $catatan += ['pindahan' => true, 'akun' => $akun ? [$akun->id, $akun->email] : null, 'tautkan' => $temaAda ? $tema : null];
+        // Berbeda dari "akun" di atas, ID sesi hanya ada bila dijalankan dari panel
+        $catatan['sesi'] = $akun && app()->bound('session.store') ? session()->getId() : null;
+        $this->store->pemulihan($catatan);
+        array_push($this->catatan, ...$baris->gantiSemua($peta, $masuk, $temaAda ? $tema : null, $catatan['tanda'], $pengguna));
+        if (!$pengguna) {
+            $this->catatan[] = "Akun lama di website ini sudah diganti. Masuk dengan akun admin dari {$m['tenant']['domain']}.";
+        }
+
+        return $catatan;
+    }
+
+    /** Sesi lama menunjuk nomor akun, dan nomor itu sekarang bisa berarti orang lain. */
+    private function akhiriSesi(array $c): void
+    {
+        $tetap = ($c['akun'] ?? null) && DB::table('users')->where(['id' => $c['akun'][0], 'email' => $c['akun'][1]])->exists() ? ($c['sesi'] ?? null) : null;
+        if (config('session.driver') === 'database') {
+            DB::connection(config('session.connection'))->table(config('session.table', 'sessions'))->when($tetap, fn ($q) => $q->where('id', '<>', $tetap))->delete();
+        } elseif (config('session.driver') === 'file') {
+            foreach (glob(rtrim((string) config('session.files'), '/') . '/*') ?: [] as $path) {
+                if (preg_match('/^[A-Za-z0-9]{40}$/', $n = basename($path)) && $n !== $tetap) {
+                    @unlink($path);
+                }
+            }
+        }
     }
 
     /** Tenant lain tetap berjalan; hanya barisnya sendiri yang diganti, dalam satu transaksi. */
@@ -329,10 +514,15 @@ class RestoreService
         return new TenantRows($this->sql);
     }
 
+    protected function barisPindahan(): SingleSiteRows
+    {
+        return new SingleSiteRows($this->sql);
+    }
+
     private function tuntas(array $c): bool
     {
         // Prosesnya bisa mati tepat setelah transaksi tersimpan, sebelum sempat dicatat
-        return $c['tahap'] === 'tuntas' || (isset($c['tenant']) && $this->baris()->tersimpan($c['tanda']));
+        return $c['tahap'] === 'tuntas' || (isset($c['tanda']) && $this->baris()->tersimpan($c['tanda']));
     }
 
     private function kembalikan(): void
@@ -344,6 +534,10 @@ class RestoreService
         if (!$this->tuntas($c)) {
             $this->sql->batalkan($c);
             $this->kembalikanBerkas();
+            unset($c['pindahan']);
+        } else {
+            // Tandanya segera dihapus dari basis data, jadi hasilnya dicatat dulu di sini
+            $this->store->pemulihan($c = ['tahap' => 'tuntas'] + $c);
         }
         $this->bersihkan($c);
     }
@@ -351,11 +545,19 @@ class RestoreService
     private function bersihkan(array $c): void
     {
         $this->sql->tuntaskan();
-        if (isset($c['tenant'])) {
+        if (isset($c['tanda'])) {
             $this->baris()->hapusTanda();
         }
         DB::purge();
+        if ($c['pindahan'] ?? false) {
+            rescue(fn () => $this->akhiriSesi($c));
+            ($c['tautkan'] ?? null) && rescue(fn () => Artisan::call('cms:link-asset', ['slug' => $c['tautkan'], '--force' => true]));
+        }
         rescue(fn () => Cache::flush());
+        // Pengaturan website ikut tersimpan di berkas cache itu
+        if (app()->configurationIsCached() && !config('modules.multisite_enabled')) {
+            rescue(fn () => Artisan::call('config:cache'));
+        }
         rescue(fn () => Tenant::jeda($c['jeda'] ?? [], false));
         rescue(fn () => Artisan::call('view:clear'));
         File::deleteDirectory($this->store->dir() . '/pemulihan');
@@ -369,7 +571,7 @@ class RestoreService
 
     public function kunciUntuk(string $nama, ?string $kunci): string
     {
-        return $kunci ? strtoupper(trim($kunci)) : $this->store->kunci();
+        return $kunci ? strtoupper(trim($kunci)) : ($this->store->kunciBerkas($nama) ?? $this->store->kunci());
     }
 
     /** @return array{0:ZipArchive,1:array} */
@@ -480,7 +682,10 @@ class RestoreService
                 // Media tidak pernah ditimpa isinya dengan ukuran yang sama persis, jadi ukuran cukup sebagai pembanding
                 $ada = $fs->exists($m[2]);
                 if ($ada && $fs->size($m[2]) === $ukuran) {
-                    continue;
+                    if (!$this->teliti || isset($this->takAda[$entri]) || $this->samaIsi($fs->readStream($m[2]), $buka())) {
+                        continue;
+                    }
+                    $this->tertukar = true;
                 }
                 if (isset($this->takAda[$entri])) {
                     $lewat++;
@@ -507,30 +712,55 @@ class RestoreService
         }
     }
 
+    private function samaIsi($a, $b): bool
+    {
+        $sidik = function ($fh) {
+            $h = hash_init('sha256');
+            $n = is_resource($fh) ? hash_update_stream($h, $fh) : -1;
+            is_resource($fh) && fclose($fh);
+
+            return $n . hash_final($h);
+        };
+
+        return $sidik($a) === $sidik($b);
+    }
+
     /** Penyimpanan asal tidak bisa ditulisi (akun mati, server baru)? Medianya dipindah ke penyimpanan server. */
     private function diskTujuan(string $disk, array $peta): string
     {
         if (isset($this->disk[$disk])) {
             return $this->disk[$disk];
         }
+        if ($this->bisaDitulis($disk)) {
+            return $this->disk[$disk] = $disk;
+        }
+        $ganti = 'local';
+        if ($this->pindahan && ($bawaan = (string) config('filesystems.default')) !== $disk && $this->bisaDitulis($bawaan)) {
+            $ganti = $bawaan;
+        }
+        if ($disk === $ganti) {
+            throw new RuntimeException('Penyimpanan media di server tidak bisa ditulis.');
+        }
+        $asal = $disk === config('filesystems.default') ? [$disk, null] : [$disk];
+        $this->sql->pdo()->exec("UPDATE `{$peta['files']}` SET `disk` = " . $this->sql->pdo()->quote($ganti) . ' WHERE `disk` = ' . $this->sql->pdo()->quote($disk) . (in_array(null, $asal, true) ? ' OR `disk` IS NULL' : ''));
+        $this->catatan[] = $ganti === 'local'
+            ? "Penyimpanan \"{$disk}\" tidak bisa dipakai, jadi medianya dipindah ke penyimpanan server."
+            : "Penyimpanan \"{$disk}\" tidak ada di sini, jadi medianya disimpan di \"{$ganti}\".";
+
+        return $this->disk[$disk] = $ganti;
+    }
+
+    private function bisaDitulis(string $disk): bool
+    {
         try {
             $uji = 'uji-tulis-' . bin2hex(random_bytes(6)) . '.txt';
             $bisa = Storage::disk($disk)->put($uji, 'uji') && Storage::disk($disk)->get($uji) === 'uji';
             Storage::disk($disk)->delete($uji);
-        } catch (Throwable) {
-            $bisa = false;
-        }
-        if ($bisa) {
-            return $this->disk[$disk] = $disk;
-        }
-        if ($disk === 'local') {
-            throw new RuntimeException('Penyimpanan media di server tidak bisa ditulis.');
-        }
-        $asal = $disk === config('filesystems.default') ? [$disk, null] : [$disk];
-        $this->sql->pdo()->exec("UPDATE `{$peta['files']}` SET `disk` = 'local' WHERE `disk` = " . $this->sql->pdo()->quote($disk) . (in_array(null, $asal, true) ? ' OR `disk` IS NULL' : ''));
-        $this->catatan[] = "Penyimpanan \"{$disk}\" tidak bisa dipakai, jadi medianya dipindah ke penyimpanan server.";
 
-        return $this->disk[$disk] = 'local';
+            return $bisa;
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private function pulihkanKode(ZipArchive $zip, string $tmp, array $boleh): void
@@ -599,7 +829,7 @@ class RestoreService
             try {
                 $fh = $b['simpan'] ? fopen("{$tmp}/{$b['simpan']}", 'rb') : null;
                 if (isset($b['berkas'])) {
-                    $fh ? file_put_contents(base_path($b['berkas']), $fh) : File::delete(base_path($b['berkas']));
+                    $fh ? file_put_contents(base_path($b['berkas']), $fh) : $this->buangBerkas($b['berkas']);
                 } else {
                     $fh ? Storage::disk($b['disk'])->writeStream($b['path'], $fh) : Storage::disk($b['disk'])->delete($b['path']);
                 }
@@ -611,6 +841,15 @@ class RestoreService
         }
         if ($gagal) {
             throw new RuntimeException("{$gagal} file belum bisa dikembalikan.");
+        }
+    }
+
+    /** Folder yang ikut dibuat juga dibuang; folder yang masih berisi menolak dihapus. */
+    private function buangBerkas(string $nama): void
+    {
+        File::delete(base_path($nama));
+        while (substr_count($nama = dirname($nama), '/') > 1 && @rmdir(base_path($nama))) {
+            continue;
         }
     }
 

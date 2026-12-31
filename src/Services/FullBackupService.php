@@ -2,6 +2,7 @@
 
 namespace Leazycms\Web\Services;
 
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
@@ -10,9 +11,11 @@ use Leazycms\Web\Models\Tenant;
 use Leazycms\Web\Support\Backup\BackupBusy;
 use Leazycms\Web\Support\Backup\BackupStore;
 use Leazycms\Web\Support\Backup\MediaPool;
+use Leazycms\Web\Support\Backup\SingleSiteRows;
 use Leazycms\Web\Support\Backup\SqlDumper;
 use Leazycms\Web\Support\Backup\SqlRestorer;
 use Leazycms\Web\Support\Backup\TenantRows;
+use Leazycms\Web\Support\CmsVersion;
 use RuntimeException;
 use Throwable;
 use ZipArchive;
@@ -45,7 +48,11 @@ class FullBackupService
         $this->kolam = new MediaPool($store);
     }
 
-    /** @return array{nama:string,lengkap:bool,catatan:array} */
+    /**
+     * Jenis "pindah" menyiapkan satu tenant untuk dijadikan website sendiri: satu file, dengan template dan kuncinya sendiri.
+     *
+     * @return array{nama:string,lengkap:bool,catatan:array}
+     */
     public function jalankan(string $jenis = 'manual', ?int $tenant = null, bool $satuFile = false): array
     {
         $giliran = $this->store->ambilGiliran() ?? throw new BackupBusy('Backup lain masih berjalan.');
@@ -134,25 +141,34 @@ class FullBackupService
         if (!class_exists(ZipArchive::class) || !ZipArchive::isEncryptionMethodSupported(ZipArchive::EM_AES_256)) {
             throw new RuntimeException('Ekstensi zip di server ini tidak mendukung enkripsi AES-256.');
         }
-        $this->catatan = [];
+        if ($pindah = $jenis === 'pindah') {
+            $tenant && $tenant !== 1 || throw new RuntimeException('Pilih tenant yang akan dipindah.');
+            $satuFile = true;
+        }
+        $this->catatan = $bekal = [];
         $atur = $this->store->pengaturan();
         $atur['kode'] = $kode ?? $atur['kode'];
-        $kunci = $this->store->kunci();
+        $kunciBersama = $this->store->kunci();
+        $kunci = $pindah ? BackupStore::kunciAcak() : $kunciBersama;
         $milik = $saring = $host = null;
         $daftarTenant = [];
         $asalKode = self::KODE;
         if ($tenant || config('modules.multisite_enabled')) {
             $sql = new SqlRestorer();
-            $baris = new TenantRows($sql);
+            $baris = $pindah ? new SingleSiteRows($sql) : new TenantRows($sql);
             try {
                 if ($tenant) {
                     $milik = $baris->tenant($tenant) ?? throw new RuntimeException('Tenant tidak ditemukan.');
                     $host = TenantRows::host($milik);
-                    $saring = $baris->saring($tenant, $host);
-                    // Hanya template yang memang disalin khusus untuk tenant ini
+                    $saring = $pindah ? $baris->saringPindah($tenant, $host) : $baris->saring($tenant, $host);
+                    // Hanya template yang memang disalin khusus untuk tenant ini, kecuali akan dipasang di server lain
                     $templat = 'resources/views/template/' . $milik['theme'];
-                    $asalKode = TenantRows::templateSendiri($milik) && is_dir(base_path($templat)) ? [$templat] : [];
+                    $asalKode = ($pindah ? preg_match('/^[\w.-]*\w$/', (string) $milik['theme']) : TenantRows::templateSendiri($milik)) && is_dir(base_path($templat)) ? [$templat] : [];
                     $atur['kode'] = ($kode ?? true) && $asalKode;
+                    if ($pindah) {
+                        $bekal = $baris->pinjaman($tenant) + ['kunci_media' => $baris->kunciMedia($host)];
+                        $asalKode || $this->catatan[] = 'Template ' . ($milik['theme'] ?: 'tenant ini') . ' tidak ditemukan, jadi tidak ikut.';
+                    }
                     if ($luar = $baris->takBertanda($tenant)) {
                         $this->catatan[] = 'Tabel tanpa penanda tenant tidak ikut: ' . implode(', ', $luar) . '.';
                     }
@@ -187,7 +203,9 @@ class FullBackupService
             'tenant' => $milik ?? $daftarTenant,
             'kunci' => BackupStore::sidik($kunci),
             'app_key' => BackupStore::sidik((string) config('app.key')),
-        ];
+            'cms' => CmsVersion::current(),
+            'disk' => config('filesystems.default'),
+        ] + ($pindah ? ['pindah' => true, 'bekal' => $bekal] : []);
         file_put_contents("{$tmp}/manifest.json", json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE));
 
         $zip = new ZipArchive();
@@ -221,6 +239,7 @@ class FullBackupService
 
         $lengkap = !$this->catatan;
         $this->store->catat($nama, ['lengkap' => $lengkap, 'jenis' => $jenis, 'tenant' => isset($milik['id']) ? (int) $milik['id'] : null, 'media_luput' => count($hilang), 'drive' => null, 'media' => count($media), 'bertahap' => !$satuFile, 'media_baru' => $mediaBaru, 'baris' => array_sum($baris), 'sidik' => $manifest['kunci'], 'catatan' => $this->catatan]
+            + ($pindah ? ['kunci_sendiri' => Crypt::encryptString($kunci)] : [])
             // Media yang masih ada tetapi tidak tersalin tidak boleh ikut dihapus bersama tenantnya
             + ($jenis === 'hapus' ? ['luput' => array_values(array_map(fn ($h) => "{$h['disk']}:{$h['path']}", array_filter($hilang, fn ($h) => $h['sebab'] !== 'berkasnya sudah tidak ada')))] : []));
 
@@ -232,7 +251,7 @@ class FullBackupService
             foreach ($this->store->usangTenant($nama) as $lama) {
                 @unlink($this->store->dir('berkas') . "/{$lama}");
             }
-            rescue(fn () => $this->kolam->bersihkan($kunci));
+            rescue(fn () => $this->kolam->bersihkan($kunciBersama));
 
             return ['nama' => $nama, 'lengkap' => $lengkap, 'catatan' => $this->catatan];
         }
