@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Leazycms\Web\Support\LogSensor;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Commands\AssetLink;
 use Leazycms\Web\Commands\InstallCommand;
@@ -33,7 +34,6 @@ use Leazycms\Web\Middleware\Panel;
 use Leazycms\Web\Middleware\RateLimit;
 use Leazycms\Web\Middleware\TrackVisitor;
 use Leazycms\Web\Middleware\Web;
-use Opcodes\LogViewer\Facades\LogViewer;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
@@ -63,6 +63,10 @@ class CmsServiceProvider extends ServiceProvider
             // Kode yang sedang diketik di editor template wajar salah: tampilkan letaknya, jangan penuhi log
             $handler->reportable(fn (Throwable $e) => \Leazycms\Web\Support\TemplatePreview::active() ? false : null);
             $handler->renderable(fn (Throwable $e) => \Leazycms\Web\Support\TemplatePreview::errorResponse($e));
+            // Error yang sama persis cukup beberapa kali dalam 10 menit
+            if (method_exists($handler, 'throttleUsing')) {
+                $handler->throttleUsing(fn (Throwable $e) => \Illuminate\Cache\RateLimiting\Limit::perMinutes(10, 10)->by('log500:' . md5($e::class . $e->getFile() . $e->getLine() . (app()->bound('request') ? request()->getHost() : ''))));
+            }
             $handler->renderable(function (Throwable $e, $request) {
 
                 if (config('app.debug')) {
@@ -101,15 +105,15 @@ class CmsServiceProvider extends ServiceProvider
                 // Generate unique request ID
                 $requestId = (string) Str::uuid();
 
-                // Log error lengkap
                 Log::error('Server Error Occurred', [
                     'request_id' => $requestId,
                     'message' => $e->getMessage(),
                     'file' => $e->getFile(),
                     'line' => $e->getLine(),
-                    'url' => $request->fullUrl(),
+                    'url' => $request->url(),
                     'method' => $request->method(),
-                    'ip' => $request->ip(),
+                    'ip' => get_client_ip(),
+                    'user' => Auth::id(),
                 ]);
 
                 // Jika request API / JSON
@@ -339,7 +343,6 @@ class CmsServiceProvider extends ServiceProvider
         if (config('modules.multisite_enabled')) {
             $this->callAfterResolving(\Illuminate\Console\Scheduling\Schedule::class, fn ($jadwal) => $jadwal->command('cms:demo:bersihkan')->everyFiveMinutes()->withoutOverlapping(10));
         }
-        $this->log_viewer();
         $this->handle500();
         $this->handle403();
     }
@@ -348,14 +351,19 @@ class CmsServiceProvider extends ServiceProvider
     {
         $requestId = (string) Str::uuid();
 
-        Log::warning('Forbidden Access Attempt', [
-            'request_id' => $requestId,
-            'message' => $e->getMessage(),
-            'url' => $request->fullUrl(),
-            'method' => $request->method(),
-            'ip' => $request->ip(),
-            'user_id' => optional(Auth::user())->id,
-        ]);
+        // Robot membuka alamat terlarang ribuan kali: alamat yang sama dicatat sekali, dan paling banyak 10 per IP, tiap 10 menit
+        $ip = get_client_ip();
+        $catat = rescue(fn () => \Illuminate\Support\Facades\Cache::add('log403:' . md5($ip . '|' . $request->url()), 1, 600) && \Illuminate\Support\Facades\RateLimiter::attempt('log403:' . $ip, 10, fn () => true, 600), true, false);
+        if ($catat) {
+            Log::warning('Forbidden Access Attempt', [
+                'request_id' => $requestId,
+                'message' => $e->getMessage(),
+                'url' => $request->url(),
+                'method' => $request->method(),
+                'ip' => $ip,
+                'user' => Auth::id(),
+            ]);
+        }
 
         // Jika API / JSON
         if ($request->expectsJson()) {
@@ -373,18 +381,12 @@ class CmsServiceProvider extends ServiceProvider
             ->header('Content-Type', 'text/html')
             ->header('X-Request-ID', $requestId);
     }
-    function log_viewer()
-    {
-        LogViewer::auth(function ($request) {
-            return $request->user()
-                && in_array($request->user()->level, [
-                    'admin',
-                ]);
-        });
-
-    }
     public function register()
     {
+        LogSensor::pasang($this->app);
+        // Penampil log lama bisa dibuka semua admin tenant. Paketnya mungkin masih terpasang, jadi alamatnya ditutup dari sini
+        config(['log-viewer.enabled' => false]);
+
         // Custom Autoloader for Plugins in resources/plugins/
         spl_autoload_register(function ($class) {
             if (\Illuminate\Support\Str::startsWith($class, 'App\\Http\\Controllers\\Plugins\\')) {
@@ -435,9 +437,6 @@ class CmsServiceProvider extends ServiceProvider
         date_default_timezone_set(config('modules.timezone'));
         // Jadwal dan formulir membaca app.timezone, yang di config/app.php bisa tertulis tetap UTC
         config(['app.timezone' => config('modules.timezone')]);
-        if (config('log-viewer.route_path')) {
-            config(['log-viewer.timezone' => config('modules.timezone')]);
-        }
         Config::set('auth.providers.users.model', 'Leazycms\Web\Models\User');
         // Sesi dan cookie masuk dipakai bersama semua website, sedangkan di domain utama data pengguna tidak disaring per tenant.
         // Tanpa ini, sesi admin sebuah tenant yang dibawa ke domain utama diterima sebagai admin utama.

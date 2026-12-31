@@ -134,22 +134,6 @@ class PanelController extends Controller implements HasMiddleware
         return $paginator;
     }
 
-    function logs()
-    {
-        admin_only();
-        abort_if(!is_main_domain(), 404);
-
-        if (!is_dir(public_path('vendor/log-viewer'))) {
-            Artisan::call('vendor:publish', [
-                '--tag' => 'log-viewer-assets',
-                '--force' => true,
-            ]);
-        }
-
-        return view('cms::backend.logs.index');
-    }
-
-
     function plugins(Request $request)
     {
         admin_only();

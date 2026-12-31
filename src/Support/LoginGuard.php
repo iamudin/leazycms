@@ -66,7 +66,7 @@ class LoginGuard
             Cache::put($this->key($rule, 'level'), $level + 1, self::LEVEL_MEMORY);
             RateLimiter::clear($this->key($rule, 'fails'));
 
-            Log::channel('daily')->critical("Login ditahan {$seconds} detik", ['batas' => $rule, 'username' => $this->username, 'ip' => get_client_ip()]);
+            Log::channel('daily')->critical("Login ditahan {$seconds} detik", ['batas' => $rule, 'username' => LogSensor::username($this->username), 'ip' => get_client_ip()]);
         }
     }
 

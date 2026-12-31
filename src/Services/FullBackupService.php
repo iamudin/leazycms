@@ -83,6 +83,7 @@ class FullBackupService
             $hasil = $this->buat($tmp, $jenis, null, $tenant, $satuFile);
             $this->store->ubahKeadaan(['status' => 'selesai', 'persen' => 100, 'tahap' => 'Selesai', 'selesai' => time(), 'nama' => $hasil['nama'], 'pesan' => null]
                 + ($jenis === 'otomatis' ? ['otomatis_tanggal' => now()->toDateString()] : []));
+            Log::info('Backup selesai', ['berkas' => $hasil['nama'], 'cara' => $jenis] + ($tenant ? ['tenant' => $tenant] : []));
 
             return $hasil;
         } catch (Throwable $e) {

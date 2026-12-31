@@ -155,10 +155,14 @@ Route::controller(BackupController::class)->prefix('backup')->name('backup')->gr
     Route::post('periksa', 'periksa')->middleware('throttle:20,1')->name('.periksa');
     Route::post('pulihkan', 'pulihkan')->middleware('throttle:10,1')->name('.pulihkan');
 });
+Route::controller(\Leazycms\Web\Http\Controllers\LogController::class)->prefix('logs')->group(function () {
+    Route::get('/', 'index')->name('panel.logs');
+    Route::get('unduh/{berkas}', 'unduh')->middleware('throttle:20,1')->name('panel.logs.unduh');
+    Route::post('hapus', 'hapus')->name('panel.logs.hapus');
+});
 Route::get('cari-cepat', \Leazycms\Web\Http\Controllers\PanelSearchController::class)->middleware('throttle:120,1')->name('panel.search');
 Route::controller(PanelController::class)->group(function () {
     Route::get('dashboard', 'index')->name('panel.dashboard');
-    Route::get('logs', 'logs')->name('panel.logs');
     Route::match(['post', 'get'], 'apikey', 'apikey')->name('apikey');
     Route::match(['get', 'post'], 'dashboard/visitor-stats', 'visitor')->name('visitor.data');
     Route::get('admin_path/{path}', 'admin_path')->name('admin_path_changer');

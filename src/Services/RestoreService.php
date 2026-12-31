@@ -265,6 +265,8 @@ class RestoreService
             }
             $this->store->ubahKeadaan(['status' => 'selesai', 'persen' => 100, 'tahap' => 'Selesai', 'selesai' => time(), 'pesan' => null, 'catatan' => $this->catatan, 'pengaman' => $catatan['pengaman']]);
 
+            Log::warning('Pemulihan selesai', array_filter(['berkas' => $nama, 'tenant' => $tenant, 'pengaman' => $catatan['pengaman'], 'user' => $pengguna]));
+
             return ['catatan' => $this->catatan, 'pengaman' => $catatan['pengaman']];
         } catch (Throwable $e) {
             Log::error('Pemulihan gagal: ' . $e->getMessage(), ['exception' => $e]);

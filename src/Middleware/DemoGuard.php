@@ -102,7 +102,7 @@ class DemoGuard
     private function boleh(Request $request, string $nama, bool $panel, bool $tulis): bool
     {
         if (!$panel) {
-            if ($nama === 'media.destroy' || $request->is('log-viewer', 'log-viewer/*')) {
+            if ($nama === 'media.destroy') {
                 return false;
             }
 

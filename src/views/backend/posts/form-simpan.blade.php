@@ -212,7 +212,7 @@
 
             $.ajax({
                 url: form.action, method: 'POST', data: data, processData: false, contentType: false,
-                headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'), 'Accept': 'application/json' }
+                headers: $.extend({ 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content'), 'Accept': 'application/json' }, auto ? { 'X-Simpan-Otomatis': '1' } : {})
             }).done(function (balasan) {
                 var baru = typeof balasan === 'string' ? new DOMParser().parseFromString(balasan, 'text/html') : null;
                 if (!baru || !baru.querySelector('.editorForm')) { if (!auto) notif('Belum tentu tersimpan. Muat ulang halaman lalu periksa lagi.', 'danger'); return; }

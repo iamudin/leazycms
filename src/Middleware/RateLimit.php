@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\URL;
+use Leazycms\Web\Support\LogAksi;
+use Leazycms\Web\Support\LogSensor;
 
 class RateLimit
 {
@@ -31,29 +33,6 @@ class RateLimit
         'file_get_contents(',
         'delete(',
         'update('
-    ];
-
-    /**
-     * Field yang tidak boleh ikut tertulis ke log.
-     */
-    public const SENSITIVE_KEYS = [
-        '_token',
-        'password',
-        'password_confirmation',
-        'current_password',
-        'new_password',
-        'old_password',
-        'password_lama',
-        'secret_key',
-        'captcha',
-        'token',
-        'api_key',
-        'apikey',
-        'client_secret',
-        'google_drive_client_secret',
-        'google_drive_refresh_token',
-        // Kunci pembuka backup
-        'kunci',
     ];
 
     public function handle(Request $request, Closure $next)
@@ -142,9 +121,6 @@ class RateLimit
             if (!$isLocal && !$isHttps && app()->environment('production')) {
                 return redirect('https://' . $host . $uri);
             }
-        }
-        if ($request->segment(1) == 'log-viewer') {
-            abort_if($request->header('referer') != route('panel.logs'), 404);
         }
         if ($request->segment(1) !== admin_path()) {
 
@@ -269,7 +245,6 @@ class RateLimit
                 }
             }
         }
-        $this->logging_request($request);
         $this->dangerous_request($request);
         $diambilAwal = \Leazycms\Web\Support\FastPages::diambilAwal($request);
         if ($diambilAwal && ($tolak = \Leazycms\Web\Support\FastPages::ditolak($request))) {
@@ -280,7 +255,10 @@ class RateLimit
             ratelimiter($request, get_option('time_limit_reload'));
         }
         forbidden($request);
+        LogAksi::mulai($request);
+        $pelaku = Auth::user();
         $response = $next($request);
+        rescue(fn () => LogAksi::catat($request, $pelaku, $response));
         if (str($response->headers->get('Content-Type'))->lower() == 'text/html; charset=utf-8') {
 
             $content = $response->getContent();
@@ -345,63 +323,14 @@ class RateLimit
                 Log::channel('daily')->critical('Potentially dangerous code detected in request.', [
                     'info' => 'Dangerous function detected: ' . $function,
                     'ip' => get_client_ip(),
-                    'url' => $request->fullUrl(),
+                    'url' => $request->path(),
                     'referer' => $request->headers->get('referer'),
-                    'payload' => $request->except(self::SENSITIVE_KEYS),
+                    'user' => Auth::id(),
+                    'kolom' => LogSensor::kolom(array_filter($payload, fn ($v) => stripos((string) json_encode($v, JSON_UNESCAPED_UNICODE), $function) !== false)),
                 ]);
                 abort('403', 'Request contains potentially dangerous code');
             }
         }
-    }
-    function logging_request(Request $request): void
-    {
-        // 🚫 Skip Datatable POST
-        if (
-            $request->isMethod('POST') &&
-            $request->has(['draw', 'columns'])
-        ) {
-            return;
-        }
-
-        // Draf pratinjau editor template terkirim setiap kali berhenti mengetik
-        if ($request->input('type') === 'preview' && Route::is('appearance.editor')) {
-            return;
-        }
-
-        $method = $request->method();
-
-        // Mapping action + log level
-        $map = [
-            'POST' => ['CREATE ACTION', 'info'],
-            'PUT' => ['UPDATE ACTION', 'warning'],
-            'PATCH' => ['UPDATE ACTION', 'warning'],
-            'DELETE' => ['DELETE ACTION', 'warning'], // danger
-        ];
-
-        if (!isset($map[$method])) {
-            return;
-        }
-
-        [$message, $level] = $map[$method];
-
-        $user = Auth::user();
-
-        // Payload dibatasi & disaring
-        $payload = $request->except(self::SENSITIVE_KEYS);
-
-        Log::channel('daily')->{$level}($message, [
-            'method' => $method,
-            'url' => $request->path(), // lebih ringan dari fullUrl
-            'ip' => get_client_ip(),
-
-            'user' => $user ? [
-                'id' => $user->id,
-                'name' => $user->name,
-                'email' => $user->email,
-            ] : null,
-
-            'payload' => $payload,
-        ]);
     }
     protected function isFileSafe($file): bool
     {
@@ -440,7 +369,7 @@ class RateLimit
                 Log::channel('daily')->critical('Malicious file detected in upload ' . $file->getClientOriginalName(), [
                     'info' => 'Dangerous function detected: ' . $func,
                     'ip' => get_client_ip(),
-                    'url' => request()->fullUrl(),
+                    'url' => request()->path(),
                     'referer' => request()->header('referer'),
                 ]);
                 return false;

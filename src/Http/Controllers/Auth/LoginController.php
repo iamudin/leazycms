@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Leazycms\Web\Models\OneTimeToken;
 use Leazycms\Web\Support\LoginGuard;
 use Leazycms\Web\Support\LoginTheme;
+use Leazycms\Web\Support\LogSensor;
 use Leazycms\Web\Support\SingleDevice;
 use Illuminate\Support\Facades\Log;
 use App\Http\Controllers\Controller;
@@ -45,6 +46,7 @@ class LoginController extends Controller
             'last_login_ip' => get_client_ip(),
             'active_session' => md5(md5($request->session()->id())),
         ]);
+        Log::channel('daily')->info('Login berhasil', ['username' => $user->username, 'ip' => get_client_ip(), 'cara' => 'Lewat tautan sekali pakai']);
 
         return redirect('/' . admin_path());
     }
@@ -190,6 +192,7 @@ class LoginController extends Controller
 
             if ($user->status === 'active') {
                 $guard->succeeded($user);
+                $this->catat('Login berhasil', $request);
                 $ip = e(get_client_ip());
                 $email = e($request->input('email', $request->username));
                 $url = e($request->fullUrl());
@@ -233,14 +236,14 @@ class LoginController extends Controller
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
-            Log::channel('daily')->critical('Gagal login untuk username: ' . $request->username . ' dari IP: ' . get_client_ip() . ' ' . $request->headers->get('User-Agent'));
+            $this->catat('Gagal login', $request, 'Akun diblokir');
 
             return $this->failed($request, 'Akun ini diblokir. Hubungi pengelola situs.');
         }
 
         $guard->failed();
         $request->session()->regenerateToken();
-        Log::channel('daily')->critical('Gagal login untuk username: ' . $request->username . ' dari IP: ' . get_client_ip() . ' ' . $request->headers->get('User-Agent'));
+        $this->catat('Gagal login', $request, 'Username atau password salah');
         $ip = get_client_ip();
         $email = e($request->input('username'));
         $url = e($request->fullUrl());
@@ -275,6 +278,13 @@ class LoginController extends Controller
         return $this->failed($request, 'Nama pengguna atau kata sandi salah.', 'password');
     }
 
+    private function catat(string $pesan, Request $request, ?string $sebab = null): void
+    {
+        Log::channel('daily')->{$sebab ? 'warning' : 'info'}($pesan, array_filter([
+            'username' => LogSensor::username($request->username), 'ip' => get_client_ip(), 'sebab' => $sebab,
+        ]));
+    }
+
     private function mustWait(Request $request, int $seconds)
     {
         $wait = $seconds > 90 ? ceil($seconds / 60) . ' menit' : $seconds . ' detik';
@@ -303,6 +313,9 @@ class LoginController extends Controller
     {
         abort_if($request->isMethod('get'), 404);
         rescue(fn () => \Leazycms\Web\Support\PanelPush::lepas($request));
+        if ($user = $request->user()) {
+            Log::channel('daily')->info('Keluar dari panel', ['username' => $user->username, 'ip' => get_client_ip()]);
+        }
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
