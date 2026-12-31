@@ -16,7 +16,7 @@ use RuntimeException;
 class TenantRows
 {
     /** Catatan milik platform. Tidak pernah ikut mundur saat tenant dipulihkan. */
-    private const TABEL_PLATFORM = '/payment|invoice|billing|subscription|audit|^analytics_|^one_time_tokens$|^content_reviews$/i';
+    private const TABEL_PLATFORM = '/payment|invoice|billing|subscription|audit|^analytics_|^one_time_tokens$|^content_reviews$|^banner_orders$/i';
 
     private const OPSI_PLATFORM = '/^(parked_domain|custom_domain|voucher_|applied_voucher|reg_|register_|wb_|limit_|unlimited_|storage_upgrade|disk_space|_pulih)|payment|billing|expired|expires|licen[sc]e|lisensi|_package$/i';
 

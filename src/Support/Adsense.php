@@ -41,8 +41,14 @@ class Adsense
         SiteOption::tulis(self::OPSI, json_encode(self::rapikan($isi)));
     }
 
-    /** Tampil di menu: domain utama dan website tunggal selalu, tenant hanya bila diizinkan. */
+    /** Tampil di menu hanya bila ADS_TOOLS=true di .env. Tenant juga harus diizinkan. */
     public static function boleh(): bool
+    {
+        return config('modules.ads_tools') && self::punyaSendiri();
+    }
+
+    /** Setelan website ini sendiri yang dipakai. Menunya boleh disembunyikan tanpa mematikan AdSense yang sudah berjalan. */
+    public static function punyaSendiri(): bool
     {
         return !config('modules.multisite_enabled') || is_main_domain() || (self::diizinkan() && !DemoMode::aktif());
     }

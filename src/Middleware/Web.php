@@ -145,6 +145,9 @@ class Web
             if (!is_custom_web_route_matched()) {
                 $content = \Leazycms\Web\Support\PageExtras::sisipkan(\Leazycms\Web\Support\PlatformAds::pasang($content, $response));
             }
+            if (!is_custom_web_route_matched()) {
+                $content = \Leazycms\Web\Support\BannerOrders::tautan($content, $response);
+            }
             $content = \Leazycms\Web\Support\Adsense::pasang($content, $response);
             if (!is_custom_web_route_matched()) {
                 $content = \Leazycms\Web\Support\AdsensePages::pasang($content, $response);
@@ -311,7 +314,8 @@ document.addEventListener("lazybeforeunveil", function(e){
         $noCacheRoutes = config('modules.no_cache_for_route', []);
 
         $isExcludedRoute = collect($noCacheRoutes)
-            ->contains(fn($pattern) => $request->is($pattern));
+            ->contains(fn($pattern) => $request->is($pattern))
+            || $request->is('pasang-banner*');
 
         if (
             $cacheEnabled &&

@@ -310,6 +310,14 @@
                             <span class="app-menu__label">Google AdSense</span></a>
                     </li>
                 @endif
+                @if (\Leazycms\Web\Support\BannerOrders::boleh())
+                    @php $pesananBaru = \Leazycms\Web\Support\BannerOrders::jumlahDiperiksa(); @endphp
+                    <li>
+                        <a wire:navigate class="app-menu__item {{ active_item('pesanan-banner') }}" href="{{ route('pesanan-banner') }}"
+                            data-cari-juga="Sewa Ruang Iklan Pasang Banner Pengiklan Harga QRIS Pembayaran Monetisasi"><i class="app-menu__icon fa fa-handshake-o "></i>
+                            <span class="app-menu__label">Pesanan Iklan</span>@if($pesananBaru)<span class="badge badge-pill badge-warning ml-1">{{ $pesananBaru > 99 ? '99+' : $pesananBaru }}</span>@endif</a>
+                    </li>
+                @endif
             @endif
             @php
                 $opsiTemplate = array_filter(config('modules.config.option', []), fn($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);

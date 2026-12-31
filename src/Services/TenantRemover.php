@@ -78,6 +78,11 @@ class TenantRemover
         if (\Leazycms\Web\Support\DemoMode::siap()) {
             DB::table(\Leazycms\Web\Support\DemoMode::TABEL)->where('tenant_id', $id)->delete();
         }
+        if (\Leazycms\Web\Support\BannerOrders::siap()) {
+            $pesanan = DB::table(\Leazycms\Web\Support\BannerOrders::TABEL)->where('tenant_id', $id);
+            (clone $pesanan)->get(['gambar', 'bukti', 'disk'])->each(fn ($o) => \Leazycms\Web\Support\BannerOrders::buangBerkas($o));
+            $pesanan->delete();
+        }
         DB::table('polling_responses')->whereIn('polling_option_id', DB::table('polling_options')->select('id')->whereIn('polling_topic_id', $milik('polling_topics')))->delete();
         DB::table('polling_options')->whereIn('polling_topic_id', $milik('polling_topics'))->delete();
         foreach (['polling_topics', 'categories', 'roles', 'options'] as $tabel) {

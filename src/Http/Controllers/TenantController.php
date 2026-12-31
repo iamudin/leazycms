@@ -35,9 +35,13 @@ class TenantController extends Controller implements HasMiddleware
         'show_master_brand' => ['Bebas merek', 'Tulisan merek platform tidak tampil di footer'],
         'allow_backup' => ['Backup mandiri', 'Tenant bisa membuat dan memulihkan backup sendiri'],
         'izin_adsense' => ['Google AdSense', 'Tenant bisa memasang akun AdSense miliknya'],
+        'izin_sewa_banner' => ['Sewa ruang iklan', 'Tenant bisa menerima pesanan iklan di websitenya'],
         'allow_manage_user' => ['Kelola pengguna', 'Menu User tampil di panel tenant'],
         'allow_edit_modules' => ['Edit modul', 'Tenant bisa mengubah berkas modules di editor template'],
     ];
+
+    /** Tidak berlaku selama ADS_TOOLS mati, jadi pilihannya ikut disembunyikan. Nilai yang tersimpan tidak berubah. */
+    public const IZIN_IKLAN = ['izin_adsense', 'izin_sewa_banner'];
 
     /** Menyala atau tidak, dibaca sama seperti di formulir. "Bebas merek" adalah kebalikan dari opsi "Tampilkan merek platform". */
     public static function menyala(string $opsi, $nilai): bool
@@ -139,7 +143,7 @@ class TenantController extends Controller implements HasMiddleware
 
         return view('cms::backend.tenants.index', compact('stats', 'tenants', 'status', 'kategori', 'cari', 'urut') + [
             'daftarStatus' => self::STATUSES,
-            'daftarCiri' => self::CIRI,
+            'daftarCiri' => config('modules.ads_tools') ? self::CIRI : array_diff_key(self::CIRI, array_flip(self::IZIN_IKLAN)),
             'cekCiri' => self::menyala(...),
             'jumlah' => DB::table('tenants')->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
             'totalPakai' => (int) $usage->sum('total_size'),

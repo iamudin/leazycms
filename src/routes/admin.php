@@ -59,6 +59,14 @@ Route::controller(\Leazycms\Web\Http\Controllers\ApiAccessController::class)->pr
     Route::get('data/{modul}', 'modul')->name('.modul');
     Route::post('data/{modul}', 'simpanModul')->name('.modul.simpan');
 });
+Route::controller(\Leazycms\Web\Http\Controllers\BannerOrderAdminController::class)->prefix('pesanan-banner')->name('pesanan-banner')->group(function () {
+    Route::get('/', 'index');
+    Route::get('pengaturan', 'pengaturan')->name('.pengaturan');
+    Route::post('pengaturan', 'simpan')->name('.simpan');
+    Route::get('{id}', 'lihat')->whereNumber('id')->name('.lihat');
+    Route::post('{id}', 'putuskan')->whereNumber('id')->name('.putuskan');
+    Route::get('{id}/berkas/{jenis}', 'berkas')->whereNumber('id')->whereIn('jenis', ['gambar', 'bukti'])->name('.berkas');
+});
 Route::controller(\Leazycms\Web\Http\Controllers\AdsenseController::class)->prefix('monetisasi')->name('monetisasi')->group(function () {
     Route::get('/', 'index');
     Route::post('/', 'simpan')->name('.simpan');

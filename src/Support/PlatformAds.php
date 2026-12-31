@@ -147,9 +147,22 @@ class PlatformAds
         return config('modules.multisite_enabled') && app()->has('tenant') && !is_main_domain() && !self::bebas();
     }
 
+    /** Iklan platform hanya di tenant, iklan pesanan di website mana pun. */
+    private static function adaIklan(): bool
+    {
+        return self::berlaku() || BannerOrders::adaTampil();
+    }
+
     /** Satu iklan untuk posisi ini. Diacak, dan selama masih ada pilihan lain tidak mengulang yang sudah tampil di halaman yang sama. */
     public static function pilih(string $posisi): ?array
     {
+        if (request()->is('pasang-banner*')) {
+            return null;
+        }
+        // Iklan yang dipesan di website ini sendiri selalu didahulukan
+        if ($sendiri = BannerOrders::milikSitus($posisi)) {
+            return $sendiri;
+        }
         if (!self::berlaku()) {
             return null;
         }
@@ -160,7 +173,7 @@ class PlatformAds
                 'kategori' => (bool) array_intersect($kategori, $a['kategori']),
                 'website' => in_array((int) tenant()->id, $a['website'], true),
                 default => true,
-            });
+            }) + BannerOrders::jaringan($posisi);
         if (!$cocok) {
             return null;
         }
@@ -190,7 +203,7 @@ class PlatformAds
     /** Tandai tempat iklan di tengah tulisan yang sedang dibuka. Iklannya sendiri baru dipasang di halaman jadi, jadi ringkasan tetap bersih. */
     public static function tandai(string $isi): string
     {
-        return self::berlaku() && ($di = self::setelahParagraf($isi, self::letak()['paragraf'])) ? substr_replace($isi, self::TENGAH, $di, 0) : $isi;
+        return self::adaIklan() && ($di = self::setelahParagraf($isi, self::letak()['paragraf'])) ? substr_replace($isi, self::TENGAH, $di, 0) : $isi;
     }
 
     /** Akhir paragraf ke-n yang berdiri sendiri (bukan di tabel, kutipan, atau daftar) dan masih ada paragraf sesudahnya. */
@@ -223,7 +236,7 @@ class PlatformAds
     /** Pasang semua iklan ke halaman jadi. */
     public static function pasang(string $html, Response $balasan): string
     {
-        if (!self::berlaku()) {
+        if (!self::adaIklan()) {
             return $html;
         }
         if ($balasan->getStatusCode() === 200 && !str_contains($html, 'error-code')) {

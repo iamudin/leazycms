@@ -180,6 +180,8 @@ if (!function_exists('disallow_option_key')) {
             'adsense',
             'adsense_tenant',
             'adsense_wajib',
+            'izin_sewa_banner',
+            'sewa_banner',
             'master_tenant_notice',
             'allow_multi_login',
             'akun_demo',

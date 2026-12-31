@@ -258,6 +258,7 @@
         </div>
     </div>
 </div>
+@include('cms::backend.layout.summernote-cari')
 @push('scripts')
     <script src="https://js.puter.com/v2/"></script>
 @endpush
@@ -1324,6 +1325,9 @@
                         }
                     }
 
+                    var ctxCari = $editor.data('summernote');
+                    if (ctxCari && window.pasangCariEditor) window.pasangCariEditor(ctxCari);
+
                     // MutationObserver for iframes to enforce style="width:100%;height:500px;" and no width/height attributes
                     var $editable = $noteEditor.find('.note-editable');
                     if ($editable.length && window.MutationObserver) {
@@ -1799,6 +1803,7 @@
                 @if(function_exists('current_module') && isset(current_module()?->form?->editor_mode) && current_module()?->form?->editor_mode == 'simple')
                     ['style', ['style', 'bold', 'italic', 'underline', 'clear']],
                     ['para', ['paragraph']],
+                    ['cari', ['cariKata']],
                     ['view', ['fullscreen', 'codeview']],
                 @else
                     ['style', ['style', 'bold', 'italic', 'underline', 'clear']],
@@ -1811,6 +1816,7 @@
                     ['insert', ['link', 'video', 'hr']],
                     ['embed', ['embedUrl']],
                     ['table', ['table']],
+                    ['cari', ['cariKata']],
                     ['view', ['fullscreen', 'codeview']],
                     ['custom', ['aiGenerate']],
                 @endif
@@ -1843,6 +1849,13 @@
                     return button.render();
                 },
                 aiGenerate: aiButton,
+                cariKata: function (context) {
+                    return $.summernote.ui.button({
+                        contents: '<i class="fa fa-search" aria-hidden="true"></i>',
+                        tooltip: 'Cari & ganti kata (' + (/Mac/.test(navigator.platform || '') ? '⌘F' : 'Ctrl+F') + ')',
+                        click: function () { if (context.cariKata) context.cariKata(); }
+                    }).render();
+                },
                 embedUrl: function () {
                     var ui = $.summernote.ui;
                     var button = ui.button({

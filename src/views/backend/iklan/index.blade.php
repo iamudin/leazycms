@@ -23,7 +23,7 @@
     <div class="tnt-atas">
         <div class="pos-kepala dft-kepala dft-kepala--iklan"><i class="fa fa-bullhorn" aria-hidden="true"></i><div><h1>Iklan Tenant</h1><div class="tnt-redup">Banner Anda yang tampil otomatis di website tenant, tanpa mengubah templatenya</div></div></div>
         <div class="tnt-aksi">
-            <a wire:navigate href="{{ route('monetisasi') }}" class="tnt-tombol"><i class="fa fa-money" style="color:#c2570c" aria-hidden="true"></i> Google AdSense</a>
+            @if(\Leazycms\Web\Support\Adsense::boleh())<a wire:navigate href="{{ route('monetisasi') }}" class="tnt-tombol"><i class="fa fa-money" style="color:#c2570c" aria-hidden="true"></i> Google AdSense</a>@endif
             <a wire:navigate href="{{ route('banner-tenant.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Buat iklan</a>
         </div>
     </div>

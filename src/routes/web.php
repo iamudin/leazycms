@@ -74,13 +74,22 @@ Route::match(['get', 'post'], '/', [WebController::class, 'home'])->name('home')
 Route::get('logo.webp', [Leazycms\Web\Http\Controllers\VisitorStatsController::class, 'logoGenerator'])->name('logo');
 Route::post('pollingentry/submit', [WebController::class, 'pollingsubmit'])->name('pollingsubmit')->middleware('throttle:20,1');
 Route::get('polling/{keyword}', [WebController::class, 'polling'])->where('keyword', '[a-z0-9_-]+')->name('polling.tampil')->middleware(['public', TrackVisitor::class]);
+Route::controller(\Leazycms\Web\Http\Controllers\BannerOrderController::class)->prefix('pasang-banner')->name('sewa')->middleware('public')->group(function () {
+    // Alamat pesanan bersifat rahasia, jadi hanya halaman depannya yang dicatat di statistik
+    Route::get('/', 'formulir')->middleware(TrackVisitor::class);
+    Route::post('/', 'pesan')->name('.pesan')->middleware('throttle:10,10,sewa-kirim');
+    Route::get('{kode}', 'pesanan')->where('kode', '[a-z0-9]{32}')->name('.lihat')->middleware('throttle:60,1,sewa-lihat');
+    Route::get('{kode}/gambar', 'gambar')->where('kode', '[a-z0-9]{32}')->name('.gambar')->middleware('throttle:60,1,sewa-lihat');
+    Route::post('{kode}/bukti', 'bukti')->where('kode', '[a-z0-9]{32}')->name('.bukti')->middleware('throttle:10,10,sewa-kirim');
+    Route::post('{kode}/batal', 'batal')->where('kode', '[a-z0-9]{32}')->name('.batal')->middleware('throttle:10,10,sewa-kirim');
+});
 Route::post('form-submit/{module}', [WebController::class, 'formSubmit'])->name('post.form.submit')->middleware(['public', TrackVisitor::class, 'throttle:20,1']);
 Route::match(['get', 'post'], 'lz-track/{module}', [WebController::class, 'track'])->name('post.track')->middleware(['public', TrackVisitor::class, 'throttle:30,1']);
 Route::get('lz-track/{module}/{post}/pdf', [WebController::class, 'trackPdf'])->name('post.track.pdf')->whereNumber('post')->middleware(['public', 'throttle:10,1']);
 
 Route::match(['get', 'post'], '/{slug}', [WebController::class, 'detail'])
     ->where('slug', '(?!(?:' . implode('|', array_merge(
-        [admin_path(), 'search', 'tags', 'log-viewer', 'author', 'sitemap.xml', 'favicon.icon', 'logo.webp', 'stats.webp', 'lz-tts', 'form-submit', 'lz-track', 'coba-admin'],
+        [admin_path(), 'search', 'tags', 'log-viewer', 'author', 'sitemap.xml', 'favicon.icon', 'logo.webp', 'stats.webp', 'lz-tts', 'form-submit', 'lz-track', 'coba-admin', 'pasang-banner'],
         $modules->pluck('name')->toArray()
     )) . ')$)[a-zA-Z0-9-_]+')
     ->middleware(['public', TrackVisitor::class]);
