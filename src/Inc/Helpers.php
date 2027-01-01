@@ -3571,7 +3571,7 @@ if (!function_exists('get_ip_info')) {
                 if (class_exists(\Stevebauman\Location\Facades\Location::class)) {
                     $data = \Stevebauman\Location\Facades\Location::get($ip);
                     return $data ? [
-                        'countryCode' => str($data->countryCode ?? '')->lower(),
+                        'countryCode' => strtolower((string) ($data->countryCode ?? '')),
                         'country' => $data->countryName ?? null,
                         'city' => $data->cityName ?? null,
                         'region' => $data->regionName ?? null,

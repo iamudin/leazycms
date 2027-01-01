@@ -41,12 +41,24 @@ class PostPreview
         $alamat = (clone $post)->setRawAttributes(['tenant_id' => $post->tenant_id, 'url' => $post->type === 'page' ? $slug : $post->type . '/' . $slug])->link;
         $kunci = Str::random(40);
         Cache::put(self::kunci($kunci), [
-            'post' => $post->id, 'tipe' => $post->type, 'user' => $oleh->id, 'isi' => $isi, 'asal' => request()->getSchemeAndHttpHost(),
+            'post' => $post->id, 'tipe' => $post->type, 'user' => $oleh->id, 'isi' => $isi === null ? null : self::polos($isi), 'asal' => request()->getSchemeAndHttpHost(),
             // Admin utama yang melihat tulisan tenant tidak masuk di website tenant itu, jadi kuncinya yang menjadi izin
             'lintas' => strcasecmp((string) parse_url($alamat, PHP_URL_HOST), request()->getHost()) !== 0,
         ], now()->addMinutes(self::MENIT));
 
         return $alamat . '?' . self::PARAM . '=' . $kunci;
+    }
+
+    /** Cache Laravel 13 tidak mengembalikan objek, sedangkan kolom seperti slug bisa berupa Stringable. */
+    private static function polos(array $isi): array
+    {
+        return array_map(fn ($n) => match (true) {
+            is_array($n) => self::polos($n),
+            $n instanceof \DateTimeInterface => $n->format('Y-m-d H:i:s'),
+            $n instanceof \BackedEnum => $n->value,
+            is_object($n) => $n instanceof \Stringable ? (string) $n : json_encode($n),
+            default => $n,
+        }, $isi);
     }
 
     private static function kunci(string $acak): string
