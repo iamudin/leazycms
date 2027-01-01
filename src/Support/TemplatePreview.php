@@ -61,7 +61,7 @@ class TemplatePreview
     /** Syaratnya sama dengan membuka editor template. */
     private static function allowed(): bool
     {
-        return (bool) Auth::user()?->isAdmin() && (is_main_domain() || get_option('can_edit_template') != 'N');
+        return (bool) Auth::user()?->isAdmin() && TemplateFiles::bolehMengedit();
     }
 
     /* ---- Draf ---- */

@@ -69,7 +69,8 @@ class TemplateNeeds
                 Log::warning("Kebutuhan template \"{$nama}\" gagal diperiksa: " . $e->getMessage());
                 continue;
             }
-            if ($r === null) {
+            // Pengaturan dikunci selama website ditinjau, jadi yang dihimbau hanya isi modul
+            if ($r === null || ($r !== true && !(is_array($butuh) && isset($butuh['module'])) && TenantReview::kunci() !== TenantReview::TERBUKA)) {
                 continue;
             }
             $hasil['jumlah']++;

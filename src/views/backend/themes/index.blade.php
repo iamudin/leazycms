@@ -32,7 +32,7 @@
 <div class="tnt pos usr dft" data-tindak="{{ route('theme.tindak') }}">
     <div class="tnt-atas">
         <div class="pos-kepala dft-kepala dft-kepala--tema"><i class="fa fa-paint-brush" aria-hidden="true"></i><div><h1>Tema</h1><div class="tnt-redup">Tampilan yang bisa dipilih untuk website tenant</div></div></div>
-        <div class="tnt-aksi"><a wire:navigate href="{{ route('theme.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Tambah tema</a></div>
+        <div class="tnt-aksi">@if(Route::has('wb.categories'))<a wire:navigate href="{{ route('wb.categories') }}" class="tnt-tombol"><i class="fa fa-tags" aria-hidden="true"></i> Kategori</a>@endif<a wire:navigate href="{{ route('theme.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Tambah tema</a></div>
     </div>
     @include('cms::backend.layout.error')
     <div class="tnt-kotak">

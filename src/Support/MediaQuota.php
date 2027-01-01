@@ -13,11 +13,18 @@ class MediaQuota
     /** Ukuran satu berkas bila domain utama belum mengaturnya di Setting (opsi max_upload_mb). */
     public const BAWAAN_MB = 20;
 
-    /** Ukuran terbesar satu berkas. Diatur domain utama untuk semua tenant, dan tidak pernah melebihi batas PHP di server. */
+    /** Batas satu berkas selama website pendaftar baru masih ditinjau. */
+    public const TINJAU_MB = 1;
+
+    /**
+     * Ukuran terbesar satu berkas, tidak pernah melebihi batas PHP di server. Tenant memakai batasnya sendiri dari
+     * menu Tenants; bila tidak diisi, mengikuti batas di Setting website utama.
+     */
     public static function maxBytes(): int
     {
-        // Dibaca dari opsi domain utama, bukan get_option(): tenant tidak boleh menimpanya
-        $mb = (int) (config('modules.multisite_enabled') ? (app()->bound('default.options') ? app('default.options')['max_upload_mb'] ?? 0 : 0) : get_option('max_upload_mb'));
+        // Bukan get_option(): opsinya hanya boleh ditulis website utama, lihat disallow_option_key()
+        $sendiri = config('modules.multisite_enabled') && app()->bound('tenant.options') && !is_main_domain() ? (int) (app('tenant.options')['max_upload_mb'] ?? 0) : 0;
+        $mb = $sendiri > 0 ? $sendiri : (int) (config('modules.multisite_enabled') ? (app()->bound('default.options') ? app('default.options')['max_upload_mb'] ?? 0 : 0) : get_option('max_upload_mb'));
         $maks = (int) min(($mb > 0 ? $mb : self::BAWAAN_MB) * 1048576, UploadedFile::getMaxFilesize());
 
         return DemoMode::aktif() ? min($maks, DemoMode::MAKS_KB * 1024) : $maks;

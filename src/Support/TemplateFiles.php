@@ -21,6 +21,48 @@ class TemplateFiles
     /** Berkas inti template yang tidak boleh dihapus dari editor. */
     private const PROTECTED = ['/modules.blade.php', '/home.blade.php', '/header.blade.php', '/footer.blade.php'];
 
+    /** Kode template dijalankan server, jadi tenant harus diizinkan dengan jelas. Izin yang kosong berarti tidak. */
+    public static function bolehMengedit(): bool
+    {
+        return is_main_domain() || get_option('can_edit_template') === 'Y';
+    }
+
+    public static function bolehModules(): bool
+    {
+        return is_main_domain() || static::tenantCanEditModules();
+    }
+
+    /**
+     * Alamat berkas atau folder di dalam $akar, diawali garis miring, atau null bila keluar dari situ.
+     * Folder paling atas ditulis sebagai string kosong. Tautan (symlink) yang menuju ke luar juga ditolak.
+     */
+    public static function jalur(string $akar, mixed $jalur, bool $berkas): ?string
+    {
+        if (!is_string($jalur) || preg_match('/[\x00-\x1f\\\\]/', $jalur)) {
+            return null;
+        }
+        $bagian = array_values(array_filter(explode('/', $jalur), fn ($b) => $b !== ''));
+        foreach ($bagian as $b) {
+            if (str_starts_with($b, '.')) {
+                return null;
+            }
+        }
+        if ($berkas && (!$bagian || !in_array(strtolower(pathinfo(end($bagian), PATHINFO_EXTENSION)), [...self::EDITABLE, 'json'], true))) {
+            return null;
+        }
+        $hasil = $bagian ? '/' . implode('/', $bagian) : '';
+
+        // Berkasnya mungkin belum ada, jadi yang diperiksa folder terdekat yang sudah ada
+        $dasar = realpath($akar);
+        $ada = $akar . $hasil;
+        while (!file_exists($ada) && !is_link($ada) && strlen($ada) > strlen($akar)) {
+            $ada = dirname($ada);
+        }
+        $nyata = realpath($ada);
+
+        return $dasar && $nyata && ($nyata === $dasar || str_starts_with($nyata, $dasar . '/')) ? $hasil : null;
+    }
+
     /** @return array<int, array{key: string, title: string, writable: bool, nodes: array}> */
     public static function sections(): array
     {

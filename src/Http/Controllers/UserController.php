@@ -227,6 +227,9 @@ class UserController extends Controller implements HasMiddleware
             $data['host'] = $request->getHost();
         }
         $user->update($data);
+        if ($user->id === $request->user()->id) {
+            \Leazycms\Web\Support\SingleDevice::catatSandi($user);
+        }
         $this->simpanFoto($request, $user);
 
         return $this->jawab($request, 'Perubahan disimpan.');
@@ -318,7 +321,9 @@ class UserController extends Controller implements HasMiddleware
         if (!$this->tanpaSandi($request) && !Hash::check($data['password_lama'], $user->password)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['password_lama' => 'Password sekarang salah.']);
         }
-        $user->update(['password' => Hash::make($data['password'])]);
+        // Sesi ini yang tercatat, jadi perangkat lain perlu masuk lagi
+        $user->update(['password' => Hash::make($data['password']), 'active_session' => md5(md5($request->session()->id()))]);
+        \Leazycms\Web\Support\SingleDevice::catatSandi($user);
         $request->session()->forget('masuk_lewat_tautan');
 
         return $this->jawab($request, 'Password diganti.', null, ['muat' => true]);

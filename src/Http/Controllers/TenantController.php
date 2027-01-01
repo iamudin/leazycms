@@ -20,6 +20,7 @@ use Leazycms\Web\Models\User;
 use Leazycms\Web\Services\TenantRemover;
 use Leazycms\Web\Support\DemoMode;
 use Leazycms\Web\Support\SiteCategory;
+use Leazycms\Web\Support\TenantReview;
 
 class TenantController extends Controller implements HasMiddleware
 {
@@ -143,6 +144,7 @@ class TenantController extends Controller implements HasMiddleware
 
         return view('cms::backend.tenants.index', compact('stats', 'tenants', 'status', 'kategori', 'cari', 'urut') + [
             'daftarStatus' => self::STATUSES,
+            'tinjauan' => TenantReview::daftar(),
             'daftarCiri' => config('modules.ads_tools') ? self::CIRI : array_diff_key(self::CIRI, array_flip(self::IZIN_IKLAN)),
             'cekCiri' => self::menyala(...),
             'jumlah' => DB::table('tenants')->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
@@ -181,6 +183,25 @@ class TenantController extends Controller implements HasMiddleware
         return response()->json(['message' => $tenant->name . ' sekarang berstatus ' . self::STATUSES[$status] . '.']);
     }
 
+    /** Nyalakan atau selesaikan masa tinjau sebuah website. */
+    public function tinjau(Request $request, Tenant $tenant)
+    {
+        abort_if($tenant->id == 1, 422, 'Website utama tidak bisa ditinjau.');
+        $nyala = $request->validate(['ditinjau' => 'required|boolean'])['ditinjau'];
+        $kini = TenantReview::untuk($tenant->id);
+        if ((bool) $nyala === (bool) $kini) {
+            return response()->json(['message' => 'Keadaannya sudah berubah. Muat ulang halaman ini.'], 409);
+        }
+        if ($nyala) {
+            TenantReview::mulai($tenant, null, null);
+            $pesan = $tenant->name . ' sekarang ditinjau. Pengunjung belum bisa membukanya.';
+        } else {
+            $pesan = TenantReview::putuskan($tenant, true);
+        }
+
+        return response()->json(['message' => $pesan, 'ditinjau' => (bool) $nyala, 'unggah' => (string) DB::table('options')->where('tenant_id', $tenant->id)->where('name', 'max_upload_mb')->value('value')]);
+    }
+
     public function create()
     {
         $themes = Theme::where('status', 'active')->get();
@@ -203,8 +224,10 @@ class TenantController extends Controller implements HasMiddleware
             'modules' => 'nullable|array',
             'plugins' => 'nullable|array',
             'disk_space' => 'nullable|integer|min:0',
+            'options.max_upload_mb' => 'nullable|integer|min:1|max:2048',
             'admin_password' => 'required|string|min:8|regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[$@$!%*?&])[A-Za-z\d$@$!%*?&]+$/',
         ], [
+            'options.max_upload_mb.*' => 'Ukuran berkas maksimal harus angka 1 sampai 2048.',
             'admin_password.regex' => 'Password admin harus minimal 8 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol.',
         ]);
         $this->periksaDemo($request);
@@ -422,6 +445,7 @@ class TenantController extends Controller implements HasMiddleware
             'modules' => 'nullable|array',
             'plugins' => 'nullable|array',
             'disk_space' => 'nullable|integer|min:0',
+            'options.max_upload_mb' => 'nullable|integer|min:1|max:2048',
         ];
 
         if (!$isMainDomain) {
@@ -433,6 +457,7 @@ class TenantController extends Controller implements HasMiddleware
         }
 
         $request->validate($rules, [
+            'options.max_upload_mb.*' => 'Ukuran berkas maksimal harus angka 1 sampai 2048.',
             'admin_password.regex' => 'Password admin harus minimal 8 karakter dan mengandung huruf besar, huruf kecil, angka, serta simbol.',
         ]);
         $demoLama = !$isMainDomain && DB::table('options')->where('tenant_id', $tenant->id)->where('name', 'akun_demo')->value('value') === '1';
@@ -780,7 +805,8 @@ class TenantController extends Controller implements HasMiddleware
         }
         $options = $request->input('options', []);
         if ($tenant->domain === parse_url(config('app.url'), PHP_URL_HOST)) {
-            unset($options['akun_demo'], $options['demo_menit'], $options['demo_tautan']);
+            // Batas unggahan website utama diatur di Setting
+            unset($options['akun_demo'], $options['demo_menit'], $options['demo_tautan'], $options['max_upload_mb']);
         } elseif (($options['akun_demo'] ?? null) === '1') {
             $options['allow_multi_login'] = '1';
         }

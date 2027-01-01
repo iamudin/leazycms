@@ -7,6 +7,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Str;
 use Illuminate\Http\Request;
 use Leazycms\Web\Support\LoginTheme;
+use Leazycms\Web\Support\TemplateFiles;
 use Leazycms\Web\Models\Post;
 use Leazycms\Web\Models\Option;
 use Leazycms\FLC\Models\Comment;
@@ -388,55 +389,6 @@ if(!is_main_domain()){
     public function visitor(Request $request)
     {
         return view('cms::backend.visitorchart', (new \Leazycms\Web\Support\VisitorReport($request))->data());
-    }
-    function generate_key()
-    {
-
-        $key = Str::random(32);
-        rewrite_env(['ENV_KEY' => $key]);
-        return $key;
-    }
-    public function apikey(Request $request)
-    {
-        admin_only();
-
-
-        if ($request->isMethod('post')) {
-
-            $envKey = config('modules.env_key');
-
-            $wasEncrypted = file_exists(base_path('.env.encrypted'));
-            // Jika terenkripsi → decrypt dulu
-            if ($wasEncrypted) {
-                Artisan::call('env:decrypt', [
-                    '--force' => true,
-                    '--key' => $envKey,
-                ]);
-            }
-
-            if (app()->configurationIsCached()) {
-                Artisan::call('config:clear');
-                $key = $this->generate_key();
-                Artisan::call('config:cache');
-                if ($wasEncrypted) {
-                    Artisan::call('env:encrypt', [
-                        '--force' => true,
-                        '--key' => $key,
-                    ]);
-                    $envFile = base_path('.env');
-                    if (file_exists($envFile)) {
-                        unlink($envFile);
-                    }
-                }
-            } else {
-                $this->generate_key();
-            }
-
-
-
-            return to_route('apikey')->with('success', 'APP_KEY berhasil digenerate ulang!');
-        }
-        return view('cms::backend.apikey', ['key' => config('modules.env_key') ? md5(enc64(config('modules.env_key'))) : null]);
     }
     public function option(Request $request, $slug = null)
     {
@@ -1248,6 +1200,8 @@ if(!is_main_domain()){
     function admin_path(Request $request, $path)
     {
         admin_only();
+        // Menyusun ulang cache alamat untuk seluruh server
+        abort_if(!is_main_domain(), 404);
         $pathnew = base64_decode($path);
         if ($pathnew && $pathnew != admin_path()) {
             Artisan::call('route:cache');
@@ -2277,7 +2231,7 @@ if(!is_main_domain()){
     public function editorTemplate(Request $request)
     {
         admin_only();
-        abort_if(!is_main_domain() && get_option('can_edit_template') == 'N', 404);
+        abort_unless(TemplateFiles::bolehMengedit(), 404);
         $templateSlug = template();
         $templateRootPath = resource_path('views/template/' . $templateSlug);
         $defaultfile = enc64('/home.blade.php');
@@ -2285,7 +2239,14 @@ if(!is_main_domain()){
         if (!file_exists($path . dec64($defaultfile))) {
             File::put($path . dec64($defaultfile), '<h1>Your Script Here</h1>');
         }
-        $file = $request->edit ? dec64($request->edit) : dec64($defaultfile);
+        $file = $request->edit ? (is_string($request->edit) ? (string) dec64($request->edit) : '') : dec64($defaultfile);
+        $pengendali = Str::endsWith($file, 'Controller.php');
+        if ($file !== '/global:modules.blade.php' || !is_main_domain()) {
+            // Controller milik seluruh server, jadi hanya untuk website utama
+            abort_if($pengendali && !is_main_domain(), 404);
+            $file = TemplateFiles::jalur($pengendali ? app_path('Http/Controllers') : $templateRootPath, $file, true);
+            abort_if($file === null, 404);
+        }
         if (config('modules.multisite_enabled') && is_main_domain()) {
             if ($file === '/global:modules.blade.php') {
                 $path = resource_path('views/template');
@@ -2323,14 +2284,25 @@ if(!is_main_domain()){
             if (!file_exists($path . $file)) {
                 File::put($path . $file, '/*You JS Here*/');
             }
-        } elseif (Str::endsWith($file, 'Controller.php')) {
-            $path = app_path('Http/Controllers/');
-            if (!file_exists($path . '/' . $file)) {
-                Artisan::call('make:controller ' . Str::beforeLast($file, '.php'));
+        } elseif ($pengendali) {
+            $path = app_path('Http/Controllers');
+            if (!file_exists($path . $file)) {
+                Artisan::call('make:controller', ['name' => ltrim(Str::beforeLast($file, '.php'), '/')]);
             }
-        } else {
         }
         if ($request->isMethod('post')) {
+            // Folder dan berkas yang dikirim browser tidak boleh keluar dari folder template
+            foreach (['current_path' => false, 'filepath' => false, 'dirname' => false, 'filename' => true] as $isian => $berkas) {
+                $membuat = in_array($request->type, ['create_dir', 'create_file'], true) && in_array($isian, ['dirname', 'filename'], true);
+                if ($membuat || !$request->filled($isian)) {
+                    continue; // Nama baru dibersihkan dengan slug() di bawah
+                }
+                $hapusPengendali = $isian === 'filename' && Str::endsWith((string) (is_string($request->$isian) ? $request->$isian : ''), 'Controller.php');
+                abort_if($hapusPengendali && !is_main_domain(), 404);
+                $aman = TemplateFiles::jalur($hapusPengendali ? app_path('Http/Controllers') : $templateRootPath, $request->$isian, $berkas);
+                abort_if($aman === null, 404);
+                $request->merge([$isian => $aman]);
+            }
             switch ($request->type) {
                 case 'export_template':
                     abort_if(!File::isDirectory($templateRootPath) && !is_main_domain(), 404);
@@ -2390,6 +2362,9 @@ if(!is_main_domain()){
                     if ($filename === '.blade.php') {
                         return response()->json(['error' => 'Nama berkas harus berisi huruf atau angka.'], 422);
                     }
+                    if (!TemplateFiles::bolehModules() && str_contains($filename, 'modules')) {
+                        return response()->json(['error' => 'Nama berkas itu tidak bisa dipakai.'], 422);
+                    }
                     if (!file_exists($path . $filepath . '/' . $filename)) {
                         $myfile = fopen($path . $filepath . '/' . $filename, "w") or die("Unable to open file!");
                         fwrite($myfile, '<h1>You Script Here</h1>');
@@ -2422,7 +2397,6 @@ if(!is_main_domain()){
                     }
                     if (Str::endsWith($filename, 'Controller.php')) {
                         $path = app_path('Http/Controllers');
-                        $filename = '/' . $filename;
                     }
                     if (file_exists($path . $filename)) {
                         unlink($path . $filename);

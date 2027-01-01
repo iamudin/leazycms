@@ -63,7 +63,7 @@ class Adsense
         $isi = self::uraikan(app()->bound('default.options') ? (app('default.options')[self::OPSI_TENANT] ?? null) : null);
 
         return self::rapikan($isi) + [
-            'kategori' => array_values(array_intersect(array_keys(SiteCategory::ALL), (array) ($isi['kategori'] ?? array_diff(array_keys(SiteCategory::ALL), self::TANPA_IKLAN)))),
+            'kategori' => isset($isi['kategori']) ? SiteCategory::chosen((array) $isi['kategori']) : array_values(array_diff(array_keys(SiteCategory::all()), SiteCategory::chosen(self::TANPA_IKLAN))),
             'tanpa_kategori' => !empty($isi['tanpa_kategori']),
         ];
     }

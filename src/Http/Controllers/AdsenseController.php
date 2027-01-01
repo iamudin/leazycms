@@ -111,7 +111,7 @@ class AdsenseController extends Controller implements HasMiddleware
             'buka' => 'nullable|array',
             'buka.*' => 'string|max:100',
             'kategori' => 'nullable|array',
-            'kategori.*' => [Rule::in(array_keys(SiteCategory::ALL))],
+            'kategori.*' => [Rule::in(array_keys(SiteCategory::all()))],
         ]);
         $id = Adsense::ambilId($isi['id'] ?? '');
         $aktif = $request->boolean('aktif');

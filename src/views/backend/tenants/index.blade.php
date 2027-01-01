@@ -78,6 +78,7 @@
                     @php
                         $opsi = $tenant->options->pluck('value', 'name');
                         $utama = $tenant->id === 1;
+                        $tinjau = $tinjauan[$tenant->id] ?? null;
                         $parkir = $opsi->get('parked_domain');
                         $kategoriTenant = \Leazycms\Web\Support\SiteCategory::current($opsi->get('category'));
                         $namaTema = $tenant->custom_theme ? preg_replace('/-' . $tenant->id . '$/', '', $tenant->theme ?: (string) $opsi->get('template')) : ($opsi->get('template') ?: $tenant->theme);
@@ -103,7 +104,7 @@
                                 <div class="tnt-redup">{{ number_format($tenant->berkas, 0, ',', '.') }} file{{ $batas ? ', terpakai ' . $persen . '%' : ', tanpa batas' }}</div>
                             </div>
                         </td>
-                        <td data-label="Status"><div><span class="tnt-cap tnt-cap--{{ $tenant->status }}">{{ $daftarStatus[$tenant->status] ?? $tenant->status }}</span></div></td>
+                        <td data-label="Status"><div><span class="tnt-cap tnt-cap--{{ $tenant->status }}">{{ $daftarStatus[$tenant->status] ?? $tenant->status }}</span>@if($tinjau)<div class="mt-1"><span class="tnt-cap tnt-cap--{{ $tinjau['status'] === 'ditolak' ? 'inactive' : 'suspended' }}">{{ $tinjau['status'] === 'ditolak' ? 'Ditolak' : 'Sedang ditinjau' }}</span></div>@endif</div></td>
                         <td class="aksi">
                             <div class="tnt-aksi">
                                 <a wire:navigate href="{{ route('tenant.edit', $tenant->id) }}" class="tnt-tombol"><i class="fa fa-pencil" aria-hidden="true"></i> Kelola</a>
@@ -120,6 +121,8 @@
                                                 @continue($kunci === $tenant->status)
                                                 <button type="button" class="dropdown-item" data-status="{{ $kunci }}" data-nama-status="{{ $nama }}" data-url="{{ route('tenant.status', $tenant->id) }}" data-nama="{{ $tenant->name }}"><i class="fa {{ $tab[$kunci][0] ?? 'fa-circle-o' }}" style="color:{{ $tab[$kunci][1] ?? 'inherit' }}" aria-hidden="true"></i> {{ $nama }}</button>
                                             @endforeach
+                                            <div class="dropdown-divider"></div>
+                                            <button type="button" class="dropdown-item" data-tinjau="{{ $tinjau ? 0 : 1 }}" data-url="{{ route('tenant.tinjau', $tenant->id) }}" data-nama="{{ $tenant->name }}"><i class="fa {{ $tinjau ? 'fa-check' : 'fa-clock-o' }}" style="color:{{ $tinjau ? '#15803d' : '#b45309' }}" aria-hidden="true"></i> {{ $tinjau ? 'Selesai ditinjau, setujui' : 'Tandai sedang ditinjau' }}</button>
                                             <div class="dropdown-divider"></div>
                                             <button type="button" class="dropdown-item bahaya" data-id="{{ $tenant->id }}" data-hapus="{{ route('tenant.destroy', $tenant->id) }}" data-nama="{{ $tenant->name }}" data-domain="{{ $tenant->domain }}" data-berkas="{{ $tenant->berkas }}"><i class="fa fa-trash-o" aria-hidden="true"></i> Hapus tenant</button>
                                         @endunless
@@ -207,6 +210,23 @@ document.addEventListener('DOMContentLoaded', function () {
                     notif(r.message, 'success');
                     muat(window.location.href);
                 }).fail(function (xhr) { gagal(xhr, 'Status belum berubah. Coba lagi.'); });
+            });
+        });
+    });
+
+    daftar.querySelectorAll('[data-tinjau]').forEach(function (tombol) {
+        tombol.addEventListener('click', function () {
+            var d = tombol.dataset, nyala = d.tinjau === '1';
+            konfirmasi({
+                title: nyala ? 'Tinjau website ini?' : 'Setujui website ini?',
+                text: d.nama + (nyala ? ' tidak bisa dibuka pengunjung dan panelnya dibatasi sampai Anda menyetujuinya.' : ' bisa dibuka pengunjung dan panelnya terbuka kembali.'),
+                type: 'warning', showCancelButton: true, confirmButtonText: nyala ? 'Mulai tinjau' : 'Setujui', cancelButtonText: 'Batal'
+            }, function (ya) {
+                if (!ya) return;
+                kirim(d.url, 'PATCH', { ditinjau: d.tinjau }).done(function (r) {
+                    notif($('<i>').text(r.message).html(), 'success');
+                    muat(window.location.href);
+                }).fail(function (xhr) { gagal(xhr, 'Belum berubah. Coba lagi.'); });
             });
         });
     });

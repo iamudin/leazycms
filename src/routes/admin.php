@@ -163,7 +163,6 @@ Route::controller(\Leazycms\Web\Http\Controllers\LogController::class)->prefix('
 Route::get('cari-cepat', \Leazycms\Web\Http\Controllers\PanelSearchController::class)->middleware('throttle:120,1')->name('panel.search');
 Route::controller(PanelController::class)->group(function () {
     Route::get('dashboard', 'index')->name('panel.dashboard');
-    Route::match(['post', 'get'], 'apikey', 'apikey')->name('apikey');
     Route::match(['get', 'post'], 'dashboard/visitor-stats', 'visitor')->name('visitor.data');
     Route::get('admin_path/{path}', 'admin_path')->name('admin_path_changer');
     Route::match(['get', 'post'], 'appearance', 'appearance')->name('appearance');
@@ -216,6 +215,7 @@ if (config('modules.multisite_enabled')) {
     Route::controller(TenantController::class)->group(function () {
         Route::get('tenant', 'index')->name('tenant.index');
         Route::patch('tenant/{tenant}/status', 'status')->name('tenant.status');
+        Route::patch('tenant/{tenant}/tinjau', 'tinjau')->name('tenant.tinjau');
         Route::get('tenant/create', 'create')->name('tenant.create');
         Route::post('tenant/create', 'store')->name('tenant.store');
         Route::get('tenant/{tenant}/login', 'loginToTenant')->name('tenant.login');

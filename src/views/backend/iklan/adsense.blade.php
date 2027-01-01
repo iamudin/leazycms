@@ -93,7 +93,7 @@
                         <div class="set-daftar">@include('cms::backend.setting.saklar', ['nama' => 'tenant_aktif', 'nilai' => 1, 'label' => 'Tampilkan iklan di website tenant', 'bantuan' => 'Tenant yang diberi izin Bebas iklan tetap tanpa iklan.', 'aktif' => $tenant['aktif'], 'terkunci' => $belumLengkap && !$tenant['aktif']])</div>
                         <p class="set-peringatan">Isi website tenant ikut dinilai Google. Pelanggaran di satu website bisa membuat akun AdSense Anda dibatasi.</p>
                         <div class="tnt-kolom"><span class="tnt-label">Hanya di website berkategori</span><div class="tnt-pilihan">
-                            @foreach(SiteCategory::ALL as $k => $ket)<label class="tnt-pilih"><input type="checkbox" name="kategori[]" value="{{ $k }}" @checked(in_array($k, $tenant['kategori'], true))><span><b>{{ $k }}</b><span class="tnt-redup">{{ $jumlah[$k] ?? 0 }} website aktif</span></span></label>@endforeach
+                            @foreach(SiteCategory::all() as $k => $ket)<label class="tnt-pilih"><input type="checkbox" name="kategori[]" value="{{ $k }}" @checked(in_array($k, $tenant['kategori'], true))><span><b>{{ $k }}</b><span class="tnt-redup">{{ $jumlah[$k] ?? 0 }} website aktif</span></span></label>@endforeach
                             <label class="tnt-pilih"><input type="checkbox" name="tanpa_kategori" value="1" @checked($tenant['tanpa_kategori'])><span><b>Belum berkategori</b><span class="tnt-redup">{{ $jumlah[''] ?? 0 }} website aktif</span></span></label>
                         </div></div>
                         <p class="tnt-redup mb-0">Tenant yang memakai domain sendiri bisa memasang akun AdSense miliknya setelah izin <strong>Google AdSense</strong> dinyalakan di menu Tenants.</p>

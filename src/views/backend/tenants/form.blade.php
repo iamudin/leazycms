@@ -103,6 +103,13 @@
                                 @endforeach
                             </div>
                         </div>
+                        @if($tenant)
+                            @php $tinjau = \Leazycms\Web\Support\TenantReview::untuk($tenant->id); @endphp
+                            <div class="tnt-kolom">
+                                <span class="tnt-label">Masa tinjau</span>
+                                <div class="tnt-pilihan tnt-pilihan--dua"><label class="tnt-pilih"><input id="tnt-tinjau" type="checkbox" data-url="{{ route('tenant.tinjau', $tenant->id) }}" @checked($tinjau)><span><b>Sedang ditinjau</b><span class="tnt-redup">Pengunjung belum bisa membuka website ini, panelnya dibatasi, dan unggahannya paling besar {{ \Leazycms\Web\Support\MediaQuota::TINJAU_MB }} MB. Matikan untuk menyetujuinya. Langsung berlaku tanpa menekan Simpan.</span>@if(($tinjau['status'] ?? '') === 'ditolak')<span class="tnt-redup" data-ditolak>Website ini sudah ditolak{{ $tinjau['alasan'] ? ': ' . $tinjau['alasan'] : '' }}. Panelnya terkunci penuh.</span>@endif</span></label></div>
+                            </div>
+                        @endif
                     @endunless
                 </section>
 
@@ -200,6 +207,18 @@
                         <input id="tnt-disk" class="tnt-isian" name="disk_space" type="number" min="0" value="{{ old('disk_space', $tenant->disk_space ?? '') }}" style="max-width:220px">
                         <p class="tnt-redup">Kosongkan atau isi 0 untuk tanpa batas.</p>
                     </div>
+                    @unless($utama)
+                        @php
+                            $unggahUmum = (int) (DB::table('options')->whereNull('tenant_id')->where('name', 'max_upload_mb')->value('value') ?: \Leazycms\Web\Support\MediaQuota::BAWAAN_MB);
+                            $tinjauUnggah = $tenant ? \Leazycms\Web\Support\TenantReview::untuk($tenant->id) : null;
+                        @endphp
+                        <div class="tnt-kolom">
+                            <label for="tnt-unggah">Ukuran berkas maksimal (MB)</label>
+                            <input id="tnt-unggah" class="tnt-isian" name="options[max_upload_mb]" type="number" min="1" max="2048" inputmode="numeric" placeholder="{{ $unggahUmum }}" value="{{ old('options.max_upload_mb', $options['max_upload_mb'] ?? '') }}" style="max-width:220px">
+                            <p class="tnt-redup">Batas satu berkas yang diunggah tenant ini. Kosongkan untuk mengikuti Setting website utama ({{ $unggahUmum }} MB). Server ini menerima paling besar {{ size_as_kb((int) \Illuminate\Http\UploadedFile::getMaxFilesize()) }}.</p>
+                            @if($tinjauUnggah && array_key_exists('unggah_semula', $tinjauUnggah))<p class="tnt-redup" data-tinjau-unggah>Website ini masih ditinjau, jadi batasnya {{ \Leazycms\Web\Support\MediaQuota::TINJAU_MB }} MB. Setelah disetujui kembali ke {{ $tinjauUnggah['unggah_semula'] ?: $unggahUmum }} MB, kecuali Anda mengubahnya di sini.</p>@endif
+                        </div>
+                    @endunless
                     <div class="tnt-izin">
                         @foreach($izin as [$nama, $judul, $arti, $bawaan, $tampil])
                             @continue(!$tampil)
@@ -298,6 +317,34 @@ document.addEventListener('DOMContentLoaded', function () {
         belum.hidden = false;
         var bagian = e.target.closest('.tnt-bagian');
         if (bagian) form.querySelector('.tnt-nav [data-ke="' + bagian.dataset.bagian + '"]').classList.remove('salah');
+    });
+});
+/* Masa tinjau langsung berlaku. Batas unggahan di formulir ikut diganti supaya Simpan tidak menulis angka lama. */
+document.addEventListener('DOMContentLoaded', function () {
+    var tinjau = document.getElementById('tnt-tinjau');
+    if (!tinjau || tinjau.dataset.siap) return;
+    tinjau.dataset.siap = '1';
+    tinjau.addEventListener('input', function (e) { e.stopPropagation(); });
+    tinjau.addEventListener('change', function (e) {
+        e.stopPropagation();
+        var nyala = tinjau.checked;
+        konfirmasi({
+            title: nyala ? 'Tinjau website ini?' : 'Setujui website ini?',
+            text: nyala ? 'Pengunjung tidak bisa membukanya dan panelnya dibatasi sampai Anda menyetujuinya.' : 'Pengunjung bisa membukanya dan panelnya terbuka kembali.',
+            type: 'warning', showCancelButton: true, confirmButtonText: nyala ? 'Mulai tinjau' : 'Setujui', cancelButtonText: 'Batal'
+        }, function (ya) {
+            if (!ya) { tinjau.checked = !nyala; return; }
+            tinjau.disabled = true;
+            $.ajax({ url: tinjau.dataset.url, type: 'POST', headers: { Accept: 'application/json' }, data: { _token: '{{ csrf_token() }}', _method: 'PATCH', ditinjau: nyala ? 1 : 0 } }).done(function (r) {
+                var unggah = document.getElementById('tnt-unggah');
+                if (unggah) unggah.value = r.unggah;
+                document.querySelectorAll('[data-tinjau-unggah], [data-ditolak]').forEach(function (p) { p.remove(); });
+                notif($('<i>').text(r.message).html(), 'success');
+            }).fail(function (x) {
+                tinjau.checked = !nyala;
+                notif((x.responseJSON && x.responseJSON.message) || 'Belum berubah. Coba lagi.', 'danger');
+            }).always(function () { tinjau.disabled = false; });
+        });
     });
 });
 </script>

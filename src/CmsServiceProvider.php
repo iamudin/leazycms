@@ -300,6 +300,7 @@ class CmsServiceProvider extends ServiceProvider
         load_default_module();
         if (config('modules.multisite_enabled')) {
             $kernel->prependMiddlewareToGroup('web', IdentifyTenant::class);
+            $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\TenantReviewGate::class);
         }
         $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\CheckPluginAccess::class);
         @include(__DIR__ . "/Inc/Option.php");

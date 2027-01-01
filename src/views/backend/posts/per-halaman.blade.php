@@ -1,4 +1,5 @@
 {{-- Jumlah konten modul ini di setiap halaman website. Hanya untuk admin. --}}
+@if(\Leazycms\Web\Support\TenantReview::kunci() === 'terbuka')
 @php
     $khususHal = (int) get_option('post_perpage_' . $module->name) ?: null;
     $ikutHal = (int) ($module->web->post_perpage ?? 0) ?: (int) get_option('post_perpage:umum') ?: 10;
@@ -30,3 +31,4 @@
     $('#hal-form').parent().on('shown.bs.dropdown', function () { $('#hal-jumlah').trigger('focus').trigger('select'); });
 </script>
 @endpush
+@endif

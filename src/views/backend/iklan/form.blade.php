@@ -67,7 +67,7 @@
                         @foreach(['semua' => 'Semua website tenant', 'kategori' => 'Kategori tertentu', 'website' => 'Website tertentu'] as $k => $nama)<label class="tnt-pilih"><input type="radio" name="untuk" value="{{ $k }}" @checked($a['untuk'] === $k)><span><b>{{ $nama }}</b></span></label>@endforeach
                     </div></div>
                     <div class="tnt-kolom" data-untuk="kategori" hidden><span class="tnt-label">Kategori</span><div class="tnt-izin ikl-daftar">
-                        @foreach(array_keys(SiteCategory::ALL) as $k)<label class="tnt-pilih"><input type="checkbox" name="kategori[]" value="{{ $k }}" @checked(in_array($k, $a['kategori'], true))><span><b>{{ $k }}</b></span></label>@endforeach
+                        @foreach(array_keys(SiteCategory::all()) as $k)<label class="tnt-pilih"><input type="checkbox" name="kategori[]" value="{{ $k }}" @checked(in_array($k, $a['kategori'], true))><span><b>{{ $k }}</b></span></label>@endforeach
                     </div></div>
                     <div class="tnt-kolom" data-untuk="website" hidden><label for="ikl-cari">Website</label><input type="search" class="tnt-isian mb-2" id="ikl-cari" placeholder="Cari nama atau domain" autocomplete="off"><div class="tnt-izin ikl-daftar">
                         @foreach($website as $w)<label class="tnt-pilih"><input type="checkbox" name="website[]" value="{{ $w->id }}" @checked(in_array((int) $w->id, $a['website'], true))><span><b>{{ $w->name }}</b><span class="tnt-redup">{{ $w->domain }}</span></span></label>@endforeach

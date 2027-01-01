@@ -132,7 +132,7 @@ class ThemeController extends Controller implements HasMiddleware
                 $ambil = fn($k) => is_array($isi) && is_string($isi[$k] ?? null) ? trim($isi[$k]) : '';
                 $kategori = SiteCategory::current($ambil('category'));
 
-                return [$f => ['nama' => $ambil('name') ?: Str::headline($f), 'keterangan' => $ambil('description'), 'kategori' => isset(SiteCategory::ALL[$kategori]) ? $kategori : 'Universal']];
+                return [$f => ['nama' => $ambil('name') ?: Str::headline($f), 'keterangan' => $ambil('description'), 'kategori' => isset(SiteCategory::all()[$kategori]) ? $kategori : 'Universal']];
             })->sortKeys()->all();
     }
 

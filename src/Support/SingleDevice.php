@@ -18,6 +18,7 @@ class SingleDevice
 {
     private const TANDA = 'masuk_diingat';
     private const DARI = 'panel_dari';
+    private const SANDI = 'masuk_sandi';
 
     /** Dijalankan tepat sebelum login baru: cookie "Ingat saya" di perangkat lain tidak berlaku lagi. */
     public static function lepasYangLain($user): bool
@@ -32,7 +33,7 @@ class SingleDevice
     /** Tandai sesi yang dibuka oleh cookie "Ingat saya", bukan oleh kata sandi. */
     public static function tandai(Login $event): void
     {
-        session()->forget(self::DARI);
+        session()->forget([self::DARI, self::SANDI]);
         $guard = Auth::guard($event->guard);
         if (!method_exists($guard, 'viaRemember') || !$guard->viaRemember()) {
             return;
@@ -47,6 +48,34 @@ class SingleDevice
             return;
         }
         session([self::TANDA => self::sidik($event->user)]);
+    }
+
+    /**
+     * Password akun sudah diganti sejak sesi ini dibuka, misalnya lewat "Lupa password". Berlaku juga di website yang
+     * mengizinkan banyak perangkat, karena di sana active_session tidak diperiksa. Sesi yang tercatat di akunnya tetap
+     * sah, misalnya milik admin yang baru memulihkan backup berisi password lama.
+     */
+    public static function sandiBerubah(Request $request, $user): bool
+    {
+        $tanda = $request->session()->get(self::SANDI);
+        if (!is_string($tanda) || md5(md5($request->session()->id())) === $user->active_session) {
+            self::catatSandi($user);
+
+            return false;
+        }
+
+        return !hash_equals(self::sidikSandi($user), $tanda);
+    }
+
+    /** Perangkat yang mengganti passwordnya sendiri tetap masuk. */
+    public static function catatSandi($user): void
+    {
+        session([self::SANDI => self::sidikSandi($user)]);
+    }
+
+    private static function sidikSandi($user): string
+    {
+        return hash_hmac('sha256', $user->getAuthIdentifier() . '|' . $user->getAuthPassword(), (string) config('app.key'));
     }
 
     /** active_session kosong berarti akun sengaja dikeluarkan dari semua perangkat. */

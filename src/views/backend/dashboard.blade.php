@@ -169,6 +169,14 @@
       </div>
     </div>
 
+    @if(config('modules.multisite_enabled') && !is_main_domain() && ($tinjau = \Leazycms\Web\Support\TenantReview::untuk((int) tenant()?->id)))
+      @php $ditolak = $tinjau['status'] === \Leazycms\Web\Support\TenantReview::DITOLAK; @endphp
+      <div class="tnt-kotak dsb-w6" role="status" style="display:flex;gap:14px;align-items:center;padding:16px 20px;border-color:{{ $ditolak ? '#f3b8b3' : '#f5d38a' }};background:{{ $ditolak ? '#fff6f5' : '#fffaf0' }}">
+        <i class="fa {{ $ditolak ? 'fa-ban' : 'fa-clock-o' }}" aria-hidden="true" style="font-size:22px;color:{{ $ditolak ? '#b42318' : '#b45309' }}"></i>
+        <div><b>{{ $ditolak ? 'Website ini belum disetujui' : 'Website ini sedang ditinjau' }}</b><div class="tnt-redup">{{ $ditolak ? ($tinjau['alasan'] ? 'Alasannya: ' . $tinjau['alasan'] : 'Hubungi pengelola untuk mengetahui alasannya.') : 'Anda sudah bisa mengisi dan melihatnya. ' . (\Leazycms\Web\Support\TenantReview::kunci() === 'terbuka' ? 'Pengunjung baru bisa membukanya setelah disetujui.' : 'Pengaturan dan kunjungan dari pengunjung terbuka setelah disetujui.') . ' Selama ditinjau, ukuran satu berkas paling besar ' . size_as_kb(\Leazycms\Web\Support\MediaQuota::maxBytes()) . '.' }}</div></div>
+      </div>
+    @endif
+
     @include('cms::backend.dashboard-kebutuhan', ['butuh' => \Leazycms\Web\Support\TemplateNeeds::periksa($saya)])
 
     @if(count($type))

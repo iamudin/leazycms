@@ -1621,6 +1621,7 @@ return [
     'public_path' => env('PUBLIC_PATH', null),
     'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
     'template' => env('TEMPLATE_PATH', null),
+    // Kunci pembuka .env.encrypted, bila .env website ini dienkripsi
     'env_key' => env('ENV_KEY', null),
     'custom_menu' => array(),
     'custom_web_route' => array(),

@@ -29,7 +29,7 @@
     <div class="tnt-atas">
         <div class="pos-kepala dft-kepala dft-kepala--komentar"><i class="fa fa-comments" aria-hidden="true"></i><div><h1>Komentar</h1><div class="tnt-redup">Periksa, balas, dan atur komentar pengunjung</div></div></div>
     </div>
-    @if($tempat)
+    @if($tempat && \Leazycms\Web\Support\TenantReview::kunci() === 'terbuka')
         @php $nama = $tulisan ? collect($tulisan)->join(', ', ' dan ') : ''; @endphp
         <form class="tnt-kotak kmt-tempat" action="{{ route('comments.tempat') }}" data-tempat="{{ $tempat }}">
             <h2 id="kmt-tempat">Pengunjung boleh berkomentar di{{ $website ? ' ' . tenant()->domain : '' }}</h2>

@@ -66,7 +66,7 @@ class PlatformAds
             'mulai' => $a['mulai'] ?? null,
             'selesai' => $a['selesai'] ?? null,
             'untuk' => in_array($a['untuk'] ?? '', ['kategori', 'website'], true) ? $a['untuk'] : 'semua',
-            'kategori' => array_values((array) ($a['kategori'] ?? [])),
+            'kategori' => SiteCategory::chosen((array) ($a['kategori'] ?? [])),
             'website' => array_values(array_map('intval', (array) ($a['website'] ?? []))),
         ];
     }

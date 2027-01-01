@@ -121,7 +121,7 @@
                     <div class="hd-menu__kepala"><strong>{{ $hdUser->name }}</strong><small>{{ $hdUser->email }}</small></div>
                     <a class="dropdown-item hd-hp" href="{{ url('/') }}" target="_blank" rel="noopener"><i class="fa fa-external-link" aria-hidden="true"></i> Lihat website</a>
                     <a wire:navigate class="dropdown-item" href="{{ route('user.account') }}"><i class="fa fa-user" aria-hidden="true"></i> Akun saya</a>
-                    @if($hdUser->isAdmin())
+                    @if($hdUser->isAdmin() && \Leazycms\Web\Support\TenantReview::kunci() === 'terbuka')
                         <a wire:navigate class="dropdown-item" href="{{ route('setting') }}"><i class="fa fa-gear" aria-hidden="true"></i> Pengaturan</a>
                     @endif
                     <div class="hd-warna"><span>Warna</span>

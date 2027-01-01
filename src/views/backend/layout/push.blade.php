@@ -1,6 +1,6 @@
 {{-- Sakelar push di lonceng dan ajakan sekali tampil. Pakai komentar /* */ saja di skrip: halaman panel diringkas jadi satu baris. --}}
 @php
-    $pushNyala = $notifUser && !\Leazycms\Web\Support\DemoMode::aktif() && \Leazycms\Web\Support\PanelPush::siap();
+    $pushNyala = $notifUser && \Leazycms\Web\Support\TenantReview::kunci() === 'terbuka' && !\Leazycms\Web\Support\DemoMode::aktif() && \Leazycms\Web\Support\PanelPush::siap();
 @endphp
 @if($pushNyala)
 <div class="push-ajakan" id="push-ajakan" role="dialog" aria-label="Pemberitahuan di perangkat ini" hidden>

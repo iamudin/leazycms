@@ -1184,7 +1184,16 @@ if (!function_exists('isNotInSession')) {
                 : to_route('login')->with('error', 'Anda sudah keluar dari dashboard. Silakan masuk lagi.'));
         }
         // Akun demo dipakai banyak pengunjung sekaligus
-        if (\Leazycms\Web\Support\DemoMode::aktif() || get_option('allow_multi_login') == '1') {
+        if (\Leazycms\Web\Support\DemoMode::aktif()) {
+            return;
+        }
+        if (\Leazycms\Web\Support\SingleDevice::sandiBerubah($request, $user)) {
+            \Illuminate\Support\Facades\Auth::logoutCurrentDevice();
+            throw new \Illuminate\Http\Exceptions\HttpResponseException($request->expectsJson()
+                ? response()->json(['message' => 'Password akun ini sudah diganti. Silakan masuk lagi.'], 401)
+                : to_route('login')->with('error', 'Password akun ini sudah diganti. Silakan masuk lagi.'));
+        }
+        if (get_option('allow_multi_login') == '1') {
             return;
         }
         if (md5(md5($request->session()->id())) != $user->active_session && !\Leazycms\Web\Support\SingleDevice::diingat($request, $user)) {
@@ -3239,12 +3248,6 @@ if (!function_exists('get_menu')) {
             }
         }
         return collect(json_decode(json_encode($menuTree)));
-    }
-}
-if (!function_exists('api_key')) {
-    function api_key()
-    {
-        return config('modules.env_key') ? md5(enc64(config('modules.env_key'))) : null;
     }
 }
 if (!function_exists('load_default_module')) {

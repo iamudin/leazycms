@@ -29,14 +29,14 @@ class LogAksi
 
     /** Nama rute => kalimat, untuk aksi yang tidak terbaca dari datanya. */
     private const KALIMAT = [
-        'setting' => 'Mengubah pengaturan website', 'profile' => 'Mengubah identitas website', 'option' => 'Mengubah tampilan website', 'cache-manager' => 'Mengatur cache', 'apikey' => 'Mengatur kunci toko',
+        'setting' => 'Mengubah pengaturan website', 'profile' => 'Mengubah identitas website', 'option' => 'Mengubah tampilan website', 'cache-manager' => 'Mengatur cache',
         'appearance.editor' => 'Mengubah kode template', 'appearance.activate_template' => 'Mengganti template', 'appearance.install_cloud' => 'Memasang template dari toko', 'appearance' => 'Mengatur template',
         'admin.plugins.upload' => 'Memasang plugin dari berkas', 'admin.plugins.update' => 'Memperbarui plugin', 'admin.plugins.install_cloud' => 'Memasang plugin dari toko', 'admin.plugins' => 'Mengatur plugin',
         'theme.update_git' => 'Memperbarui template', 'theme.tindak' => 'Mengatur template', 'modul.per_halaman' => 'Mengatur jumlah per halaman', 'menu-target' => 'Mengatur menu',
         'backup.jalankan' => 'Membuat backup', 'backup.pulihkan' => 'Memulihkan backup', 'backup.unggah' => 'Mengunggah backup', 'backup.hapus' => 'Menghapus backup', 'backup.kunci' => 'Melihat kunci backup', 'backup.pengaturan' => 'Mengatur backup',
         'backup.drive' => 'Mengatur Google Drive', 'setting.gdrive.disconnect' => 'Memutus Google Drive', 'backup-website.jalankan' => 'Membuat backup website', 'backup-website.pulihkan' => 'Memulihkan backup website',
         'user.account' => 'Mengubah akun sendiri', 'user.status' => 'Mengubah status pengguna', 'role.update' => 'Mengubah hak akses', 'role.tambah' => 'Menambah peran', 'role.hapus' => 'Menghapus peran',
-        'tenant.store' => 'Membuat tenant', 'tenant.update' => 'Mengubah tenant', 'tenant.destroy' => 'Menghapus tenant', 'tenant.status' => 'Mengubah status tenant', 'tenant.cpanel.save' => 'Mengatur cPanel', 'tenant.brand.save' => 'Mengatur merek platform',
+        'tenant.store' => 'Membuat tenant', 'tenant.update' => 'Mengubah tenant', 'tenant.destroy' => 'Menghapus tenant', 'tenant.status' => 'Mengubah status tenant', 'tenant.tinjau' => 'Mengubah masa tinjau tenant', 'wb.tenants.review' => 'Memutuskan website pendaftar', 'tenant.cpanel.save' => 'Mengatur cPanel', 'tenant.brand.save' => 'Mengatur merek platform',
         'tenant.notice.save' => 'Mengatur pemberitahuan tenant', 'banner-tenant.*' => 'Mengatur iklan tenant', 'monetisasi.*' => 'Mengatur Google AdSense', 'pesanan-banner.simpan' => 'Mengatur sewa ruang iklan', 'pesanan-banner.putuskan' => 'Memutuskan pesanan iklan',
         'api-akses.*' => 'Mengatur akses API', 'konten.*' => 'Memeriksa konten', 'blocked-ip.store' => 'Memblokir alamat IP', 'blocked-ip.tindak' => 'Mengatur blokir alamat IP', 'comments.balas' => 'Membalas komentar',
         'comments.tindak' => 'Mengatur komentar', 'comments.tempat' => 'Mengatur letak komentar', 'media-manager.edit-image' => 'Mengedit gambar', '*.reorder' => 'Mengatur urutan', '*.sync_dummy' => 'Mengisi data contoh',
@@ -209,7 +209,7 @@ class LogAksi
             default => 'Mengirim',
         };
         $awal = Str::before($rute, '.');
-        $modul = get_module($awal);
+        $modul = $awal === '' ? null : get_module($awal);
 
         return $kerja . ' ' . ($modul ? (str_contains($rute, '.category.') ? 'Kategori ' : '') . $modul->title : (self::NAMA_MODEL[['polling' => 'PollingTopic', 'comments' => 'Comment'][$awal] ?? Str::studly($awal)] ?? 'data'));
     }

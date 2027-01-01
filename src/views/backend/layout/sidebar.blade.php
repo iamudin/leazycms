@@ -296,7 +296,8 @@
                     href="{{ route('panel.dashboard') }}"><i class="app-menu__icon fa fa-dashboard "></i>
                     <span class="app-menu__label">Dashboard</span></a>
             </li>
-            @if ($userprofile->isAdmin() && Route::has('profile'))
+            @php $aturanTerkunci = \Leazycms\Web\Support\TenantReview::kunci() !== 'terbuka'; @endphp
+            @if ($userprofile->isAdmin() && Route::has('profile') && !$aturanTerkunci)
                 {{-- Dulu bernama "Profile" di dalam Pengaturan; kata lamanya tetap bisa dicari --}}
                 <li>
                     <a wire:navigate class="app-menu__item {{ active_item('profile') }}" href="{{ route('profile') }}"
@@ -320,8 +321,8 @@
                 @endif
             @endif
             @php
-                $opsiTemplate = array_filter(config('modules.config.option', []), fn($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);
-                $opsiUtama = \Leazycms\Web\Support\OptionField::utama();
+                $opsiTemplate = $aturanTerkunci ? [] : array_filter(config('modules.config.option', []), fn($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);
+                $opsiUtama = $aturanTerkunci ? null : \Leazycms\Web\Support\OptionField::utama();
             @endphp
             @if ($opsiUtama)
                 {{-- Dulu memakai nama templatenya dan berada di kelompok KELOLA; nama lamanya tetap bisa dicari --}}
@@ -440,7 +441,7 @@
                 </li>
             @endforeach
             @endforeach
-            @if (Auth::user()->isAdmin())
+            @if (Auth::user()->isAdmin() && !$aturanTerkunci)
                 @if ($custom = config('modules.custom_menu'))
                     @php
                         $customMenus = collect($custom)->where('show_in_sidebar', true);
@@ -521,7 +522,7 @@
                     @endif
                 @endif
             @endif
-            @if (Auth::user()->isAdmin())
+            @if (Auth::user()->isAdmin() && !$aturanTerkunci)
                 <li class="sidebar-list-header" title="Administrator">
                     <i class="fa fa-lock" aria-hidden="true"></i> <span class="sidebar-header-label">&nbsp; ADMINISTRATOR</span>
                 </li>

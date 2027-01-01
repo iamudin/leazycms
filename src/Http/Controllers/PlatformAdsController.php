@@ -96,7 +96,7 @@ class PlatformAdsController extends Controller implements HasMiddleware
             'selesai' => 'nullable|date_format:Y-m-d' . ($request->filled('mulai') ? '|after_or_equal:mulai' : ''),
             'untuk' => ['required', Rule::in(['semua', 'kategori', 'website'])],
             'kategori' => 'nullable|array|required_if:untuk,kategori',
-            'kategori.*' => [Rule::in(array_keys(SiteCategory::ALL))],
+            'kategori.*' => [Rule::in(array_keys(SiteCategory::all()))],
             'website' => 'nullable|array|required_if:untuk,website',
             'website.*' => 'integer|exists:tenants,id',
         ], [
