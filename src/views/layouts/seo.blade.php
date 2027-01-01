@@ -51,6 +51,7 @@
   $seoAuthor = "Abu Umar's House";
   $seoThumbnail = !empty($thumbnail) ? $thumbnail : noimage();
   $canonicalUrl = url()->current();
+  $shareUrl = !empty($shareUrl) ? $shareUrl : $canonicalUrl;
 
   $ase = get_option('allow_search_engine');
   $allowIndexing = empty($ase) || ($ase && $ase == 'Y') ? 'Y' : 'N';
@@ -81,7 +82,7 @@
 {{-- Open Graph / Facebook / WhatsApp --}}
 <meta property="og:site_name" content="{{ $siteTitle }}">
 <meta property="og:type" content="{{ isset($post) && isset($post->type) ? 'article' : 'website' }}">
-<meta property="og:url" content="{{ $canonicalUrl }}">
+<meta property="og:url" content="{{ $shareUrl }}">
 <meta property="og:title" content="{{ $title ?? $siteTitle }}">
 <meta property="og:description" content="{{ Str::limit($seoDescription, 200) }}">
 <meta property="og:image" content="{{ $seoThumbnail }}">
@@ -101,7 +102,7 @@
 
 {{-- Twitter Cards --}}
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:url" content="{{ $canonicalUrl }}">
+<meta name="twitter:url" content="{{ $shareUrl }}">
 <meta name="twitter:title" content="{{ $title ?? $siteTitle }}">
 <meta name="twitter:description" content="{{ Str::limit($seoDescription, 200) }}">
 <meta name="twitter:image" content="{{ $seoThumbnail }}">

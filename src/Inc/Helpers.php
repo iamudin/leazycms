@@ -3054,10 +3054,16 @@ if (!function_exists('init_brand_footer')) {
 }
 
 if (!function_exists('page_name')) {
-    /** Judul halaman, dan bila diisi, meta description-nya. Tanpa deskripsi dipakai kalimat bawaan "Lihat ... di ...". */
-    function page_name($name, $description = null)
+    /**
+     * Judul halaman, dan bila diisi, meta description-nya. Tanpa deskripsi dipakai kalimat bawaan "Lihat ... di ...".
+     *
+     * $image: gambar pratinjau saat tautan dibagikan (WhatsApp, Facebook). Tanpa ini dipakai gambar pratinjau situs.
+     * $url: alamat yang dibagikan, bila pratinjaunya bergantung pada isian di alamat (misalnya ?theme=...). Facebook
+     * membaca ulang halaman di alamat ini, sedangkan alamat utama untuk mesin pencari (canonical) tidak ikut berubah.
+     */
+    function page_name($name, $description = null, $image = null, $url = null)
     {
-        config(['modules.page_name' => $name, 'modules.page_description' => $description]);
+        config(['modules.page_name' => $name, 'modules.page_description' => $description, 'modules.page_image' => $image, 'modules.page_url' => $url]);
     }
 }
 if (!function_exists('plugin_page_name')) {
@@ -3138,7 +3144,8 @@ if (!function_exists('init_meta_header')) {
                 'description' => config('modules.page_description') ?: ($pn ? 'Lihat ' . $pn . ' di ' . $site_title : (!request()->is('/') ? 'Halaman tidak ditemukan' : ($site_meta_description ?? $site_desc))),
                 'title' => $pn ? $pn : (!request()->is('/') ? 'Halaman tidak ditemukan' : $site_title . ($site_desc ? ' - ' . $site_desc : '')),
                 'keywords' => $site_meta_keyword,
-                'thumbnail' => url(get_option('preview') && media_exists(get_option('preview')) ? get_option('preview') : noimage()),
+                'thumbnail' => url(config('modules.page_image') ?: (get_option('preview') && media_exists(get_option('preview')) ? get_option('preview') : noimage())),
+                'shareUrl' => config('modules.page_url'),
                 'url' => request()->fullUrl(),
             ];
             return View::make('cms::layouts.seo', $data ?? [null])->render();
