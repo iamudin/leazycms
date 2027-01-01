@@ -149,6 +149,16 @@
                 @unless($utama)
                 <section class="tnt-bagian" data-bagian="akun">
                     <h2><i class="fa {{ $ikon['akun'][0] }}" style="color:{{ $ikon['akun'][1] }}" aria-hidden="true"></i>Akun admin</h2>
+                    @if($tenant && $admin)
+                        @php $blokir = \Leazycms\Web\Support\TenantOwnerBlock::untuk($tenant); @endphp
+                        <div class="tnt-kolom" id="tnt-akun-blokir">
+                            <div class="tnt-aksi" style="justify-content:space-between">
+                                <div style="flex:1 1 220px;min-width:0"><span @class(['tnt-cap', 'tnt-cap--inactive' => $blokir, 'tnt-cap--active' => !$blokir]) data-cap>{{ $blokir ? 'Diblokir' : 'Bisa masuk' }}</span>
+                                <div class="tnt-redup" data-alasan style="overflow-wrap:anywhere">{{ $blokir['alasan'] ?? '' }}</div></div>
+                                <button type="button" class="tnt-tombol" data-blokir="{{ $blokir ? 0 : 1 }}" data-url="{{ route('tenant.blokir', $tenant->id) }}" data-nama="{{ $tenant->name }}">{{ $blokir ? 'Buka blokir' : 'Blokir akun' }}</button>
+                            </div>
+                        </div>
+                    @endif
                     <div class="tnt-dua">
                         <div class="tnt-kolom"><label for="tnt-admin-name">Nama</label><input id="tnt-admin-name" class="tnt-isian" name="admin_name" type="text" maxlength="100" value="{{ old('admin_name', $admin->name ?? '') }}" required></div>
                         <div class="tnt-kolom"><label for="tnt-admin-email">Email</label><input id="tnt-admin-email" class="tnt-isian" name="admin_email" type="email" value="{{ old('admin_email', $admin->email ?? '') }}" required></div>
@@ -321,6 +331,18 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 /* Masa tinjau langsung berlaku. Batas unggahan di formulir ikut diganti supaya Simpan tidak menulis angka lama. */
 document.addEventListener('DOMContentLoaded', function () {
+    var akun = document.getElementById('tnt-akun-blokir');
+    if (akun && !akun.dataset.siap) {
+        akun.dataset.siap = '1';
+        akun.addEventListener('blokir:selesai', function (e) {
+            var r = e.detail, cap = akun.querySelector('[data-cap]'), b = akun.querySelector('[data-blokir]');
+            cap.textContent = r.diblokir ? 'Diblokir' : 'Bisa masuk';
+            cap.className = 'tnt-cap tnt-cap--' + (r.diblokir ? 'inactive' : 'active');
+            akun.querySelector('[data-alasan]').textContent = r.alasan || '';
+            b.dataset.blokir = r.diblokir ? '0' : '1';
+            b.textContent = r.diblokir ? 'Buka blokir' : 'Blokir akun';
+        });
+    }
     var tinjau = document.getElementById('tnt-tinjau');
     if (!tinjau || tinjau.dataset.siap) return;
     tinjau.dataset.siap = '1';
@@ -646,4 +668,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         @include('cms::backend.layout.js')
     @endpush
+@if($tenant && !$utama)
+    @include('cms::backend.tenants.blokir')
+@endif
 @endsection

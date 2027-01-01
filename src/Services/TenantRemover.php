@@ -45,6 +45,7 @@ class TenantRemover
             Cache::forget("tenant:{$host}:options");
         }
         \Leazycms\Web\Support\TenantReview::lupakan($id);
+        \Leazycms\Web\Support\TenantOwnerBlock::lupakan($id);
         foreach (["tenant:{$id}:options", "tenant:{$id}:parked_domain", "tenant_domain_{$id}"] as $kunci) {
             Cache::forget($kunci);
         }

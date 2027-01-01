@@ -216,6 +216,7 @@ if (config('modules.multisite_enabled')) {
         Route::get('tenant', 'index')->name('tenant.index');
         Route::patch('tenant/{tenant}/status', 'status')->name('tenant.status');
         Route::patch('tenant/{tenant}/tinjau', 'tinjau')->name('tenant.tinjau');
+        Route::patch('tenant/{tenant}/blokir', 'blokir')->name('tenant.blokir');
         Route::get('tenant/create', 'create')->name('tenant.create');
         Route::post('tenant/create', 'store')->name('tenant.store');
         Route::get('tenant/{tenant}/login', 'loginToTenant')->name('tenant.login');

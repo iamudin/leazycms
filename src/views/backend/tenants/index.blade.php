@@ -79,6 +79,7 @@
                         $opsi = $tenant->options->pluck('value', 'name');
                         $utama = $tenant->id === 1;
                         $tinjau = $tinjauan[$tenant->id] ?? null;
+                        $blokir = $terblokir[$tenant->id] ?? null;
                         $parkir = $opsi->get('parked_domain');
                         $kategoriTenant = \Leazycms\Web\Support\SiteCategory::current($opsi->get('category'));
                         $namaTema = $tenant->custom_theme ? preg_replace('/-' . $tenant->id . '$/', '', $tenant->theme ?: (string) $opsi->get('template')) : ($opsi->get('template') ?: $tenant->theme);
@@ -104,11 +105,11 @@
                                 <div class="tnt-redup">{{ number_format($tenant->berkas, 0, ',', '.') }} file{{ $batas ? ', terpakai ' . $persen . '%' : ', tanpa batas' }}</div>
                             </div>
                         </td>
-                        <td data-label="Status"><div><span class="tnt-cap tnt-cap--{{ $tenant->status }}">{{ $daftarStatus[$tenant->status] ?? $tenant->status }}</span>@if($tinjau)<div class="mt-1"><span class="tnt-cap tnt-cap--{{ $tinjau['status'] === 'ditolak' ? 'inactive' : 'suspended' }}">{{ $tinjau['status'] === 'ditolak' ? 'Ditolak' : 'Sedang ditinjau' }}</span></div>@endif</div></td>
+                        <td data-label="Status"><div><span class="tnt-cap tnt-cap--{{ $tenant->status }}">{{ $daftarStatus[$tenant->status] ?? $tenant->status }}</span>@if($tinjau)<div class="mt-1"><span class="tnt-cap tnt-cap--{{ $tinjau['status'] === 'ditolak' ? 'inactive' : 'suspended' }}">{{ $tinjau['status'] === 'ditolak' ? 'Ditolak' : 'Sedang ditinjau' }}</span></div>@endif @if($blokir)<div class="mt-1"><span class="tnt-cap tnt-cap--inactive">Akun admin diblokir</span></div>@if($blokir['alasan'])<div class="tnt-redup" style="max-width:220px;overflow-wrap:anywhere">{{ Str::limit($blokir['alasan'], 120) }}</div>@endif @endif</div></td>
                         <td class="aksi">
                             <div class="tnt-aksi">
                                 <a wire:navigate href="{{ route('tenant.edit', $tenant->id) }}" class="tnt-tombol"><i class="fa fa-pencil" aria-hidden="true"></i> Kelola</a>
-                                @unless($utama)<a href="{{ route('tenant.login', $tenant->id) }}" target="_blank" class="tnt-tombol" title="Buka panel admin website ini tanpa password"><i class="fa fa-sign-in" aria-hidden="true"></i> Masuk</a>@endunless
+                                @unless($utama || $blokir)<a href="{{ route('tenant.login', $tenant->id) }}" target="_blank" class="tnt-tombol" title="Buka panel admin website ini tanpa password"><i class="fa fa-sign-in" aria-hidden="true"></i> Masuk</a>@endunless
                                 <div class="dropdown">
                                     <button type="button" class="tnt-tombol tnt-tombol--ikon" data-toggle="dropdown" aria-haspopup="true" aria-expanded="false" aria-label="Aksi lain untuk {{ $tenant->name }}"><i class="fa fa-ellipsis-v" aria-hidden="true"></i></button>
                                     <div class="dropdown-menu dropdown-menu-right">
@@ -123,6 +124,7 @@
                                             @endforeach
                                             <div class="dropdown-divider"></div>
                                             <button type="button" class="dropdown-item" data-tinjau="{{ $tinjau ? 0 : 1 }}" data-url="{{ route('tenant.tinjau', $tenant->id) }}" data-nama="{{ $tenant->name }}"><i class="fa {{ $tinjau ? 'fa-check' : 'fa-clock-o' }}" style="color:{{ $tinjau ? '#15803d' : '#b45309' }}" aria-hidden="true"></i> {{ $tinjau ? 'Selesai ditinjau, setujui' : 'Tandai sedang ditinjau' }}</button>
+                                            <button type="button" class="dropdown-item" data-blokir="{{ $blokir ? 0 : 1 }}" data-url="{{ route('tenant.blokir', $tenant->id) }}" data-nama="{{ $tenant->name }}"><i class="fa {{ $blokir ? 'fa-unlock' : 'fa-lock' }}" style="color:{{ $blokir ? '#15803d' : '#b42318' }}" aria-hidden="true"></i> {{ $blokir ? 'Buka blokir akun admin' : 'Blokir akun admin' }}</button>
                                             <div class="dropdown-divider"></div>
                                             <button type="button" class="dropdown-item bahaya" data-id="{{ $tenant->id }}" data-hapus="{{ route('tenant.destroy', $tenant->id) }}" data-nama="{{ $tenant->name }}" data-domain="{{ $tenant->domain }}" data-berkas="{{ $tenant->berkas }}"><i class="fa fa-trash-o" aria-hidden="true"></i> Hapus tenant</button>
                                         @endunless
@@ -168,6 +170,7 @@
 </div>
 
 @include('cms::backend.tenants.tools')
+@include('cms::backend.tenants.blokir')
 
 @push('scripts')
 <script>
@@ -230,6 +233,8 @@ document.addEventListener('DOMContentLoaded', function () {
             });
         });
     });
+
+    daftar.addEventListener('blokir:selesai', function () { muat(window.location.href); });
 
     var modal = document.getElementById('tnt-hapus');
     var isian = document.getElementById('tnt-hapus-domain');

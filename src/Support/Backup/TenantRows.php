@@ -240,6 +240,11 @@ class TenantRows
         $tetap = array_intersect(['password', 'remember_token', 'active_session', 'last_login_at', 'last_login_ip'], array_keys($this->kolom['users']), array_keys($this->kolomDari($peta['users'])));
         $pdo->exec("UPDATE {$this->kutip($peta['users'])} s JOIN users u ON u.id = s.id AND u.email = s.email SET " . implode(', ', array_map(fn ($k) => "s.{$this->kutip($k)} = u.{$this->kutip($k)}", $tetap)));
 
+        // Blokir akun mengikuti keadaan sekarang, juga bila emailnya sudah berganti: backup lama tidak boleh membukanya
+        if (isset($this->kolom['users']['status'], $this->kolomDari($peta['users'])['status'])) {
+            $pdo->exec("UPDATE {$this->kutip($peta['users'])} s JOIN users u ON u.id = s.id SET s.status = u.status" . (isset($this->kolom['users']['deleted_at']) ? ' WHERE u.deleted_at IS NULL' : ''));
+        }
+
         $opsi = $this->opsiTetap($id, $pakai['options'], $peta['options'], $temaAda);
         $pakai['options'] = array_map(fn ($s) => $s . ($opsi ? " AND a.name NOT IN ({$this->daftar($opsi)})" : ''), $pakai['options']);
 

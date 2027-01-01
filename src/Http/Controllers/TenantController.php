@@ -20,6 +20,7 @@ use Leazycms\Web\Models\User;
 use Leazycms\Web\Services\TenantRemover;
 use Leazycms\Web\Support\DemoMode;
 use Leazycms\Web\Support\SiteCategory;
+use Leazycms\Web\Support\TenantOwnerBlock;
 use Leazycms\Web\Support\TenantReview;
 
 class TenantController extends Controller implements HasMiddleware
@@ -58,6 +59,9 @@ class TenantController extends Controller implements HasMiddleware
         $admin = User::where('host', $tenant->domain)->where('level', 'admin')->first();
         if (!$admin) {
             return back()->with('danger', 'Admin tenant tidak ditemukan.');
+        }
+        if ($admin->status !== 'active') {
+            return to_route('tenant.index', ['cari' => $tenant->domain])->with('danger', 'Akun admin website ini sedang diblokir. Buka blokirnya dulu untuk masuk.');
         }
 
         $token = Str::random(64);
@@ -145,6 +149,7 @@ class TenantController extends Controller implements HasMiddleware
         return view('cms::backend.tenants.index', compact('stats', 'tenants', 'status', 'kategori', 'cari', 'urut') + [
             'daftarStatus' => self::STATUSES,
             'tinjauan' => TenantReview::daftar(),
+            'terblokir' => TenantOwnerBlock::daftar($tenants->items()),
             'daftarCiri' => config('modules.ads_tools') ? self::CIRI : array_diff_key(self::CIRI, array_flip(self::IZIN_IKLAN)),
             'cekCiri' => self::menyala(...),
             'jumlah' => DB::table('tenants')->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
@@ -200,6 +205,19 @@ class TenantController extends Controller implements HasMiddleware
         }
 
         return response()->json(['message' => $pesan, 'ditinjau' => (bool) $nyala, 'unggah' => (string) DB::table('options')->where('tenant_id', $tenant->id)->where('name', 'max_upload_mb')->value('value')]);
+    }
+
+    /** Blokir atau buka lagi akun admin sebuah tenant. Websitenya tidak berubah. */
+    public function blokir(Request $request, Tenant $tenant)
+    {
+        $data = $request->validate(['blokir' => 'required|boolean', 'alasan' => 'nullable|string|max:500']);
+        try {
+            $pesan = TenantOwnerBlock::atur($tenant, (bool) $data['blokir'], $data['alasan'] ?? null);
+        } catch (\DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+
+        return response()->json(['message' => $pesan, 'diblokir' => (bool) $data['blokir'], 'alasan' => TenantOwnerBlock::untuk($tenant)['alasan'] ?? null]);
     }
 
     public function create()
@@ -600,7 +618,8 @@ class TenantController extends Controller implements HasMiddleware
                 'username' => $request->admin_username,
                 'host' => $domain,
                 'level' => 'admin',
-                'status' => 'active',
+                // Menyimpan formulir tidak membuka blokir
+                'status' => $admin->status ?? 'active',
                 'tenant_id' => $tenant->id,
                 'slug' => str($request->admin_name)->slug(),
                 'url' => 'author/' . str($request->admin_name)->slug(),
