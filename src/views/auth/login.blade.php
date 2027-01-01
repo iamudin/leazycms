@@ -335,5 +335,6 @@
 })();
 </script>
 @endif
+@if(!$contoh && str_contains((string) ($data['logo'] ?? ''), '/logo.webp'))@include('cms::layouts.logo-warna', ['warna' => \Leazycms\Web\Support\LogoMaker::tersimpan()->nilai('logo_title_color')])@endif
 </body>
 </html>

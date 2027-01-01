@@ -51,6 +51,12 @@ if (!function_exists('get_option')) {
         if ($key === 'post_perpage:umum') {
             $key = 'post_perpage';
         }
+        // Setting › Umum › Logo: template yang membaca 'logo' ikut memakai logo buatan. 'logo:unggah' selalu gambar yang diunggah.
+        if ($key === 'logo:unggah') {
+            $key = 'logo';
+        } elseif ($key === 'logo' && get_option('logo_source') === 'buatan') {
+            return web_logo();
+        }
 
         // 1. Ambil dari database / runtime config
         if (!config('modules.multisite_enabled')) {
@@ -185,6 +191,10 @@ if (!function_exists('disallow_option_key')) {
             'theme_categories',
             'adsense_wajib',
             'izin_sewa_banner',
+            'izin_login',
+            'reg_ip_address',
+            'reg_lokasi_ip',
+            'reg_lokasi_gps',
             'sewa_banner',
             'master_tenant_notice',
             'allow_multi_login',

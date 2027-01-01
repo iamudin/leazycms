@@ -12,7 +12,8 @@
     $faviconBoleh = $utama || ($multi && !get_option('favicon_for_all'));
     $favicon = $gambar('favicon') ?: (is_file(public_path('favicon.ico')) ? url('favicon.ico') . '?v=' . filemtime(public_path('favicon.ico')) : null);
     $bagian = array_filter([
-        'umum' => ['Umum', 'fa-id-card-o', '#2563eb', 'Nama website, logo, dan jumlah konten per halaman'],
+        'umum' => ['Umum', 'fa-id-card-o', '#2563eb', 'Nama website dan jumlah konten per halaman'],
+        'logo' => ['Logo', 'fa-image', '#c2410c', 'Gambar yang mewakili website di halaman depan dan panel admin'],
         'seo' => ['Pencarian Google', 'fa-search', '#15803d', 'Cara website tampil di mesin pencari'],
         'fitur' => ['Tampilan dan fitur', 'fa-magic', '#7c3aed', 'Tombol dan fitur yang dilihat pengunjung'],
         'login' => !($multi && env('LOGIN_FORM_REDIRECT_TO')) && !\Leazycms\Web\Support\LoginTheme::ikutUtama() ? ['Halaman login', 'fa-sign-in', '#be185d', 'Tata letak, latar, dan warna halaman masuk'] : null,
@@ -56,13 +57,16 @@
                 </div>
                 <h3><i class="fa fa-image" style="color:#2563eb" aria-hidden="true"></i>Gambar</h3>
                 <div class="set-tiga">
-                    @include('cms::backend.setting.gambar', ['nama' => 'logo', 'label' => 'Logo', 'bantuan' => 'PNG atau WebP berlatar transparan paling bagus.', 'kini' => $gambar('logo')])
                     @if($faviconBoleh)
                         @include('cms::backend.setting.gambar', ['nama' => 'favicon', 'label' => 'Ikon tab browser (favicon)', 'bantuan' => $utama ? 'Berkas .ico berukuran 64×64 piksel.' : 'Berkas .ico.', 'terima' => '.ico,image/x-icon,image/vnd.microsoft.icon', 'kini' => $favicon])
                     @endif
                     @include('cms::backend.setting.gambar', ['nama' => 'preview', 'label' => 'Gambar saat dibagikan', 'bantuan' => 'Muncul saat tautan website dikirim lewat WhatsApp atau Facebook. Ideal 1200×630 piksel.', 'kini' => $gambar('preview')])
                 </div>
                 @if($utama && $multi)<div class="set-daftar">@include('cms::backend.setting.saklar', ['nama' => 'favicon_for_all', 'nilai' => 1, 'label' => 'Pakai favicon ini untuk semua website', 'bantuan' => 'Tenant tidak bisa memasang favicon sendiri.', 'aktif' => (bool) get_option('favicon_for_all')])</div>@endif
+            </section>
+
+            <section class="tnt-bagian" id="set-logo"><h2>{{ $bagian['logo'][0] }}</h2><p class="tnt-redup">{{ $bagian['logo'][3] }}</p>
+                @include('cms::backend.setting.logo')
             </section>
 
             <section class="tnt-bagian" id="set-seo"><h2>{{ $bagian['seo'][0] }}</h2><p class="tnt-redup">{{ $bagian['seo'][3] }}</p>
@@ -89,11 +93,18 @@
                     @include('cms::backend.setting.saklar', ['nama' => 'cache_web', 'label' => 'Percepat halaman dengan cache', 'bantuan' => 'Halaman disimpan sementara supaya cepat dibuka. Perubahan bisa sedikit terlambat terlihat.' . ($multi || app()->routesAreCached() ? '' : ' Baru bekerja bila Cache alamat halaman di bagian Cache menyala.'), 'aktif' => $ya('cache_web')])
                     @include('cms::backend.setting.saklar', ['nama' => 'default_jquery', 'label' => 'Muat jQuery bawaan', 'bantuan' => 'Nyalakan hanya bila template membutuhkannya.', 'aktif' => $ya('default_jquery')])
                 </div>
+                @include('cms::backend.setting.preload')
             </section>
 
             @if(isset($bagian['login']))
             <section class="tnt-bagian" id="set-login"><h2>{{ $bagian['login'][0] }}</h2><p class="tnt-redup">{{ $bagian['login'][3] }}</p>
-                @if($utama && $multi)<div class="set-daftar mb-4"><input type="hidden" name="login_for_all" value="0">@include('cms::backend.setting.saklar', ['nama' => 'login_for_all', 'nilai' => 1, 'label' => 'Pakai tampilan login ini untuk semua website', 'bantuan' => 'Tenant mengikuti tata letak, latar, warna, dan kata sambutan di sini, dan tidak bisa mengubahnya sendiri. Nama dan logo tetap milik masing-masing website.', 'aktif' => \Leazycms\Web\Support\LoginTheme::untukSemua()])</div>@endif
+                @if($utama && $multi)
+                @php $loginBerlaku = \Leazycms\Web\Support\LoginTheme::berlaku(); @endphp
+                <div class="tnt-kolom" data-login-berlaku><label for="set-login_for_all">Halaman login tenant</label>
+                    <select class="tnt-isian" id="set-login_for_all" name="login_for_all" onchange="this.nextElementSibling.textContent = this.selectedOptions[0].dataset.jelas">@foreach(\Leazycms\Web\Support\LoginTheme::BERLAKU as $k => [$n, $jelas])<option value="{{ $k }}" data-jelas="{{ $jelas }}" @selected($k === $loginBerlaku)>{{ $n }}</option>@endforeach</select>
+                    <p class="tnt-redup mb-1">{{ \Leazycms\Web\Support\LoginTheme::BERLAKU[$loginBerlaku][1] }}</p>
+                    <p class="tnt-redup">Nama dan logo di halaman login tetap milik masing-masing website.</p></div>
+                @endif
                 @include('cms::backend.setting.login')</section>
             @endif
 

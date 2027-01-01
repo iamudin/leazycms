@@ -163,9 +163,12 @@ Route::controller(\Leazycms\Web\Http\Controllers\LogController::class)->prefix('
 Route::get('cari-cepat', \Leazycms\Web\Http\Controllers\PanelSearchController::class)->middleware('throttle:120,1')->name('panel.search');
 Route::controller(PanelController::class)->group(function () {
     Route::get('dashboard', 'index')->name('panel.dashboard');
+    Route::get('dashboard/kondisi-platform', [\Leazycms\Web\Http\Controllers\PlatformPulseController::class, 'index'])->name('platform.kondisi');
+    Route::get('dashboard/lokasi-tenant/{tenant}', [\Leazycms\Web\Http\Controllers\PlatformPulseController::class, 'lokasi'])->whereNumber('tenant')->name('platform.lokasi');
     Route::match(['get', 'post'], 'dashboard/visitor-stats', 'visitor')->name('visitor.data');
     Route::get('admin_path/{path}', 'admin_path')->name('admin_path_changer');
     Route::match(['get', 'post'], 'appearance', 'appearance')->name('appearance');
+    Route::post('appearance/logo', [\Leazycms\Web\Http\Controllers\LogoController::class, 'contoh'])->middleware('throttle:240,1')->name('appearance.logo');
     Route::get('appearance/preview/{folder}', 'templatePreviewImage')->name('appearance.preview_image');
     Route::get('appearance/template-store', 'templateStore')->name('appearance.template_store');
     Route::get('appearance/template-store/{id}', 'templateDetail')->name('appearance.template_detail');

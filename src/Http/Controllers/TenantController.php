@@ -38,6 +38,7 @@ class TenantController extends Controller implements HasMiddleware
         'allow_backup' => ['Backup mandiri', 'Tenant bisa membuat dan memulihkan backup sendiri'],
         'izin_adsense' => ['Google AdSense', 'Tenant bisa memasang akun AdSense miliknya'],
         'izin_sewa_banner' => ['Sewa ruang iklan', 'Tenant bisa menerima pesanan iklan di websitenya'],
+        'izin_login' => ['Tampilan login sendiri', 'Tenant bisa mengatur halaman loginnya sendiri'],
         'allow_manage_user' => ['Kelola pengguna', 'Menu User tampil di panel tenant'],
         'allow_edit_modules' => ['Edit modul', 'Tenant bisa mengubah berkas modules di editor template'],
     ];

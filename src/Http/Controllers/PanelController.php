@@ -692,6 +692,7 @@ if(!is_main_domain()){
             // Diperiksa sebelum ada yang disimpan. Tenant yang mengikuti domain utama tidak bisa mengubah tampilan loginnya
             $loginIkut = LoginTheme::ikutUtama();
             $login = $loginIkut ? [] : $request->validate(LoginTheme::aturan(), [], ['login_greeting' => 'judul sambutan', 'login_message' => 'kalimat sambutan']);
+            $request->validate(\Leazycms\Web\Support\LogoMaker::aturan($request));
             $pathBaru = null;
             if (is_main_domain() && !app()->routesAreCached() && ($request->ajax() || $request->has('admin_path'))) {
                 if (!$request->admin_path) {
@@ -773,8 +774,8 @@ if(!is_main_domain()){
             }
             if (is_main_domain() && config('modules.multisite_enabled')) {
                 // Hanya bila sakelarnya ada di formulir; bagian Halaman login bisa tersembunyi
-                if ($request->has('login_for_all')) {
-                    DB::table('options')->updateOrInsert(['name' => 'login_for_all', 'tenant_id' => null], ['value' => $request->boolean('login_for_all') ? '1' : '0', 'autoload' => 1]);
+                if (in_array($request->input('login_for_all'), array_map('strval', array_keys(LoginTheme::BERLAKU)), true)) {
+                    DB::table('options')->updateOrInsert(['name' => 'login_for_all', 'tenant_id' => null], ['value' => $request->input('login_for_all'), 'autoload' => 1]);
                 }
                 if ($request->favicon_for_all) {
                     $match = ['name' => 'favicon_for_all'];
@@ -926,6 +927,9 @@ if(!is_main_domain()){
                     $option->updateOrCreate(['name' => $key], ['value' => strip_tags($value), 'autoload' => 1]);
                 }
             }
+
+            \Leazycms\Web\Support\LogoMaker::simpan($request, $option);
+            \Leazycms\Web\Support\Preloader::simpan($request, $option);
 
             foreach ($data['pwa'] as $row) {
                 $key = $row[1];
@@ -1412,15 +1416,6 @@ if(!is_main_domain()){
                     $option->updateOrCreate(['name' => 'home_page'], ['value' => $request->home_page, 'autoload' => 1]);
                 }
                 if (app()->has('tenant')) {
-                    if ($request->logo_description && $request->logo_title) {
-                        $logo = DB::table('options')->whereNull('tenant_id')->where('name', 'like', 'logo_%')->get();
-                        if ($logo->count() > 0) {
-                            DB::table('options')->whereNull('tenant_id')->where('name', 'like', 'logo_%')->delete();
-                            cache()->forget("tenant:master:" . parse_url(config('app.url'), PHP_URL_HOST) . ":options");
-
-                        }
-
-                    }
                     cache()->forget('tenant:' . tenant()->domain . ':options');
                 }
 

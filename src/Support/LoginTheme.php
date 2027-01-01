@@ -39,6 +39,13 @@ class LoginTheme
         'Malam' => ['#334155', '#020617'],
     ];
 
+    /** Nilai login_for_all di website utama. 1 sudah dipakai sejak awal, jadi artinya tidak boleh berubah. */
+    public const BERLAKU = [
+        0 => ['Tiap website bebas', 'Setiap tenant mengatur halaman loginnya sendiri.'],
+        1 => ['Wajib sama semua', 'Semua tenant mengikuti tampilan di sini, tanpa pengecualian.'],
+        2 => ['Sama, kecuali yang diizinkan', 'Tenant mengikuti tampilan di sini. Yang diberi izin "Tampilan login sendiri" di menu Tenants bisa mengaturnya sendiri.'],
+    ];
+
     private const BAWAAN = [
         'login_layout' => 'tengah', 'login_background' => 'polos',
         'login_accent' => '#2563eb', 'login_accent2' => '#172554', 'login_bg_color' => '#f0f2f5',
@@ -79,15 +86,21 @@ class LoginTheme
     }
 
     /** Domain utama mengatur tampilan login semua website. Dibaca dari opsi pusat, jadi opsi milik tenant tidak bisa membukanya. */
-    public static function untukSemua(): bool
+    public static function berlaku(): int
     {
-        return config('modules.multisite_enabled') && app()->bound('default.options') && !empty(app('default.options')['login_for_all']);
+        $nilai = config('modules.multisite_enabled') && app()->bound('default.options') ? (int) (app('default.options')['login_for_all'] ?? 0) : 0;
+
+        return isset(self::BERLAKU[$nilai]) ? $nilai : 0;
     }
 
     /** Website ini tenant yang tampilan loginnya ditentukan domain utama. */
     public static function ikutUtama(): bool
     {
-        return self::untukSemua() && !is_main_domain();
+        return !is_main_domain() && match (self::berlaku()) {
+            0 => false,
+            1 => true,
+            2 => SiteOption::baca('izin_login') !== '1',
+        };
     }
 
     /** Opsi website utama, memakai simpanan yang sama dengan IdentifyTenant supaya ikut segar saat pengaturannya disimpan. */

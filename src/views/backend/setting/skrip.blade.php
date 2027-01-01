@@ -11,6 +11,8 @@
             }
         });
         if (!alat) return;
+        LzLogo(form);
+        LzAnimasiPembuka(form);
         if (window.LzPratinjauLogin) window.LzPratinjauLogin(form);
         form.addEventListener('cache-berubah', function () { alat.ubah = false; });
         var isian = function (n) { return form.elements[n]; };

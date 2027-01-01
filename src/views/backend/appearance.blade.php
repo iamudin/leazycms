@@ -18,6 +18,9 @@
             $kelompok[$judulKini]['isi'][] = $f;
         }
     }
+    $kelompok = array_filter($kelompok, fn ($g) => !empty($g['isi']));
+    $logoKini = get_option('logo_source') === 'buatan' ? null : \Leazycms\Web\Support\LogoMaker::unggahan();
+    $logoKini ??= get_option('logo_source') === 'buatan' || \Leazycms\Web\Support\LogoMaker::siap() ? web_logo() : null;
     $opsiLain = array_filter((array) config('modules.config.option', []), fn ($k) => $k !== 'template', ARRAY_FILTER_USE_KEY);
     $rupa = ['#2563eb', '#15803d', '#c2410c', '#7c3aed', '#be185d', '#0f766e', '#a16207', '#0369a1'];
     $warnaTile = fn ($t) => $rupa[crc32($t['folder']) % 8];
@@ -53,28 +56,23 @@
     .tpl-kisi.bergambar { max-height: 620px; }
     @media (prefers-reduced-motion: reduce) { .tpl-kartu:hover .tpl-gambar img { transform: none; } }
     .tpl-unggah { margin: 18px 0 0; padding-top: 18px; border-top: 1px solid var(--tnt-garis); }
-    .tpl-badan { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 16px; align-items: start; }
-    .tpl-lipat { border-bottom: 1px solid var(--tnt-garis); }
-    .tpl-lipat summary { display: flex; gap: 10px; align-items: center; padding: 15px 18px; font-size: 15px; font-weight: 700; cursor: pointer; list-style: none; transition: background-color .12s; }
-    .tpl-lipat summary::-webkit-details-marker { display: none; }
-    .tpl-lipat summary:hover { background: #f5f8ff; }
-    .tpl-lipat summary::after { content: "\f078"; margin-left: auto; color: #64748b; font: 900 12px "Font Awesome 6 Free", "Font Awesome 5 Free", FontAwesome; transition: transform .15s; }
-    .tpl-lipat[open] summary::after { transform: rotate(180deg); }
-    .tpl-lipat > div { padding: 4px 18px 6px; }
-    .tpl-atur { overflow: hidden; }
-    .tpl-gulung { max-height: calc(100vh - 210px); min-height: 280px; overflow: auto; }
-    .tpl .tpl-atur .tnt-simpan { flex-wrap: wrap; padding: 12px 18px; }
-    .tpl-logo { display: block; width: 100%; height: auto; margin-bottom: 16px; padding: 10px; border: 1px dashed #cbd5e1; border-radius: 10px; background: repeating-conic-gradient(#f1f5f9 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
+    .tpl-atur { padding: 20px 20px 0; margin-bottom: 16px; }
+    .tpl-atur[hidden] { display: none; }
+    .tpl-atur h2 { margin: 0 0 12px; font-size: 17px; font-weight: 700; }
+    .tpl-atur .kelompok { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 0 20px; align-items: start; }
+    .tpl-atur .kelompok + h2 { padding-top: 16px; border-top: 1px solid var(--tnt-garis); }
     .tpl-alat { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--tnt-garis); }
     .tpl-alat select { flex: 1 1 180px; width: auto; min-width: 0; max-width: 340px; }
+    .tpl-alat label { flex: none; margin: 0; color: #475569; font-size: 14px; }
+    .tpl-susun { display: flex; flex: 1 1 260px; gap: 8px; align-items: center; min-width: 0; max-width: 480px; }
+    .tpl-alat .ujung { display: flex; gap: 8px; align-items: center; margin-left: auto; }
     .tpl-layar { display: inline-flex; padding: 3px; border-radius: 9px; background: #eef2f6; }
     .tpl-layar button { width: 40px; height: 32px; border: 0; border-radius: 7px; background: none; color: #475569; font-size: 16px; cursor: pointer; }
     .tpl-layar button:hover { color: #0f172a; } .tpl-layar button[aria-pressed=true] { background: #fff; color: var(--tnt-utama); box-shadow: 0 1px 3px rgba(15, 23, 42, .18); }
-    .tpl-panggung { position: relative; height: calc(100vh - 210px); min-height: 420px; overflow: hidden; border-radius: 0 0 12px 12px; background: #dfe5ec; }
+    .tpl-panggung { position: relative; height: calc(100vh - 210px); min-height: 480px; overflow: hidden; border-radius: 0 0 12px 12px; background: #dfe5ec; }
     .tpl-panggung iframe { position: absolute; top: 0; left: 50%; border: 0; background: #fff; transform-origin: 0 0; }
     .tpl-panggung.muat::after { content: "Memuat pratinjau…"; position: absolute; top: 14px; left: 50%; padding: 6px 14px; border-radius: 99px; background: #0f172a; color: #fff; font-size: 13px; transform: translateX(-50%); }
-    @media (min-width: 1700px) { .tpl-badan { grid-template-columns: 420px minmax(0, 1fr); } }
-    @media (max-width: 991px) { .tpl-badan { grid-template-columns: minmax(0, 1fr); } .tpl-gulung { max-height: none; } .tpl-panggung { height: 70vh; } .tpl-kini .tnt-aksi, .tpl-kini .tnt-aksi .tnt-tombol { flex: 1 1 auto; } }
+    @media (max-width: 991px) { .tpl-panggung { height: 70vh; } .tpl-kini .tnt-aksi, .tpl-kini .tnt-aksi .tnt-tombol { flex: 1 1 auto; } }
 </style>
 @endpush
 <div class="tnt pos usr set tpl">
@@ -105,6 +103,8 @@
             @foreach($opsiLain as $k => $v)
                 <a wire:navigate href="{{ route('option', str($k)->slug()) }}" class="tnt-tombol"><i class="fa {{ $k === \Leazycms\Web\Support\OptionField::utama() ? 'fa-desktop' : 'fa-list-alt' }}" style="color:#0f766e" aria-hidden="true"></i> {{ \Leazycms\Web\Support\OptionField::namaMenu((string) $k) }}</a>
             @endforeach
+            @if($kelompok)<button type="button" class="tnt-tombol" id="tpl-atur-buka" aria-expanded="false" aria-controls="tpl-form"><i class="fa fa-sliders" style="color:#7c3aed" aria-hidden="true"></i> Pengaturan template</button>@endif
+            @if($aktif)<a wire:navigate href="{{ route('setting') }}#logo" class="tnt-tombol"><i class="fa fa-image" style="color:#15803d" aria-hidden="true"></i> {{ $logoKini ? 'Ubah logo' : 'Buat logo' }}</a>@endif
             @if($terpasang || $bolehUnggah)<button type="button" class="tnt-tombol" id="tpl-buka" aria-expanded="{{ $aktif ? 'false' : 'true' }}" aria-controls="tpl-ganti"><i class="fa fa-exchange" style="color:#2563eb" aria-hidden="true"></i> {{ $aktif ? 'Ganti' : 'Pilih' }} template</button>@endif
         </div>
     </section>
@@ -138,38 +138,33 @@
     </section>
     @endif
 
-    <div class="tpl-badan">
-        <form action="{{ route('appearance') }}" class="tnt-kotak tpl-atur template-setting" method="post" enctype="multipart/form-data">
-            @csrf
-            <input type="hidden" name="template_setting" value="true">
-            <div class="tpl-gulung">
-                <details class="tpl-lipat" open><summary><i class="fa fa-home" style="color:#2563eb" aria-hidden="true"></i> Halaman utama</summary><div>
-                    <div class="tnt-kolom"><label for="set-home_page">Susunan halaman utama</label><select class="tnt-isian" id="set-home_page" name="home_page"><option value="default">Bawaan template</option>@foreach($home as $r)<option value="{{ $r }}" @selected($r == get_option('home_page'))>{{ str(str_replace(['home-', '.blade.php'], '', $r))->headline() }}</option>@endforeach</select>@if(!$home)<p class="tnt-redup">Template ini hanya punya satu susunan.</p>@endif</div>
-                </div></details>
-                @foreach($kelompok as $judul => $g)
-                    @continue(empty($g['isi']))
-                    <details class="tpl-lipat" @if($loop->first) open @endif><summary><i class="fa {{ ['Logo' => 'fa-image', 'Pengaturan Preloader' => 'fa-spinner'][$judul] ?? 'fa-sliders' }}" style="color:{{ $rupa[($loop->index + 1) % 8] }}" aria-hidden="true"></i> {{ $judul }}</summary><div>
-                        @if(!empty($g['ket']))<p class="tnt-redup">{{ $g['ket'] }}</p>@endif
-                        @if($judul === 'Logo')<img src="{{ url('logo.webp') }}?time={{ time() }}" alt="Logo sekarang" class="tpl-logo">@endif
-                        @foreach($g['isi'] as $field) @include('cms::backend.appearance.isian') @endforeach
-                    </div></details>
-                @endforeach
-            </div>
-            <div class="tnt-simpan"><span class="set-belum" hidden><i class="fa fa-circle" style="font-size:9px" aria-hidden="true"></i> Belum disimpan</span><button type="submit" class="tnt-tombol tnt-tombol--utama" title="Ctrl+S"><i class="fa fa-check" aria-hidden="true"></i> Simpan</button></div>
-        </form>
+    @if($kelompok || $home)
+    <form action="{{ route('appearance') }}" id="tpl-form" class="tnt-kotak tpl-atur template-setting" method="post" enctype="multipart/form-data" hidden>
+        @csrf
+        <input type="hidden" name="template_setting" value="true">
+        @foreach($kelompok as $judul => $g)
+            <h2>{{ count($kelompok) === 1 && $judul === 'Umum' ? 'Pengaturan template' : $judul }}</h2>
+            @if(!empty($g['ket']))<p class="tnt-redup">{{ $g['ket'] }}</p>@endif
+            <div class="kelompok">@foreach($g['isi'] as $field) @include('cms::backend.appearance.isian') @endforeach</div>
+        @endforeach
+        <div class="tnt-simpan"><span class="set-belum" hidden><i class="fa fa-circle" style="font-size:9px" aria-hidden="true"></i> Belum disimpan</span><button type="submit" class="tnt-tombol tnt-tombol--utama" title="Ctrl+S"><i class="fa fa-check" aria-hidden="true"></i> Simpan</button></div>
+    </form>
+    @endif
 
         <section class="tnt-kotak" aria-label="Pratinjau website">
             <div class="tpl-alat">
                 <select class="tnt-isian" id="tpl-halaman" aria-label="Halaman yang dilihat">@foreach($halaman as $grup => $daftar)<optgroup label="{{ $grup }}">@foreach($daftar as $u => $n)<option value="{{ $u }}">{{ $n }}</option>@endforeach</optgroup>@endforeach</select>
+                @if($home)<div class="tpl-susun"><label for="set-home_page">Susunan</label><select class="tnt-isian" id="set-home_page" name="home_page" form="tpl-form" title="Susunan halaman utama"><option value="default">Bawaan template</option>@foreach($home as $r)@php $sebut = (string) str(str_replace(['home-', '.blade.php'], '', $r))->headline(); @endphp<option value="{{ $r }}" @selected($r == get_option('home_page'))>{{ is_numeric($sebut) ? 'Susunan ' . $sebut : $sebut }}</option>@endforeach</select><button type="button" class="tnt-tombol tnt-tombol--utama" id="tpl-susun-pakai" hidden><i class="fa fa-check" aria-hidden="true"></i> Pakai</button></div>@endif
+                <div class="ujung">
                 <div class="tpl-layar" role="group" aria-label="Ukuran layar">
                     @foreach([1280 => ['Komputer', 'fa-desktop'], 820 => ['Tablet', 'fa-tablet'], 390 => ['HP', 'fa-mobile']] as $lebar => [$n, $ikon])<button type="button" data-lebar="{{ $lebar }}" aria-pressed="{{ $loop->first ? 'true' : 'false' }}" title="{{ $n }}" aria-label="{{ $n }}"><i class="fa {{ $ikon }}" aria-hidden="true"></i></button>@endforeach
                 </div>
                 <button type="button" class="tnt-tombol tnt-tombol--ikon" id="tpl-ulang" title="Muat ulang pratinjau" aria-label="Muat ulang pratinjau"><i class="fa fa-refresh" aria-hidden="true"></i></button>
                 <a href="{{ url('/') }}" id="tpl-tab" target="_blank" rel="noopener" class="tnt-tombol tnt-tombol--ikon" title="Buka di tab baru" aria-label="Buka di tab baru"><i class="fa fa-external-link" aria-hidden="true"></i></a>
+                </div>
             </div>
             <div class="tpl-panggung muat" id="tpl-panggung"><iframe src="{{ url('/') }}?reload={{ time() }}" title="Pratinjau website" class="preview"></iframe></div>
         </section>
-    </div>
 </div>
 @push('scripts')
     @include('cms::backend.layout.js')
@@ -178,16 +173,19 @@
     <script>
         $(function () {
             var akar = document.querySelector('.tpl'), form = akar && akar.querySelector('.template-setting');
-            var alat = LzFormulir(form, {
+            if (!akar || akar.dataset.siapTemplate) return;
+            akar.dataset.siapTemplate = '1';
+            /* Tanpa pengaturan template, halaman ini hanya berisi pratinjau */
+            var alat = !form ? { ubah: false } : LzFormulir(form, {
                 pesan: 'Tampilan disimpan.',
                 tersimpan: function () {
                     alat.segarkan();
+                    if (susun) { susunAwal = susun.value; pakai.hidden = true; }
                     muat(true);
-                    var logo = akar.querySelector('.tpl-logo');
-                    if (logo) logo.src = @json(url('logo.webp')) + '?time=' + Date.now();
                 }
             });
             if (!alat) return;
+            var susun = document.getElementById('set-home_page'), pakai = document.getElementById('tpl-susun-pakai'), susunAwal = susun && susun.value;
             var bingkai = akar.querySelector('iframe.preview'), panggung = document.getElementById('tpl-panggung'), halaman = document.getElementById('tpl-halaman'), lebar = 1280;
 
             /* Layar selebar aslinya, lalu dikecilkan supaya muat di panggung */
@@ -207,12 +205,23 @@
                 var u;
                 try { u = new URL(tetap ? bingkai.contentWindow.location.href : halaman.value); } catch (e) { u = new URL(halaman.value); }
                 if (!/^http/.test(u.protocol)) u = new URL(halaman.value);
-                u.searchParams.delete('preview_preload');
-                u.searchParams.delete('preview_color');
+                /* Susunan yang belum dipakai hanya terlihat oleh admin di sini */
+                if (susun && susun.value !== susunAwal) u.searchParams.set('lz-susunan', susun.value); else u.searchParams.delete('lz-susunan');
                 u.searchParams.set('reload', Date.now());
                 buka(u.toString());
             }
             halaman.addEventListener('change', function () { document.getElementById('tpl-tab').href = halaman.value; muat(false); });
+            if (susun) {
+                susun.addEventListener('change', function () {
+                    pakai.hidden = susun.value === susunAwal;
+                    if (!pakai.hidden) alat.tandai(true);
+                    halaman.selectedIndex = 0;
+                    halaman.dispatchEvent(new Event('change'));
+                });
+                pakai.addEventListener('click', function () { form.requestSubmit(); });
+            }
+            var bukaAtur = document.getElementById('tpl-atur-buka');
+            if (bukaAtur) bukaAtur.addEventListener('click', function () { form.hidden = !form.hidden; bukaAtur.setAttribute('aria-expanded', !form.hidden); });
             document.getElementById('tpl-ulang').addEventListener('click', function () { muat(true); });
             akar.querySelectorAll('[data-lebar]').forEach(function (b) {
                 b.addEventListener('click', function () {
@@ -223,16 +232,7 @@
             });
             if (window.innerWidth < 768) akar.querySelector('[data-lebar="390"]').click();
 
-            /* Efek pemuatan langsung dicontohkan sebelum disimpan */
-            var efek = form.elements.preload_effect, warna = form.elements.preload_color;
-            var contoh = function () {
-                var u = new URL(halaman.value);
-                u.searchParams.set('preview_preload', efek.value);
-                u.searchParams.set('preview_color', warna ? warna.value : '#2563eb');
-                buka(u.toString());
-            };
-            if (efek) { efek.addEventListener('change', contoh); if (warna) warna.addEventListener('change', contoh); }
-            form.querySelectorAll('.set-warna').forEach(function (i) { i.addEventListener('input', function () { i.nextElementSibling.textContent = i.value; }); });
+            if (form) form.querySelectorAll('.set-warna').forEach(function (i) { i.addEventListener('input', function () { i.nextElementSibling.textContent = i.value; }); });
 
             var tombol = document.getElementById('tpl-buka'), panel = document.getElementById('tpl-ganti');
             if (!tombol) return;

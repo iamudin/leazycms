@@ -91,6 +91,18 @@
 .dsb-sedang{display:flex;flex-wrap:wrap;gap:10px 36px;padding:14px 0}.dsb-sistem{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.dsb-sistem .judul{margin-right:2px;font-size:13px}.dsb-sistem span{padding:5px 11px;border:1px solid #e3e8ef;border-radius:99px;background:#fff;color:#3b475a;font-size:13px;transition:border-color .15s}.dsb-sistem span:hover{border-color:#2a78d6}.dsb-sistem i{margin-right:6px;color:#526076}
     .dsb-pita { grid-column: 1 / -1; height: 5px; border-radius: 0 4px 4px 0; background: #eef2f6; overflow: hidden; }
     .dsb-pita i { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; background: #2a78d6; }
+    .plf-angka { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; border-bottom: 1px solid var(--tnt-garis); background: var(--tnt-garis); }
+    .plf-angka > div { padding: 14px 20px; background: #fff; } .plf-angka b { display: block; font-size: 26px; line-height: 1.25; }
+    .plf-dua { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .plf-kiri { padding: 16px 20px; } .plf-kanan { border-left: 1px solid var(--tnt-garis); }
+    .plf-kiri h3 { margin: 0 0 6px; font-size: 15px; font-weight: 700; } .plf-kanan [role=tabpanel] { padding: 4px 20px 12px; }
+    .plf-temuan { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; }
+    .plf-temuan + .plf-temuan, .plf-baris + .plf-baris, .plf-sisa { border-top: 1px solid var(--tnt-garis); }
+    .plf-temuan > i { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; } .plf-temuan > div, .plf-baris > :first-child { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+    .plf-temuan .tnt-tombol { min-height: 34px; padding: 4px 12px; } .plf-temuan details a { display: block; padding: 3px 0; } .plf-dua summary { color: var(--tnt-utama); cursor: pointer; font-size: 13px; } .plf-sisa > summary { padding: 10px 0; }
+    .plf-baris { display: flex; gap: 14px; justify-content: space-between; padding: 9px 0; font-size: 14px; } .plf-baris a { color: inherit; } .plf-baris a:hover { color: var(--tnt-utama); } .plf-baris time, .plf-hitung { flex: none; text-align: right; font-size: 13px; }
+    .plf-kosong { margin: 0; padding: 18px 0; color: #475569; } .plf-kosong i { color: #15803d; }
+    @media (max-width: 991px) { .plf-dua { grid-template-columns: minmax(0, 1fr); } .plf-kanan { border-left: 0; border-top: 1px solid var(--tnt-garis); } }
+    @media (max-width: 575px) { .plf-angka { grid-template-columns: 1fr 1fr; } .plf-angka > div { padding: 12px 16px; } .plf-angka b { font-size: 21px; } .plf-kanan .tnt-tab { overflow-x: auto; } }
     .dsb-dua { columns: 2 340px; column-gap: 40px; }
     .dsb-dua .dsb-baris { break-inside: avoid; }
     .dsb-panel { padding: 8px 20px 16px; }
@@ -175,6 +187,10 @@
         <i class="fa {{ $ditolak ? 'fa-ban' : 'fa-clock-o' }}" aria-hidden="true" style="font-size:22px;color:{{ $ditolak ? '#b42318' : '#b45309' }}"></i>
         <div><b>{{ $ditolak ? 'Website ini belum disetujui' : 'Website ini sedang ditinjau' }}</b><div class="tnt-redup">{{ $ditolak ? ($tinjau['alasan'] ? 'Alasannya: ' . $tinjau['alasan'] : 'Hubungi pengelola untuk mengetahui alasannya.') : 'Anda sudah bisa mengisi dan melihatnya. ' . (\Leazycms\Web\Support\TenantReview::kunci() === 'terbuka' ? 'Pengunjung baru bisa membukanya setelah disetujui.' : 'Pengaturan dan kunjungan dari pengunjung terbuka setelah disetujui.') . ' Selama ditinjau, ukuran satu berkas paling besar ' . size_as_kb(\Leazycms\Web\Support\MediaQuota::maxBytes()) . '.' }}</div></div>
       </div>
+    @endif
+
+    @if(config('modules.multisite_enabled') && is_main_domain() && $saya->isAdmin())
+      <section class="tnt-kotak" id="kondisi-platform" data-url="{{ route('platform.kondisi') }}" aria-label="Kondisi platform" aria-live="polite"><div class="dsb-muat tnt-redup">Memuat kondisi platform…</div></section>
     @endif
 
     @include('cms::backend.dashboard-kebutuhan', ['butuh' => \Leazycms\Web\Support\TemplateNeeds::periksa($saya)])
@@ -309,6 +325,32 @@
       setInterval(detak, 250);
     })();
   </script>
+  @if(config('modules.multisite_enabled') && is_main_domain() && auth()->user()->isAdmin())
+  <script>
+    (function () {
+      var w = document.getElementById('kondisi-platform');
+      if (!w || w.dataset.siap) return;
+      w.dataset.siap = '1';
+      var muat = function (segar) {
+        w.classList.add('dsb-redup');
+        fetch(w.dataset.url + (segar ? '?segar=1' : ''), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }).then(function (r) {
+          if (!r.ok || r.redirected) throw r;
+          return r.text();
+        }).then(function (html) { w.innerHTML = html; }).catch(function () {
+          w.innerHTML = '<div class="dsb-muat"><div class="text-center"><p>Kondisi platform gagal dimuat.</p><button type="button" class="tnt-tombol" data-segar>Coba lagi</button></div></div>';
+        }).then(function () { w.classList.remove('dsb-redup'); });
+      };
+      w.addEventListener('click', function (e) {
+        if (e.target.closest('[data-segar]')) return muat(true);
+        var tab = e.target.closest('[role=tab]');
+        if (!tab) return;
+        w.querySelectorAll('[role=tab]').forEach(function (t) { t.setAttribute('aria-selected', t === tab); });
+        w.querySelectorAll('[role=tabpanel]').forEach(function (p) { p.hidden = p.dataset.panel !== tab.dataset.tab; });
+      });
+      muat(false);
+    })();
+  </script>
+  @endif
   <script>
     document.addEventListener('DOMContentLoaded', function () {
       var wadah = document.getElementById('visitor-analytics-container');

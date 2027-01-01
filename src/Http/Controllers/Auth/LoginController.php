@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Leazycms\Web\Models\OneTimeToken;
 use Leazycms\Web\Support\LoginGuard;
 use Leazycms\Web\Support\LoginTheme;
+use Leazycms\Web\Support\LogoMaker;
 use Leazycms\Web\Support\LogSensor;
 use Leazycms\Web\Support\SingleDevice;
 use Illuminate\Support\Facades\Log;
@@ -117,11 +118,19 @@ class LoginController extends Controller
     /** Nama, keterangan, dan logo yang tampil di halaman login. */
     public static function identitas(): array
     {
+        // Halaman login memakai logo organisasi; logo website hanya pengganti bila logo itu belum diisi
+        $organisasi = get_option('logo_organisasi');
+        $organisasi = is_string($organisasi) && $organisasi !== '' && media_exists($organisasi) ? $organisasi : null;
+        $sumber = get_option('logo_source');
+        $unggahan = LogoMaker::unggahan();
+        // Sumber yang belum dipilih: logo buatan didahulukan, seperti sebelum pilihan ini ada
+        $logo = $sumber === 'buatan' || ($sumber !== 'unggah' || !$unggahan) && LogoMaker::siap() ? web_logo() : ($unggahan ?? noimage());
+
         return [
             'title' => get_option('site_title'),
             'description' => get_option('site_description'),
             'loginsubmit' => url(admin_path()),
-            'logo' => (get_option('logo_title') && get_option('logo_description') && get_option('logo_image')) ? url('logo.webp') : (get_option('logo') && media_exists(get_option('logo')) ? get_option('logo') : noimage()),
+            'logo' => $organisasi ?? $logo,
         ];
     }
 

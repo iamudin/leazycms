@@ -32,6 +32,11 @@
         ['allow_api', 'Akses API (premium)', 'Tenant bisa membuat kunci supaya aplikasi lain mengambil isi websitenya. Bila dimatikan, semua kuncinya langsung tidak berlaku.', '0', !$utama],
         ['izin_adsense', 'Google AdSense (premium)', 'Tenant bisa memasang akun AdSense miliknya. Iklannya baru tampil setelah tenant memakai domain sendiri.', '0', !$utama && config('modules.ads_tools')],
         ['izin_sewa_banner', 'Sewa ruang iklan (premium)', 'Tenant bisa menerima pesanan iklan dari pengunjung websitenya. Pembayarannya langsung ke tenant.', '0', !$utama && config('modules.ads_tools')],
+        ['izin_login', 'Tampilan login sendiri', 'Tenant bisa mengatur tata letak, latar, dan warna halaman loginnya. ' . [
+            0 => 'Saat ini semua tenant memang bebas mengaturnya, jadi izin ini belum berpengaruh.',
+            1 => 'Saat ini belum berpengaruh, karena Pengaturan › Umum › Halaman login memakai pilihan "Wajib sama semua".',
+            2 => 'Tanpa izin ini, tampilannya mengikuti website utama.',
+        ][\Leazycms\Web\Support\LoginTheme::berlaku()], '0', !$utama],
         ['allow_manage_user', 'Kelola pengguna', 'Menu User tampil di panel tenant.', '0', true],
         ['allow_multi_login', 'Boleh masuk di beberapa perangkat', 'Satu akun bisa dipakai bersamaan di beberapa perangkat.', '0', $utama],
         ['allow_edit_modules', 'Edit modul template', 'Tenant bisa mengubah berkas modules di editor template.', '0', true],
@@ -159,6 +164,17 @@
                             </div>
                         </div>
                     @endif
+                        @if($tenant && $tenant->id !== 1)
+                        <style>.tnt-lokasi { padding: 14px 16px; border: 1px solid var(--tnt-garis); border-radius: 11px; font-size: 14px; overflow-wrap: anywhere; } .tnt-lokasi-baris { display: flex; gap: 14px; justify-content: space-between; padding: 8px 0; } .tnt-lokasi-baris + .tnt-lokasi-baris { border-top: 1px solid var(--tnt-garis); } .tnt-lokasi-baris time { flex: none; }</style>
+                        <div class="tnt-kolom"><span class="tnt-label">Lokasi</span><div class="tnt-lokasi" id="tnt-lokasi" data-url="{{ route('platform.lokasi', $tenant->id) }}" aria-live="polite"><span class="tnt-redup">Memuat lokasi…</span></div></div>
+                        <script>
+                            (function () {
+                                var w = document.getElementById('tnt-lokasi');
+                                fetch(w.dataset.url, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }).then(function (r) { if (!r.ok || r.redirected) throw r; return r.text(); })
+                                    .then(function (h) { w.innerHTML = h; }).catch(function () { w.textContent = 'Lokasi gagal dimuat. Muat ulang halaman untuk mencoba lagi.'; });
+                            })();
+                        </script>
+                        @endif
                     <div class="tnt-dua">
                         <div class="tnt-kolom"><label for="tnt-admin-name">Nama</label><input id="tnt-admin-name" class="tnt-isian" name="admin_name" type="text" maxlength="100" value="{{ old('admin_name', $admin->name ?? '') }}" required></div>
                         <div class="tnt-kolom"><label for="tnt-admin-email">Email</label><input id="tnt-admin-email" class="tnt-isian" name="admin_email" type="email" value="{{ old('admin_email', $admin->email ?? '') }}" required></div>
@@ -314,6 +330,7 @@ document.addEventListener('DOMContentLoaded', function () {
         });
     };
     form.querySelectorAll('.tnt-nav button').forEach(function (b) { b.addEventListener('click', function () { form.bukaBagian(b.dataset.ke); }); });
+    if (/^#\w+$/.test(location.hash) && form.querySelector('.tnt-nav [data-ke="' + location.hash.slice(1) + '"]')) form.bukaBagian(location.hash.slice(1));
 
     var salah = [];
     form.addEventListener('invalid', function (e) {

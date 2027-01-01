@@ -153,6 +153,11 @@ class Web
                 $content = \Leazycms\Web\Support\AdsensePages::pasang($content, $response);
                 $content = \Leazycms\Web\Support\FastPages::pasang($content, $response);
             }
+            // Alamat logo diberi versi supaya logo baru langsung terlihat oleh pengunjung lama
+            if (str_contains($content, '/logo.webp')) {
+                $content = preg_replace('~(src=["\'][^"\'?]*/logo\.webp)(?=["\'])~', '$1?v=' . \Leazycms\Web\Support\LogoMaker::tersimpan()->kunci(), $content) ?? $content;
+                $content = \Leazycms\Web\Support\LogoMaker::pasangWarna($content);
+            }
             $content = preg_replace_callback('/<img\s+([^>]*?)src=["\']([^"\']*?)["\']([^>]*?)>/', function ($matches) use ($request) {
                 $fullTag = $matches[0];
                 if (strpos($fullTag, 'no-lazy') !== false || strpos($fullTag, 'eager') !== false || strpos($fullTag, 'fetchpriority') !== false) {
@@ -262,12 +267,8 @@ document.addEventListener("lazybeforeunveil", function(e){
                 strpos($content, 'circular-spinner') === false &&
                 strpos($content, 'error-code') === false
             ) {
-                $content = preg_replace(
-                    '/<body\b[^>]*>/i',
-                    '$0' . preload(),
-                    $content,
-                    1
-                );
+                // Lewat callback: nama website yang memuat tanda $ tidak boleh dibaca sebagai rujukan pola
+                $content = preg_replace_callback('/<body\b[^>]*>/i', fn ($m) => $m[0] . preload(), $content, 1);
             }
 
             if ($spaFront) {
@@ -362,10 +363,10 @@ document.addEventListener("lazybeforeunveil", function(e){
             'strict-origin-when-cross-origin'
         );
 
-        // Browser Permissions
+        // Browser Permissions. Lokasi hanya untuk website utama multisite, yang menanyakannya di formulir pendaftaran; browser tetap minta izin dulu
         $response->headers->set(
             'Permissions-Policy',
-            'accelerometer=(), autoplay=(), camera=(), display-capture=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), publickey-credentials-get=(self), usb=(), xr-spatial-tracking=()'
+            'accelerometer=(), autoplay=(), camera=(), display-capture=(), geolocation=' . (config('modules.multisite_enabled') && is_main_domain() ? '(self)' : '()') . ', gyroscope=(), magnetometer=(), microphone=(), payment=(), publickey-credentials-get=(self), usb=(), xr-spatial-tracking=()'
         );
 
         // Cross Origin

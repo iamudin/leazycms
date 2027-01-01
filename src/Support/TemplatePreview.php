@@ -64,6 +64,17 @@ class TemplatePreview
         return (bool) Auth::user()?->isAdmin() && TemplateFiles::bolehMengedit();
     }
 
+    /** Susunan halaman utama yang sedang dilihat admin di Pengaturan › Template sebelum disimpan. Pengunjung tidak bisa memakainya. */
+    public static function susunan(Request $request): ?string
+    {
+        $pilih = $request->query('lz-susunan');
+        if (!is_string($pilih) || !Auth::user()?->isAdmin()) {
+            return null;
+        }
+
+        return $pilih === 'default' || (preg_match('/^home-[\w-]+\.blade\.php$/', $pilih) && is_file(resource_path('views/template/' . template() . '/' . $pilih))) ? $pilih : null;
+    }
+
     /* ---- Draf ---- */
 
     private static function directory(): string

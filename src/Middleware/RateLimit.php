@@ -51,7 +51,7 @@ class RateLimit
                 503
             )->header('Content-Type', 'text/html');
         };
-        $isNotLogo = !(Route::is('stream') && strpos(URL::current(), get_option('logo')) !== false);
+        $isNotLogo = !(Route::is('stream') && strpos(URL::current(), get_option('logo:unggah')) !== false);
         if (config('modules.multisite_enabled')) {
             $isMainDomain = is_main_domain();
 

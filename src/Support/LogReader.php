@@ -176,6 +176,33 @@ class LogReader
         fclose($fh);
     }
 
+    /**
+     * Catatan login, aktivitas, dan keamanan sejak waktu tertentu, terlama lebih dulu dalam tiap berkas. Untuk ringkasan, bukan untuk ditampilkan mentah.
+     *
+     * @return \Generator<array{waktu:string,jenis:string,pesan:string,konteks:array}>
+     */
+    public static function sejak(Carbon $dari, int $maks = 32 * 1048576): \Generator
+    {
+        $batas = $dari->format('Y-m-d H:i:s');
+        foreach (self::berkas() as $b) {
+            if ($maks <= 0) {
+                return;
+            }
+            if (!$b['harian'] || substr($b['nama'], 8, 10) < substr($batas, 0, 10)) {
+                continue;
+            }
+            foreach (self::telusuri($b['lokasi'], $maks) as [, , $tingkat, $pesan, $baris]) {
+                $waktu = substr($baris, 1, 10) . ' ' . substr($baris, 12, 8);
+                if ($waktu < $batas || !in_array($jenis = self::kenali($pesan, $tingkat, $baris)[0], ['masuk', 'aktivitas', 'keamanan'], true) || !preg_match(self::KEPALA, $baris, $c)) {
+                    continue;
+                }
+                [$teks, $konteks] = self::pisah(substr($baris, strlen($c[0])));
+                yield ['waktu' => $waktu, 'jenis' => $jenis, 'pesan' => $teks, 'konteks' => LogSensor::isi($konteks)];
+            }
+            $maks -= $b['ukuran'];
+        }
+    }
+
     /** @return array{0:string,1:string} */
     private static function kenali(string $pesan, string $tingkat, string $baris): array
     {

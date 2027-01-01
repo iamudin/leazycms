@@ -845,7 +845,7 @@ class WebController extends Controller
             }
         }
 
-        $hp = get_option('home_page');
+        $hp = \Leazycms\Web\Support\TemplatePreview::susunan($request) ?? get_option('home_page');
         if ($hp != 'default' && View::exists('template.' . template() . '.' . str_replace('.blade.php', '', $hp))) {
             return view('template.' . template() . '.' . str_replace('.blade.php', '', $hp));
         }

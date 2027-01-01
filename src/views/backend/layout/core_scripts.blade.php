@@ -22,6 +22,7 @@
 
         document.documentElement.style.setProperty('--sidebar-bg', theme.bg);
         document.documentElement.style.setProperty('--header-bg', theme.headerBg);
+        document.documentElement.dataset.kepala = themeName === 'light' ? 'terang' : 'gelap';
         document.documentElement.style.setProperty('--sidebar-list-bg', theme.listBg);
         document.documentElement.style.setProperty('--sidebar-font', theme.font);
         document.documentElement.style.setProperty('--header-font', theme.headerFont);

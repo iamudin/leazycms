@@ -3053,6 +3053,22 @@ if (!function_exists('init_brand_footer')) {
     }
 }
 
+if (!function_exists('web_logo')) {
+    /**
+     * Alamat gambar logo website, dengan gaya dari Pengaturan > Umum > Logo.
+     * Pemakaian: <img src="{{ web_logo() }}" alt="...">
+     *
+     * $title, $slogan, $image: isi pengganti untuk pemanggilan ini saja; gayanya tetap. null mengikuti pengaturan, '' mengosongkan.
+     * $image: gambar dari media, atau gambar di aset template. $dark: tulisan putih untuk latar gelap.
+     */
+    function web_logo($title = null, $slogan = null, $image = null, $dark = false): string
+    {
+        $teks = fn ($v) => is_scalar($v) || $v instanceof \Stringable ? (string) $v : null;
+
+        return \Leazycms\Web\Support\LogoMaker::alamatKhusus($teks($title), $teks($slogan), $teks($image), (bool) $dark);
+    }
+}
+
 if (!function_exists('page_name')) {
     /**
      * Judul halaman, dan bila diisi, meta description-nya. Tanpa deskripsi dipakai kalimat bawaan "Lihat ... di ...".
@@ -3574,18 +3590,24 @@ if (!function_exists('get_ip_info')) {
         }
 
         try {
-            return \Illuminate\Support\Facades\Cache::remember('ip_location_' . $ip, now()->addDays(7), function () use ($ip) {
-                if (class_exists(\Stevebauman\Location\Facades\Location::class)) {
-                    $data = \Stevebauman\Location\Facades\Location::get($ip);
-                    return $data ? [
-                        'countryCode' => strtolower((string) ($data->countryCode ?? '')),
-                        'country' => $data->countryName ?? null,
-                        'city' => $data->cityName ?? null,
-                        'region' => $data->regionName ?? null,
-                    ] : [];
-                }
-                return [];
-            });
+            $kunci = 'ip_location_' . $ip;
+            $ada = \Illuminate\Support\Facades\Cache::get($kunci);
+            if ($ada !== null) {
+                return $ada;
+            }
+            $data = class_exists(\Stevebauman\Location\Facades\Location::class) ? \Stevebauman\Location\Facades\Location::get($ip) : null;
+            $isi = $data ? [
+                'countryCode' => strtolower((string) ($data->countryCode ?? '')),
+                'country' => $data->countryName ?? null,
+                'city' => $data->cityName ?? null,
+                'region' => $data->regionName ?? null,
+                'lat' => is_numeric($data->latitude ?? null) ? (float) $data->latitude : null,
+                'lon' => is_numeric($data->longitude ?? null) ? (float) $data->longitude : null,
+            ] : [];
+            // Layanan yang sedang gagal dicoba lagi satu jam kemudian, bukan seminggu
+            \Illuminate\Support\Facades\Cache::put($kunci, $isi, $isi ? now()->addDays(7) : now()->addHour());
+
+            return $isi;
         } catch (\Throwable $e) {
             return [];
         }

@@ -11,162 +11,20 @@ use Intervention\Image\Laravel\Facades\Image;
 class VisitorStatsController extends Controller
 {
 
+    /** Logo website untuk pengunjung; ?latar=gelap memberi versi bertulisan putih. Alamat berversi (?v=) boleh disimpan lama, yang polos harus sering diperiksa ulang. */
     public function logoGenerator()
     {
-        /*
-        |--------------------------------------------------------------------------
-        | GET OPTION
-        |--------------------------------------------------------------------------
-        */
-
-        $title = 
-            get_option('logo_title') ?? 'JUDULWEB';
-       
-
-        $titleColor = get_option('logo_title_color') ?? '#00843D';
-
-        $slogan = get_option('logo_description')
-            ?? 'DESKRIPSIWEB';
-
-        $sloganColor = get_option('logo_description_color') ?? '#B8860B';
-
-        $logoPath = get_option('logo_image') && media_exists(get_option('logo_image'))
-            ? media(get_option('logo_image'))->path()
-            : public_path('noimage.webp');
-
-        /*
-        |--------------------------------------------------------------------------
-        | CACHE KEY
-        |--------------------------------------------------------------------------
-        */
-
-        // Membuat hash unik untuk membedakan cache apabila opsi berubah
-        $cacheKey = md5(
-            $title .
-            $slogan .
-            $titleColor .
-            $sloganColor .
-            $logoPath .
-            (app()->has('tenant') ? tenant()->id : '')
-        );
-
-        /*
-        |--------------------------------------------------------------------------
-        | BROWSER CACHE (ETAG)
-        |--------------------------------------------------------------------------
-        */
-
-        $etag = '"' . $cacheKey . '"';
-
-        // Jika browser mengirimkan ETag yang sama, kembalikan 304 Not Modified
-        if (request()->header('If-None-Match') === $etag) {
-            return response('', 304);
+        $logo = \Leazycms\Web\Support\LogoMaker::dariAlamat(request());
+        $tetap = request()->query('v') === $logo->kunci();
+        $gelap = request()->query('latar') === 'gelap';
+        $kepala = ['ETag' => '"' . $logo->kunci() . ($gelap ? '-g' : '') . '"', 'Cache-Control' => $tetap ? 'public, max-age=31536000, immutable' : 'public, max-age=300'];
+        if (request()->header('If-None-Match') === $kepala['ETag']) {
+            return response('', 304, $kepala);
         }
 
-        /*
-        |--------------------------------------------------------------------------
-        | CALCULATE CANVAS WIDTH
-        |--------------------------------------------------------------------------
-        */
-
-        $fontBold = public_path('fonts/Poppins-Bold.ttf');
-        $fontRegular = public_path('fonts/Poppins-Regular.ttf');
-
-        $titleWidth = 0;
-        if (function_exists('imagettfbbox') && File::exists($fontBold)) {
-            $bbox = @imagettfbbox(50, 0, $fontBold, $title);
-            $titleWidth = $bbox ? abs($bbox[2] - $bbox[0]) : (strlen($title) * 32);
-        } else {
-            $titleWidth = strlen($title) * 32;
-        }
-
-        $sloganWidth = 0;
-        if (function_exists('imagettfbbox') && File::exists($fontRegular)) {
-            $bbox = @imagettfbbox(30, 0, $fontRegular, $slogan);
-            $sloganWidth = $bbox ? abs($bbox[2] - $bbox[0]) : (strlen($slogan) * 18);
-        } else {
-            $sloganWidth = strlen($slogan) * 18;
-        }
-
-        // 100 is the X coordinate of the title, 102 for slogan, plus 30px right margin
-        $canvasWidth = max($titleWidth + 50, $sloganWidth);
-
-        /*
-        |--------------------------------------------------------------------------
-        | CREATE TRANSPARENT CANVAS (Intervention Image v2)
-        |--------------------------------------------------------------------------
-        */
-
-        $img = Image::createImage($canvasWidth, 110)->fill('rgba(0,0,0,0)'); // Default is transparent
-
-        /*
-        |--------------------------------------------------------------------------
-        | PLACE LOGO
-        |--------------------------------------------------------------------------
-        */
-
-        if (File::exists($logoPath)) {
-            $logoImage = Image::decode($logoPath)->scaleDown(100, 100);
-
-            // Menyisipkan logo di koordinat x: 10, y: 5
-            $img->insert($logoImage, 10, 5, 'top-left');
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | GARIS ORNAMEN MELAYU
-        |--------------------------------------------------------------------------
-        */
-
-        // Membuat garis menggunakan rectangle dengan ketebalan 4px (v2 syntax)
-
-
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | TITLE
-        |--------------------------------------------------------------------------
-        */
-
-        $fontBold = public_path('fonts/Poppins-Bold.ttf');
-        $img->text($title, 108, 60, function ($font) use ($fontBold, $titleColor) {
-            if (File::exists($fontBold)) {
-                $font->filename($fontBold);
-            }
-            $font->size(55);
-            $font->color($titleColor);
-        });
-
-        /*
-        |--------------------------------------------------------------------------
-        | SLOGAN
-        |--------------------------------------------------------------------------
-        */
-
-        $fontRegular = public_path('fonts/Poppins-Regular.ttf');
-        $img->text($slogan, 110, 91, function ($font) use ($fontRegular, $sloganColor) {
-            if (File::exists($fontRegular)) {
-                $font->filename($fontRegular);
-            }
-            $font->size(30);
-            $font->color($sloganColor);
-        });
-
-        /*
-        |--------------------------------------------------------------------------
-        | EXPORT WEBP & RETURN (Browser Cache Only)
-        |--------------------------------------------------------------------------
-        */
-
-        // Menggunakan format webp untuk performa lebih baik sesuai ekstensi route
-        $output = $img->encodeUsingFileExtension('webp', quality: 90)->toString();
-
-        return response($output)
-            ->header('Content-Type', 'image/webp')
-            ->header('Cache-Control', 'public, max-age=31536000, immutable')
-            ->header('ETag', $etag);
+        return response($logo->webp($gelap), 200, $kepala + ['Content-Type' => 'image/webp']);
     }
+
     public function headerImage()
     {
         $host = request()->getHost();

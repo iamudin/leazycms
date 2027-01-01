@@ -115,7 +115,7 @@ class DemoGuard
             return in_array($nama, self::LIHAT, true) || ($modul && in_array($ekor, self::LIHAT_MODUL, true));
         }
 
-        return in_array($nama, ['login', 'logout', 'visitor.data', ...self::UNGGAH], true)
+        return in_array($nama, ['login', 'logout', 'visitor.data', 'appearance.logo', ...self::UNGGAH], true)
             || ($modul && in_array($ekor, ['.datatable', '.category.datatable', '.pratinjau'], true))
             || ($modul && in_array($ekor, ['.update', '.destroyer'], true) && DemoMode::milikSaya('post', $this->kunci($request->route('post'))))
             || (in_array($nama, ['post.status', 'post.toggle_field', 'post.date_selector_field'], true) && DemoMode::milikSaya('post', $request->input('id')))

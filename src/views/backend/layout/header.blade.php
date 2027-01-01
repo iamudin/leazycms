@@ -2,11 +2,17 @@
     $hdUser = auth()->user();
     $hdSitus = trim((string) get_option('site_title')) ?: 'Admin Panel';
     // Alamat logo hanya berubah saat logonya diganti, supaya tidak diunduh ulang di setiap halaman
-    $hdLogo = null;
-    if (get_option('logo') && media(get_option('logo'))->isExists()) {
-        $hdLogo = get_option('logo');
-    } elseif (get_option('logo_title') && get_option('logo_description') && get_option('logo_image')) {
-        $hdLogo = url('logo.webp') . '?v=' . substr(md5(json_encode([get_option('logo_title'), get_option('logo_description'), get_option('logo_image')])), 0, 10);
+    $hdLogo = $hdLogoTerang = null;
+    $hdBuatan = get_option('logo_source') === 'buatan';
+    if (!$hdBuatan && ($hdUnggah = \Leazycms\Web\Support\LogoMaker::unggahan())) {
+        $hdLogo = $hdUnggah;
+    } elseif ($hdBuatan || \Leazycms\Web\Support\LogoMaker::siap()) {
+        $hdLogo = web_logo(dark: true);
+        $hdLogoTerang = web_logo(); // untuk warna panel yang headernya terang
+    } elseif (mb_strlen($hdSitus) <= 24) {
+        // Nama yang lebih panjang tetap ditulis biasa; sebagai gambar hurufnya jadi terlalu kecil
+        $hdLogo = web_logo($hdSitus, '', dark: true);
+        $hdLogoTerang = web_logo($hdSitus, '');
     }
     // Di dashboard tombol ini sudah ada di samping sapaan
     $hdTambah = $hdUser && !Route::is('panel.dashboard') ? \Leazycms\Web\Support\PanelModules::bisaTambah($hdUser) : collect();
@@ -16,6 +22,7 @@
     .hd a, .hd button { color: inherit; }
     .hd .app-header__logo { display: flex !important; align-items: center; justify-content: flex-start; gap: 10px; flex: 0 0 230px; width: 230px; height: 50px; padding: 0 14px; line-height: 1.2; text-align: left; font-size: 15px; font-weight: 600; text-decoration: none; }
     .hd .app-header__logo img { display: block; flex: 0 1 auto; width: auto; max-width: 100%; height: auto; max-height: 34px; object-fit: contain; object-position: left center; }
+    html[data-kepala=terang] .hd .app-header__logo img.untuk-gelap, html:not([data-kepala=terang]) .hd .app-header__logo img.untuk-terang { display: none; }
     .hd .app-header__logo .inisial { flex: 0 0 32px; height: 32px; border-radius: 8px; background: var(--theme-primary, #0d6efd); color: #fff; line-height: 32px; text-align: center; }
     .hd .app-header__logo .nama { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .hd .app-header__logo img + .nama { display: none; }
@@ -84,7 +91,14 @@
 <header class="app-header hd">
     <a wire:navigate href="{{ route('panel.dashboard') }}" class="app-header__logo" title="{{ $hdSitus }}">
         @if($hdLogo)
+            @if($hdLogoTerang)
+            {{-- Logo buatan sudah memuat namanya, kecuali bila hanya lambang --}}
+            @php $hdKotak = get_option('logo_layout') === 'gambar' ? 'kotak' : ''; @endphp
+            <img class="no-lazy untuk-terang {{ $hdKotak }}" src="{{ $hdLogoTerang }}" alt="{{ $hdSitus }}">
+            <img class="no-lazy untuk-gelap {{ $hdKotak }}" src="{{ $hdLogo }}" alt="{{ $hdSitus }}">
+            @else
             <img src="{{ $hdLogo }}" alt="{{ $hdSitus }}" onload="this.classList.toggle('kotak', this.naturalWidth < this.naturalHeight * 1.7)">
+            @endif
         @else
             <span class="inisial" aria-hidden="true">{{ Str::upper(mb_substr($hdSitus, 0, 1)) }}</span>
         @endif
