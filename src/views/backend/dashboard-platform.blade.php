@@ -4,6 +4,7 @@
     $kapan = fn ($w) => \Carbon\Carbon::parse($w)->locale('id');
     $beda = fn ($kini, $lalu) => $kini === $lalu ? 'Sama dengan minggu lalu' : $angkaId(abs($kini - $lalu)) . ($kini > $lalu ? ' lebih banyak' : ' lebih sedikit') . ' dari minggu lalu';
     $rupa = [
+        'serangan' => ['fa-bolt', '#b42318', '#fdecea'],
         'bahaya' => ['fa-bug', '#b42318', '#fdecea'], 'negara' => ['fa-globe', '#b42318', '#fdecea'], 'akun' => ['fa-user-secret', '#b42318', '#fdecea'], 'masuk' => ['fa-key', '#b42318', '#fdecea'], 'ditolak' => ['fa-ban', '#b42318', '#fdecea'],
         'konten' => ['fa-file-text-o', '#b45309', '#fef3e0'], 'tinjau' => ['fa-clock-o', '#b45309', '#fef3e0'], 'penuh' => ['fa-hdd-o', '#0369a1', '#e4f4fd'],
         'belum' => ['fa-moon-o', '#475569', '#eef2f6'], 'lama' => ['fa-moon-o', '#475569', '#eef2f6'],
@@ -39,7 +40,7 @@
     </div>
     <div class="plf-kanan">
         <div class="tnt-tab" role="tablist">
-            @foreach(['terbaru' => 'Aktivitas terbaru', 'teratas' => 'Paling aktif', 'pendaftar' => 'Pendaftar baru', 'akun' => 'Perubahan akun'] as $k => $n)<button type="button" role="tab" data-tab="{{ $k }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $n }}</button>@endforeach
+            @foreach(['terbaru' => 'Aktivitas', 'ancaman' => 'Ancaman luar', 'teratas' => 'Paling aktif', 'pendaftar' => 'Pendaftar baru', 'akun' => 'Perubahan akun'] as $k => $n)<button type="button" role="tab" data-tab="{{ $k }}" aria-selected="{{ $loop->first ? 'true' : 'false' }}">{{ $n }}@if($k === 'ancaman' && $ancaman['mendesak'])<span class="plf-titik" title="Ada yang mendesak"></span>@endif</button>@endforeach
         </div>
         <div role="tabpanel" data-panel="terbaru">
             @forelse($terbaru as $a)
@@ -62,5 +63,6 @@
             @empty <p class="plf-kosong">Tidak ada reset password atau perubahan akun dalam 7 hari terakhir.</p> @endforelse
             <a wire:navigate href="{{ route('panel.logs', ['hari' => 'semua', 'status' => 'akun']) }}" class="d-inline-block mt-2">Lihat semua di Log</a>
         </div>
+        <div role="tabpanel" data-panel="ancaman" hidden>@include('cms::backend.dashboard-ancaman')</div>
     </div>
 </div>

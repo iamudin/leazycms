@@ -38,7 +38,7 @@ class LogController extends Controller implements HasMiddleware
         ];
         $hasil = LogReader::baca($hari === 'semua' ? $berkas : array_intersect_key($berkas, [$hari => 1]), $saring, max(1, (int) $teks('page')));
 
-        return view('cms::backend.logs.index', $hasil + ['lokasi' => \Leazycms\Web\Support\IpLocation::banyak(collect($hasil['daftar']->items())->pluck('ip'), 4), 'berkas' => $berkas, 'hari' => $hari, 'saring' => $saring, 'simpan' => LogReader::hari()]);
+        return view('cms::backend.logs.index', $hasil + ['lokasi' => \Leazycms\Web\Support\IpLocation::banyak(collect($hasil['daftar']->items())->pluck('ip'), 4), 'mesin' => \Leazycms\Web\Support\SearchBot::banyak(collect($hasil['daftar']->items())->map(fn ($b) => [$b['ip'], $b['perangkat']])), 'berkas' => $berkas, 'hari' => $hari, 'saring' => $saring, 'simpan' => LogReader::hari()]);
     }
 
     public function unduh(string $berkas)

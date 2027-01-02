@@ -10,6 +10,7 @@ use Illuminate\Validation\Rule;
 use Leazycms\Web\Models\BlockedIp;
 use Leazycms\Web\Models\User;
 use Leazycms\Web\Services\BlocklistService;
+use Leazycms\Web\Support\SearchBot;
 
 /** Alamat IP yang ditolak di semua website. Hanya admin website utama. */
 class BlockedIpController extends Controller implements HasMiddleware
@@ -93,21 +94,25 @@ class BlockedIpController extends Controller implements HasMiddleware
             return response()->json(['message' => ($daftar->count() === 1 ? $daftar[0]->ip : $daftar->count() . ' alamat IP') . ' bisa membuka website lagi.']);
         }
 
-        $boleh = $daftar->reject(fn($b) => $this->larangan($b->ip));
-        abort_if($boleh->isEmpty(), 422, $this->larangan($daftar[0]->ip) ?: '');
+        $boleh = $daftar->reject(fn($b) => $this->larangan($b->ip, (string) $b->user_agent));
+        abort_if($boleh->isEmpty(), 422, $this->larangan($daftar[0]->ip, (string) $daftar[0]->user_agent) ?: '');
         $boleh->each(fn($b) => $this->layanan->addIpToBlacklist($b->ip, $b->reason, $b->user_agent));
 
         return response()->json(['message' => ($boleh->count() === 1 ? $boleh->first()->ip : $boleh->count() . ' alamat IP') . ' diblokir lagi.']);
     }
 
     /** Alamat yang bila diblokir akan mengunci admin sendiri atau server. */
-    private function larangan(string $ip): ?string
+    private function larangan(string $ip, ?string $agen = null): ?string
     {
         if ($ip === get_client_ip()) {
             return 'Ini alamat IP Anda sendiri. Bila diblokir, Anda tidak bisa masuk lagi.';
         }
         if (in_array($ip, array_filter(['127.0.0.1', '::1', request()->server('SERVER_ADDR')]), true) || str_starts_with($ip, '127.')) {
             return 'Ini alamat server sendiri, jadi tidak bisa diblokir.';
+        }
+        // Pada tindakan massal hanya yang mengaku crawler yang ditanyakan ke DNS, supaya tidak lama
+        if (($agen === null || SearchBot::status($ip, $agen)) && ($mesin = SearchBot::mesin($ip))) {
+            return "Ini crawler {$mesin} asli. Bila diblokir, website bisa hilang dari hasil pencarian {$mesin}.";
         }
 
         return null;

@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  */
 class PlatformPulse
 {
-    private const CACHE = 'kondisi_platform_2';
+    private const CACHE = 'kondisi_platform_3';
 
     private const MENIT = 10;
 
@@ -67,7 +67,12 @@ class PlatformPulse
                 $milik[strtolower($h)] = $t->id;
             }
         }
-        $log = self::bacaLog($sejak, $milik);
+        // Serangan dari luar dihitung untuk semua website, termasuk website utama dan akun demo
+        $semua = DB::table('tenants')->get(['id', 'name', 'domain'])->keyBy('id');
+        $ancaman = new ThreatReport($milik + $semua->mapWithKeys(fn ($t) => [strtolower($t->domain) => $t->id])->all(), $kini);
+        $log = self::bacaLog($sejak, $milik, $ancaman);
+        $ancaman = $ancaman->hasil($semua->map(fn ($t) => (string) $t->name)->all());
+        $ancaman['situs'] = array_map(fn ($s) => $s + ['domain' => $semua[$s['id']]->domain], $ancaman['situs']);
 
         $konten = fn ($dari, $sampai) => DB::table('posts')->whereNull('deleted_at')->whereIn('tenant_id', $nomor)->where('type', '!=', 'media')->where('created_at', '>=', $dari)->where('created_at', '<', $sampai)->selectRaw('tenant_id, COUNT(*) as n')->groupBy('tenant_id')->pluck('n', 'tenant_id')->map(fn ($n) => (int) $n);
         $kontenKini = $konten($sejak, $kini->copy()->addMinute());
@@ -77,6 +82,12 @@ class PlatformPulse
         $minggu = $sejak->copy()->subDays(self::HARI);
 
         $temuan = self::temuan($tenant, $log, $masuk, $kini);
+        foreach (array_reverse($ancaman['mendesak']) as $a) {
+            $url = route('panel.logs', ['hari' => 'semua', 'status' => $a['masuk'] ? 'masuk' : 'keamanan', 'cari' => $semua[$a['id']]->domain]);
+            // Gagal masuk website yang sama sudah tersebut di sini
+            $temuan = array_values(array_filter($temuan, fn ($t) => $t['jenis'] !== 'masuk' || $t['url'] !== $url));
+            array_unshift($temuan, ['jenis' => 'serangan', 'tingkat' => 1, 'tenant' => $a['nama'], 'teks' => implode('. ', $a['sebab']) . '.', 'url' => $url, 'daftar' => []]);
+        }
         $pengunjung = DB::table('analytics_daily')->whereIn('domain', array_keys($milik))->where('type', 'unique_total')->where('date', '>', $sejak->format('Y-m-d'))->selectRaw('domain, SUM(count) as n')->groupBy('domain')->pluck('n', 'domain');
         $orang = [];
         foreach ($pengunjung as $d => $n) {
@@ -97,6 +108,7 @@ class PlatformPulse
                 'konten' => $kontenKini->sum(), 'kontenLalu' => $konten($minggu, $sejak)->sum(),
             ],
             'temuan' => $temuan,
+            'ancaman' => $ancaman,
             'teratas' => array_map(fn ($t) => $t + ['lokasi' => $lokasi[$log['ipAkhir'][$t['id']] ?? '']['teks'] ?? null], $teratas),
             'terbaru' => array_map(fn ($a) => $a + ['tenant' => (string) $tenant[$a['id']]->name, 'lokasi' => $lokasi[$a['ip']]['teks'] ?? null], $log['terbaru']),
             'akun' => array_map(fn ($a) => $a + ['tenant' => $a['id'] ? (string) $tenant[$a['id']]->name : null, 'lokasi' => $lokasi[$a['ip']]['teks'] ?? null], $log['akun']),
@@ -105,11 +117,12 @@ class PlatformPulse
     }
 
     /** @param array<string,int> $milik host => nomor tenant */
-    private static function bacaLog(Carbon $sejak, array $milik): array
+    private static function bacaLog(Carbon $sejak, array $milik, ThreatReport $ancaman): array
     {
         $h = ['aksi' => [], 'gagal' => [], 'ditahan' => [], 'ipGagal' => [], 'bahaya' => [], 'ditolak' => [], 'masuk' => [], 'ipAkhir' => [], 'terbaru' => [], 'akun' => [], 'minta' => [], 'ipMinta' => [], 'asing' => []];
         $waktuIp = [];
         foreach (LogReader::sejak($sejak) as $c) {
+            $ancaman->catat($c);
             $k = $c['konteks'];
             $id = $milik[strtolower((string) (is_scalar($k['situs'] ?? null) ? $k['situs'] : ''))] ?? null;
             $ip = is_string($k['ip'] ?? null) ? $k['ip'] : '';

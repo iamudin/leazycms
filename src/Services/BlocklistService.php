@@ -9,9 +9,16 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Leazycms\Web\Models\BlockedIp;
+use Leazycms\Web\Support\SearchBot;
 
 class BlocklistService
 {
+    /** Tertulis di log sebagai sebab penolakan, dan dibaca ThreatReport. */
+    public const KATA_TERLARANG = 'Alamat memuat kata terlarang';
+
+    /** Awal alasan pada blokir yang tidak dibuat admin. */
+    private const OTOMATIS = ['Forbidden keyword terdeteksi', 'Auto blacklist', 'Tercatat di berkas server'];
+
     public function getBlacklistIps(): array
     {
         return Cache::rememberForever(parse_url(config('app.url'), PHP_URL_HOST) . ':ip_blacklist_cache', function () {
@@ -262,7 +269,7 @@ class BlocklistService
         $ip = get_client_ip();
         $sessionId = $request->hasSession() ? $request->session()->getId() : null;
 
-        if ($this->isBlocked($ip, $sessionId, (string) $request->userAgent())) {
+        if ($this->isBlocked($ip, $sessionId, (string) $request->userAgent()) && !$this->bukaMesinPencari($ip, $sessionId, $request)) {
             abort(403, 'Access Denied (Blocked IP / Session)');
         }
 
@@ -279,6 +286,10 @@ class BlocklistService
         $diPanel = $request->is(admin_path() . '/*') && Auth::check();
         $terlarang = array_unique(array_merge($keywords, forbidden_keyword()));
         if (!$diPanel && Str::contains($this->urlToScan($request), $terlarang) && !$this->alamatTerbit($request, $terlarang)) {
+            // Crawler hanya mengikuti tautan, termasuk yang dipasang situs spam. Alamatnya ditolak, IP-nya tidak diblokir
+            if (SearchBot::status($ip, $request->userAgent()) === SearchBot::ASLI) {
+                abort(403, 'Alamat ditolak, mesin pencari tidak diblokir');
+            }
             $cacheKey = parse_url(config('app.url'), PHP_URL_HOST) . ':attack_attempt_ip_' . $ip;
             $sessionCacheKey = $sessionId ? parse_url(config('app.url'), PHP_URL_HOST) . ':attack_attempt_session_' . sha1($sessionId) : null;
 
@@ -367,8 +378,28 @@ class BlocklistService
                 })->afterResponse();
             }
 
-            abort(403);
+            abort(403, self::KATA_TERLARANG);
         }
+    }
+
+    /** Crawler Google dan Bing asli yang telanjur diblokir otomatis dibuka lagi. Blokir buatan admin tetap berlaku. */
+    private function bukaMesinPencari(string $ip, ?string $sessionId, Request $request): bool
+    {
+        if (SearchBot::status($ip, $request->userAgent()) !== SearchBot::ASLI) {
+            return false;
+        }
+        if (in_array($ip, $this->getBlacklistIps(), true)) {
+            $alasan = rescue(fn () => BlockedIp::query()->where('ip', $ip)->whereNull('unblocked_at')->value('reason'), null, false);
+            if ($alasan !== null && !Str::startsWith($alasan, self::OTOMATIS)) {
+                return false;
+            }
+            $this->removeIpFromBlacklist($ip);
+        }
+        if ($kunci = $this->sessionBlacklistCacheKey($sessionId)) {
+            Cache::forget($kunci);
+        }
+
+        return true;
     }
 
     /**

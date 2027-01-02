@@ -103,9 +103,11 @@
     .plf-temuan > i { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; } .plf-temuan > div, .plf-baris > :first-child { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
     .plf-temuan .tnt-tombol { min-height: 34px; padding: 4px 12px; } .plf-temuan details a { display: block; padding: 3px 0; } .plf-dua summary { color: var(--tnt-utama); cursor: pointer; font-size: 13px; } .plf-sisa > summary { padding: 10px 0; }
     .plf-baris { display: flex; gap: 14px; justify-content: space-between; padding: 9px 0; font-size: 14px; } .plf-baris a > b { color: inherit; } .plf-baris a:has(> b) { color: inherit; } .plf-baris a:hover { color: var(--tnt-utama); } .plf-baris time, .plf-hitung { flex: none; text-align: right; font-size: 13px; }
+    .plf-kanan .tnt-tab { flex-wrap: wrap; gap: 0 2px; } .plf-kanan .tnt-tab button { padding-inline: 9px; white-space: nowrap; }
+    .plf-kanan h4 { margin: 14px 0 2px; font-size: 14px; font-weight: 700; } .plf-pengantar { margin: 10px 0 0; color: #475569; font-size: 13px; } .plf-titik { display: inline-block; width: 8px; height: 8px; margin-left: 6px; border-radius: 50%; background: #b42318; } .plf-baris .tnt-tombol { min-height: 34px; padding: 4px 12px; }
     .plf-kosong { margin: 0; padding: 18px 0; color: #475569; } .plf-kosong i { color: #15803d; }
     @media (max-width: 991px) { .plf-dua { grid-template-columns: minmax(0, 1fr); } .plf-kanan { border-left: 0; border-top: 1px solid var(--tnt-garis); } }
-    @media (max-width: 1399px) { .plf-kanan .tnt-tab { overflow-x: auto; } .plf-kanan .tnt-tab button { white-space: nowrap; } } @media (max-width: 575px) { .plf-angka { grid-template-columns: 1fr 1fr; } .plf-angka > div { padding: 12px 16px; } .plf-angka b { font-size: 21px; } .plf-kanan .tnt-tab { overflow-x: auto; } }
+    @media (max-width: 575px) { .plf-angka { grid-template-columns: 1fr 1fr; } .plf-angka > div { padding: 12px 16px; } .plf-angka b { font-size: 21px; } }
     .dsb-dua { columns: 2 340px; column-gap: 40px; }
     .dsb-dua .dsb-baris { break-inside: avoid; }
     .dsb-panel { padding: 8px 20px 16px; }
@@ -334,21 +336,33 @@
       var w = document.getElementById('kondisi-platform');
       if (!w || w.dataset.siap) return;
       w.dataset.siap = '1';
+      var pilih = function (nama) {
+        if (!w.querySelector('[data-tab="' + nama + '"]')) return;
+        w.querySelectorAll('[role=tab]').forEach(function (t) { t.setAttribute('aria-selected', t.dataset.tab === nama); });
+        w.querySelectorAll('[role=tabpanel]').forEach(function (p) { p.hidden = p.dataset.panel !== nama; });
+      };
       var muat = function (segar) {
+        var kini = w.querySelector('[role=tab][aria-selected=true]');
         w.classList.add('dsb-redup');
         fetch(w.dataset.url + (segar ? '?segar=1' : ''), { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }).then(function (r) {
           if (!r.ok || r.redirected) throw r;
           return r.text();
-        }).then(function (html) { w.innerHTML = html; }).catch(function () {
+        }).then(function (html) { w.innerHTML = html; if (kini) pilih(kini.dataset.tab); }).catch(function () {
           w.innerHTML = '<div class="dsb-muat"><div class="text-center"><p>Kondisi platform gagal dimuat.</p><button type="button" class="tnt-tombol" data-segar>Coba lagi</button></div></div>';
         }).then(function () { w.classList.remove('dsb-redup'); });
       };
       w.addEventListener('click', function (e) {
         if (e.target.closest('[data-segar]')) return muat(true);
+        var blokir = e.target.closest('[data-blokir]');
+        if (blokir) return konfirmasi({ title: 'Blokir ' + blokir.dataset.blokir + '?', text: blokir.dataset.teks, confirmButtonText: 'Ya, blokir' }, function (ya) {
+          if (!ya) return;
+          blokir.disabled = true;
+          fetch(blokir.dataset.url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content }, body: JSON.stringify({ ip: blokir.dataset.blokir, alasan: blokir.dataset.alasan }) }).then(function (r) {
+            return r.json().then(function (j) { if (!r.ok) throw j; kabari(j.message); muat(false); });
+          }).catch(function (j) { blokir.disabled = false; kabari((j && j.message) || 'IP gagal diblokir. Coba lagi.', 'danger'); });
+        });
         var tab = e.target.closest('[role=tab]');
-        if (!tab) return;
-        w.querySelectorAll('[role=tab]').forEach(function (t) { t.setAttribute('aria-selected', t === tab); });
-        w.querySelectorAll('[role=tabpanel]').forEach(function (p) { p.hidden = p.dataset.panel !== tab.dataset.tab; });
+        if (tab) pilih(tab.dataset.tab);
       });
       muat(false);
     })();
