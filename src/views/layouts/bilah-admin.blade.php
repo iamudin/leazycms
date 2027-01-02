@@ -1,5 +1,6 @@
 {{-- Bilah admin di atas website. Isinya di dalam shadow DOM supaya CSS template tidak mengubahnya, dan sebaliknya. --}}
 @php
+    $foto = rescue(fn () => $user->photo && media($user->photo)->isExists() ? media($user->photo)->url() : null, null, false);
     $ikon = fn (string $d) => '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' . $d . '"/></svg>';
 @endphp
 <style>
@@ -28,7 +29,8 @@ summary{list-style:none}summary::-webkit-details-marker{display:none}
 .menu a:hover,.menu button:hover{background:#1d2327}
 .menu p{margin:0;padding:8px 14px 10px;border-bottom:1px solid #50575e;color:#c3c4c7;line-height:1.4;overflow-wrap:anywhere}
 .nama{max-width:150px;overflow:hidden;text-overflow:ellipsis;line-height:1.3}
-.huruf{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#2271b1;color:#fff;font-weight:700;font-size:12px}
+.huruf{position:relative;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#2271b1;color:#fff;font-weight:700;font-size:12px}
+.huruf img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#2271b1}
 form{margin:0}
 @media (max-width:640px){nav{padding:0 2px;font-size:14px}.lebar{display:none}a,summary{min-width:44px;justify-content:center}.menu a,.menu button{height:44px;justify-content:flex-start}.cap{padding:0 6px;min-width:0}.cap span{overflow:hidden;text-overflow:ellipsis}}
 </style>
@@ -40,7 +42,7 @@ form{margin:0}
 @if($perbaikan)<span class="cap awas" title="Pengunjung belum bisa membuka website"><span>Mode perbaikan</span></span>@endif
 <div class="kanan">
 @if($tambah)<details><summary aria-label="Buat konten baru">{!! $ikon('M12 5v14M5 12h14') !!}<span class="lebar">Buat</span></summary><div class="menu">@foreach($tambah as $t)<a href="{{ $t['url'] }}">{{ $t['nama'] }}</a>@endforeach</div></details>@endif
-<details><summary aria-label="Akun {{ $user->name }}"><span class="huruf" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim((string) $user->name), 0, 1)) ?: '?' }}</span><span class="nama lebar">{{ $user->name }}</span></summary><div class="menu"><p>Masuk sebagai {{ $user->name }}</p><a href="{{ route('user.account') }}">Akun saya</a><form method="post" action="{{ route('logout') }}"><input type="hidden" name="_token" value="{{ csrf_token() }}"><button type="submit">Keluar</button></form></div></details>
+<details><summary aria-label="Akun {{ $user->name }}"><span class="huruf" aria-hidden="true">{{ mb_strtoupper(mb_substr(trim((string) $user->name), 0, 1)) ?: '?' }}@if($foto)<img class="no-lazy" src="{{ $foto }}" alt="" width="26" height="26" decoding="async" onerror="this.remove()">@endif</span><span class="nama lebar">{{ $user->name }}</span></summary><div class="menu"><p>Masuk sebagai {{ $user->name }}</p><a href="{{ route('user.account') }}">Akun saya</a><form method="post" action="{{ route('logout') }}"><input type="hidden" name="_token" value="{{ csrf_token() }}"><button type="submit">Keluar</button></form></div></details>
 </div>
 </nav>
 </template>
