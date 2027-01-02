@@ -122,6 +122,9 @@ class Post extends BaseModel
             if ($post->type === 'page') {
                 \Leazycms\Web\Support\AdsensePages::lupakan($post->tenant_id);
             }
+            if ($post->type === 'banner') {
+                \Leazycms\Web\Support\BannerPosition::lupakanKosong($post->tenant_id);
+            }
             if (!empty($post->media) && media_exists($post->media)) {
                 // Jika ada media baru, hapus cache thumbnail karena sudah tidak diperlukan
                 Cache::forget($post->getCacheHost() . ':thumbnail:' . $post->id);
@@ -137,6 +140,9 @@ class Post extends BaseModel
         static::deleted(function ($post) {
             if ($post->type === 'page') {
                 \Leazycms\Web\Support\AdsensePages::lupakan($post->tenant_id);
+            }
+            if ($post->type === 'banner') {
+                \Leazycms\Web\Support\BannerPosition::lupakanKosong($post->tenant_id);
             }
             if ($post->isForceDeleting()) {
                 \Leazycms\Web\Support\ContentGuard::lupakan($post);

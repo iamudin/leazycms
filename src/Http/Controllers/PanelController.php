@@ -189,6 +189,7 @@ class PanelController extends Controller implements HasMiddleware
             $disabledPlugins[] = $pluginName;
             // Domain khusus plugin ikut dilepas supaya tidak mengarah ke plugin yang mati
             DB::table('options')->where('name', "{$pluginName}-domain")->delete();
+            \Leazycms\Web\Models\Option::lupakanDomainPlugin();
         }
 
         $match = ['name' => 'disabled_plugins'];

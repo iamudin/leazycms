@@ -174,6 +174,42 @@ class BannerPosition
         };
     }
 
+    /**
+     * Posisi yang dipanggil template tetapi belum ada bannernya. Diingat 5 menit supaya tidak ditanyakan ke database di tiap
+     * halaman, dan dibuang begitu ada banner yang disimpan atau dihapus di situs itu.
+     */
+    public static function kosong(string $posisi, \Closure $ada): bool
+    {
+        // Data demo hanya terlihat oleh pembuatnya, jadi jawabannya tidak boleh dipakai pengunjung lain
+        if (DemoMode::aktif()) {
+            return !$ada();
+        }
+        $kunci = self::kunciKosong(config('modules.multisite_enabled') ? tenant()?->id : null);
+        $daftar = Cache::get($kunci);
+        $daftar = is_array($daftar) ? $daftar : [];
+        if (isset($daftar[$posisi])) {
+            return true;
+        }
+        if ($ada()) {
+            return false;
+        }
+        if (count($daftar) < 50) {
+            Cache::put($kunci, $daftar + [$posisi => 1], 300);
+        }
+
+        return true;
+    }
+
+    public static function lupakanKosong(?int $tenant): void
+    {
+        Cache::forget(self::kunciKosong(config('modules.multisite_enabled') ? $tenant : null));
+    }
+
+    private static function kunciKosong(?int $tenant): string
+    {
+        return 'banner-kosong:' . ($tenant ?: 'situs');
+    }
+
     /** Situs lain menyimpan menu dan bannernya sendiri di cache; dibuang supaya perubahan dari website utama ikut terlihat. */
     public static function segarkanSitus(string $jenis, ?int $tenant): void
     {

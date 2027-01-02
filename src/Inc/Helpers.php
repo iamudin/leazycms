@@ -677,10 +677,7 @@ if (!function_exists('is_plugin_domain')) {
         }
 
         if (class_exists(\Leazycms\Web\Models\Option::class)) {
-            $pluginDomains[$host] = \Leazycms\Web\Models\Option::withoutGlobalScope('tenant')
-                ->where('value', $host)
-                ->where('name', 'like', '%-domain')
-                ->exists();
+            $pluginDomains[$host] = in_array(strtolower($host), \Leazycms\Web\Models\Option::domainPlugin(), true);
         } else {
             $pluginDomains[$host] = false;
         }
@@ -3274,6 +3271,7 @@ if (!function_exists('recache_banner')) {
                 ];
             })->toArray();
         $cacheKey = get_current_host() . ':banner';
+        \Leazycms\Web\Support\BannerPosition::lupakanKosong(config('modules.multisite_enabled') ? tenant()->id : null);
         cache()->forget($cacheKey);
         cache()->rememberForever($cacheKey, function () use ($result) {
             return $result;
@@ -3409,7 +3407,7 @@ if (!function_exists('get_banner')) {
             if (config('modules.multisite_enabled')) {
                 $bannerQuery->whereTenantId(tenant()->id);
             }
-            $needsRecache = $bannerQuery->exists();
+            $needsRecache = !\Leazycms\Web\Support\BannerPosition::kosong($name, fn () => $bannerQuery->exists());
         }
 
         if ($needsRecache && empty($recached[$cacheKey])) {
