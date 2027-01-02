@@ -23,7 +23,7 @@ class IpLocation
                 $hasil[$ip] = ['teks' => 'Jaringan lokal', 'negara' => '', 'lat' => null, 'lon' => null];
                 continue;
             }
-            $isi = Cache::get('ip_location_' . $ip);
+            $isi = self::tersimpan($ip);
             if ($isi === null) {
                 if ($baru < 1 || microtime(true) - $mulai > self::DETIK) {
                     continue;
@@ -37,6 +37,14 @@ class IpLocation
         }
 
         return $hasil;
+    }
+
+    /** Lokasi yang sudah disimpan. Simpanan dari versi lama memuat objek yang tidak bisa dibaca lagi di Laravel 13, jadi dianggap belum ada. */
+    public static function tersimpan(string $ip): ?array
+    {
+        $isi = Cache::get('ip_location_' . $ip);
+
+        return is_array($isi) && !array_filter($isi, fn ($v) => $v !== null && !is_scalar($v)) ? $isi : null;
     }
 
     public static function satu(?string $ip): ?array

@@ -3468,7 +3468,7 @@ if (!function_exists('get_ip_info')) {
 
         try {
             $kunci = 'ip_location_' . $ip;
-            $ada = \Illuminate\Support\Facades\Cache::get($kunci);
+            $ada = \Leazycms\Web\Support\IpLocation::tersimpan($ip);
             if ($ada !== null) {
                 return $ada;
             }
