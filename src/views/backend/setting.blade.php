@@ -92,6 +92,9 @@
                     @include('cms::backend.setting.saklar', ['nama' => 'visitor_stats', 'label' => 'Statistik pengunjung di website', 'bantuan' => 'Satu baris di bawah footer: sedang online, hari ini, kemarin, bulan ini, dan total. Tidak dipasang lagi bila template sudah menampilkannya sendiri.', 'aktif' => $ya('visitor_stats')])
                     @include('cms::backend.setting.saklar', ['nama' => 'disable_search', 'label' => 'Matikan pencarian di website', 'bantuan' => 'Pengunjung tidak bisa mencari konten, dan halaman pencarian tidak ditemukan (404).', 'aktif' => $ya('disable_search')])
                     @include('cms::backend.setting.saklar', ['nama' => 'cache_web', 'label' => 'Percepat halaman dengan cache', 'bantuan' => 'Halaman disimpan sementara supaya cepat dibuka. Perubahan bisa sedikit terlambat terlihat.' . ($multi || app()->routesAreCached() ? '' : ' Baru bekerja bila Cache alamat halaman di bagian Cache menyala.'), 'aktif' => $ya('cache_web')])
+                    @if(is_main_domain())
+                        @include('cms::backend.setting.saklar', ['nama' => 'page_cache', 'label' => 'Halaman cepat', 'bantuan' => 'Halaman yang sering dibuka disimpan dalam bentuk jadi di server, jadi lebih ringan saat website ramai. Perubahan dari panel langsung terlihat.' . ($multi ? ' Hanya untuk website ini; website tenant diatur di menu Tenant.' : ''), 'aktif' => $ya('page_cache')])
+                    @endif
                     @include('cms::backend.setting.saklar', ['nama' => 'default_jquery', 'label' => 'Muat jQuery bawaan', 'bantuan' => 'Nyalakan hanya bila template membutuhkannya.', 'aktif' => $ya('default_jquery')])
                 </div>
                 @include('cms::backend.setting.preload')

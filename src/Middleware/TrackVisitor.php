@@ -58,7 +58,8 @@ class TrackVisitor
                         $analytics = app(AnalyticsService::class);
                         $data['bot'] = $analytics->botKind($data);
                         // Jumlah dibaca hanya dari pengunjung sungguhan
-                        if (!$data['bot'] && $post = config('modules.data')) {
+                        $post = config('modules.data') ?: (($id = config('modules.hitung_post')) ? \Leazycms\Web\Models\Post::find($id) : null);
+                        if (!$data['bot'] && $post) {
                             $post->timestamps = false;
                             $post->increment('visited');
                         }

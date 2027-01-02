@@ -55,6 +55,7 @@ class TenantController extends Controller implements HasMiddleware
         'izin_adsense' => ['Google AdSense', 'Tenant bisa memasang akun AdSense miliknya'],
         'izin_sewa_banner' => ['Sewa ruang iklan', 'Tenant bisa menerima pesanan iklan di websitenya'],
         'izin_login' => ['Tampilan login sendiri', 'Tenant bisa mengatur halaman loginnya sendiri'],
+        'page_cache' => ['Halaman cepat', 'Halaman jadi disimpan di server, jadi lebih ringan saat ramai'],
         'allow_manage_user' => ['Kelola pengguna', 'Menu User tampil di panel tenant'],
         'allow_edit_modules' => ['Edit modul', 'Tenant bisa mengubah berkas modules di editor template'],
     ];
@@ -855,7 +856,7 @@ class TenantController extends Controller implements HasMiddleware
         $options = $request->input('options', []);
         if ($tenant->domain === parse_url(config('app.url'), PHP_URL_HOST)) {
             // Batas unggahan website utama diatur di Setting
-            unset($options['akun_demo'], $options['demo_menit'], $options['demo_tautan'], $options['max_upload_mb']);
+            unset($options['akun_demo'], $options['demo_menit'], $options['demo_tautan'], $options['max_upload_mb'], $options['page_cache']);
         } elseif (($options['akun_demo'] ?? null) === '1') {
             $options['allow_multi_login'] = '1';
         }

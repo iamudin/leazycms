@@ -97,6 +97,7 @@ class Tenant extends Model
      */
     public static function jeda(array $hosts, bool $aktif = true): void
     {
+        \Leazycms\Web\Support\PageCache::segarkan();
         foreach ($hosts as $host) {
             \Illuminate\Support\Facades\Cache::forget("tenant:{$host}");
             if ($aktif && ($tenant = self::resolveByHost($host))) {

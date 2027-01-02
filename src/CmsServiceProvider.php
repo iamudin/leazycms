@@ -313,6 +313,8 @@ class CmsServiceProvider extends ServiceProvider
             $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\DemoGuard::class);
             \Leazycms\Web\Support\DemoMode::pasang();
         }
+        $kernel->appendMiddlewareToGroup('web', \Leazycms\Web\Middleware\PageCache::class);
+        \Leazycms\Web\Support\PageCache::pasang();
 
         $this->registerResources();
         \Leazycms\Web\Support\SpaNavigate::registerTemplateMarker();

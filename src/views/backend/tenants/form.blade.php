@@ -37,6 +37,7 @@
             1 => 'Saat ini belum berpengaruh, karena Pengaturan › Umum › Halaman login memakai pilihan "Wajib sama semua".',
             2 => 'Tanpa izin ini, tampilannya mengikuti website utama.',
         ][\Leazycms\Web\Support\LoginTheme::berlaku()], '0', !$utama],
+        ['page_cache', 'Halaman cepat', 'Halaman yang sering dibuka disimpan dalam bentuk jadi, jadi server lebih ringan saat website ramai. Perubahan dari panel langsung terlihat. Tidak berlaku selama akun demo menyala.', '0', !$utama],
         ['allow_manage_user', 'Kelola pengguna', 'Menu User tampil di panel tenant.', '0', true],
         ['allow_multi_login', 'Boleh masuk di beberapa perangkat', 'Satu akun bisa dipakai bersamaan di beberapa perangkat.', '0', $utama],
         ['allow_edit_modules', 'Edit modul template', 'Tenant bisa mengubah berkas modules di editor template.', '0', true],

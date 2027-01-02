@@ -665,7 +665,8 @@ if(!is_main_domain()){
             ['Control + P', 'ctrl_p'],
             ['Control + S', 'ctrl_s'],
             ['Right Click', 'right_click'],
-            ['Frame Embed', 'frame_embed']
+            ['Frame Embed', 'frame_embed'],
+            ['Simpan Halaman Jadi', 'page_cache']
         ) : [];
 
         $data['shortcut'] = array_merge($data['shortcut'], array(
