@@ -193,8 +193,7 @@ class Web
 
                 $footer .= $request->is('/') ? init_popup() : null;
                 $footer .= ($request->is('/') && get_option('welcome_speech_active') == 'Y' && get_option('welcome_speech')) ? init_welcome_speech() : null;
-                $footer .= get_option('float_btn_whatsapp') ? init_wabutton() : null;
-                $footer .= get_option('top_button') && get_option('top_button') == 'Y' ? init_goup() : null;
+                $footer .= view('cms::layouts.melayang', ['atas' => get_option('top_button') === 'Y', 'wa' => true])->render();
                 $footer .= get_option('accessibility_widget') && get_option('accessibility_widget') == 'Y' ? init_accessibility() : null;
                 $footer .= (config('modules.data') && strpos($content, 'summernote-content') !== false) ? init_reading_progress() : null;
                 $footer .= '<script src="https://cdnjs.cloudflare.com/ajax/libs/lazysizes/5.3.2/lazysizes.min.js"></script>';
@@ -271,6 +270,8 @@ document.addEventListener("lazybeforeunveil", function(e){
                 $content = preg_replace_callback('/<body\b[^>]*>/i', fn ($m) => $m[0] . preload(), $content, 1);
             }
 
+            $content = \Leazycms\Web\Support\AdminBar::pasang($content, $response, $request);
+
             if ($spaFront) {
                 $content = \Leazycms\Web\Support\SpaNavigate::injectFrontend($content);
                 // HTML untuk request navigate berbeda (script di-defer): jangan sampai tertukar di cache.
@@ -322,7 +323,8 @@ document.addEventListener("lazybeforeunveil", function(e){
             $cacheEnabled &&
             get_option('cache_web') === 'Y' &&
             $isCacheableRequest &&
-            !$isExcludedRoute
+            !$isExcludedRoute &&
+            !\Leazycms\Web\Support\AdminBar::tampil($request)
         ) {
             $response->setPublic();
             $response->setMaxAge(86400);

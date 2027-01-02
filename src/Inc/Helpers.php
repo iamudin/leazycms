@@ -2865,9 +2865,7 @@ if (!function_exists('cleanArrayValues')) {
 if (!function_exists('init_goup')) {
     function init_goup()
     {
-
-        return view()->make('cms::layouts.goup');
-
+        return view()->make('cms::layouts.melayang', ['atas' => true, 'wa' => false])->render();
     }
 }
 if (!function_exists('init_popup')) {
@@ -2995,7 +2993,7 @@ if (!function_exists('utf8_clean')) {
 if (!function_exists('init_wabutton')) {
     function init_wabutton()
     {
-        return view()->make('cms::layouts.floatwa')->render();
+        return view()->make('cms::layouts.melayang', ['atas' => false, 'wa' => true])->render();
     }
 }
 if (!function_exists('init_accessibility')) {

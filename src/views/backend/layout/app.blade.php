@@ -562,6 +562,7 @@
     <!-- Global Media Modal -->
 
     <script>
+    document.cookie = 'lz_panel=1;max-age=2592000;path=/;SameSite=Lax'; // lihat AdminBar::penyegar
     function confirmLogout(event) {
         event.preventDefault();
         konfirmasi({ title: 'Keluar dari akun ini?', confirmButtonText: 'Ya, keluar' }, function (ya) {
