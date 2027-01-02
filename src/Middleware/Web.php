@@ -230,6 +230,9 @@ document.addEventListener("lazybeforeunveil", function(e){
                         $footer = $brandFooterHtml . $footer;
                     }
                 }
+                if (strpos($content, 'error-code') === false) {
+                    $content = \Leazycms\Web\Support\PublicStats::otomatis($content);
+                }
                 if (\Leazycms\Web\Support\DemoMode::aktif()) {
                     $footer .= view('cms::demo.tombol')->render();
                 }

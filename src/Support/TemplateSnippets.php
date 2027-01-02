@@ -424,6 +424,7 @@ BLADE, "map_by_coordinate(get_option('longitude'), get_option('latitude'), \${1:
 
         array_unshift($items,
             static::item('Logo website', 'web_logo', 'Gambar logo dari Pengaturan › Umum › Logo.', '<img src="{{ web_logo() }}" alt="{{ get_option(\'site_title\') }}">', 'web_logo()'),
+            static::item('Statistik pengunjung', 'visitor_stats', 'Jumlah pengunjung: online, hari ini, kemarin, bulan ini, total. Warna tulisannya ikut template.', '{{ visitor_stats() }}', 'visitor_stats()'),
             static::item('Logo dengan isi sendiri', 'web_logo_isi', 'Nama, slogan, dan gambar diganti di sini; gayanya tetap dari pengaturan. Pakai null untuk mengikuti pengaturan.', '<img src="{{ web_logo(\'${1:Nama}\', \'${2:Slogan}\', ${3:null}) }}" alt="${1:Nama}">', "web_logo('\${1:Nama}', '\${2:Slogan}', \${3:null})"),
         );
 

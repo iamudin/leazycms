@@ -72,6 +72,8 @@ if ($webroute = get_non_domain_routes()) {
 
 Route::match(['get', 'post'], '/', [WebController::class, 'home'])->name('home')->middleware(['public', TrackVisitor::class]);
 Route::get('logo.webp', [Leazycms\Web\Http\Controllers\VisitorStatsController::class, 'logoGenerator'])->name('logo');
+Route::get('stats.webp', [Leazycms\Web\Http\Controllers\VisitorStatsController::class, 'headerImage'])->name('stats');
+Route::get('stats.json', [Leazycms\Web\Http\Controllers\VisitorStatsController::class, 'angka'])->name('stats.angka');
 Route::post('pollingentry/submit', [WebController::class, 'pollingsubmit'])->name('pollingsubmit')->middleware('throttle:20,1');
 Route::get('polling/{keyword}', [WebController::class, 'polling'])->where('keyword', '[a-z0-9_-]+')->name('polling.tampil')->middleware(['public', TrackVisitor::class]);
 Route::controller(\Leazycms\Web\Http\Controllers\BannerOrderController::class)->prefix('pasang-banner')->name('sewa')->middleware('public')->group(function () {

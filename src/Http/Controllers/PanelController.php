@@ -672,6 +672,7 @@ if(!is_main_domain()){
             ['Default JQuery Min', 'default_jquery'],
             ['Jump To Top Button', 'top_button'],
             ['Widget Aksesibilitas', 'accessibility_widget'],
+            ['Statistik Pengunjung', 'visitor_stats'],
             ['Disable Pencarian Konten', 'disable_search'],
         ));
         $data['security'] = array(

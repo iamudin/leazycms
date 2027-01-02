@@ -251,7 +251,7 @@ class RateLimit
             return $tolak;
         }
         // Halaman yang diambil lebih dulu oleh browser punya batasnya sendiri
-        if (!$diambilAwal && !in_array($request->segment(1), ['favicon.ico', 'logo.webp', 'stats.webp', 'stats.png', 'stats.jpg', 'captcha-image', admin_path()]) && !$request->ajax() && app()->environment('production') && !Route::is('stream') && !Route::is('captcha') && !\Leazycms\Web\Support\TemplatePreview::active() && !\Leazycms\Web\Support\ApiAccess::jalur($request)) {
+        if (!$diambilAwal && !in_array($request->segment(1), ['favicon.ico', 'logo.webp', 'stats.webp', 'stats.json', 'stats.png', 'stats.jpg', 'captcha-image', admin_path()]) && !$request->ajax() && app()->environment('production') && !Route::is('stream') && !Route::is('captcha') && !\Leazycms\Web\Support\TemplatePreview::active() && !\Leazycms\Web\Support\ApiAccess::jalur($request)) {
             ratelimiter($request, get_option('time_limit_reload'));
         }
         forbidden($request);

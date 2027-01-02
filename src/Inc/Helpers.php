@@ -2938,6 +2938,14 @@ if (!function_exists('web_logo')) {
     }
 }
 
+if (!function_exists('visitor_stats')) {
+    /** Statistik pengunjung berupa teks, ditaruh di mana saja di template: {{ visitor_stats() }}. Ukuran dan warna tulisan ikut tempatnya. */
+    function visitor_stats(): \Illuminate\Support\HtmlString
+    {
+        return new \Illuminate\Support\HtmlString((string) rescue(fn () => view('cms::layouts.statistik', ['otomatis' => false])->render(), ''));
+    }
+}
+
 if (!function_exists('page_name')) {
     /**
      * Judul halaman, dan bila diisi, meta description-nya. Tanpa deskripsi dipakai kalimat bawaan "Lihat ... di ...".

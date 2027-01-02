@@ -203,7 +203,6 @@ class CmsServiceProvider extends ServiceProvider
 
             return response($answer, 200, ['Content-Type' => 'text/plain', 'Cache-Control' => 'no-store']);
         })->where('code', '[A-Za-z0-9]{40}')->middleware('throttle:30,1')->name('cloud.proof');
-        Route::get('stats.webp', [VisitorStatsController::class, 'headerImage'])->name('stats');
     }
     protected function registerResources()
     {

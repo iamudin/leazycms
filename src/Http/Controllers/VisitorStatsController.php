@@ -3,13 +3,11 @@
 namespace Leazycms\Web\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\File;
-use Intervention\Image\Laravel\Facades\Image;
+use Leazycms\Web\Support\PublicStats;
 
 class VisitorStatsController extends Controller
 {
+    private const SEBENTAR = ['Cache-Control' => 'private, max-age=300', 'X-Robots-Tag' => 'noindex'];
 
     /** Logo website untuk pengunjung; ?latar=gelap memberi versi bertulisan putih. Alamat berversi (?v=) boleh disimpan lama, yang polos harus sering diperiksa ulang. */
     public function logoGenerator()
@@ -25,175 +23,23 @@ class VisitorStatsController extends Controller
         return response($logo->webp($gelap), 200, $kepala + ['Content-Type' => 'image/webp']);
     }
 
+    /** Gambar statistik untuk ditempel di template; ?latar=terang memberi versi putih. */
     public function headerImage()
     {
-        $host = request()->getHost();
-        $now = Carbon::now();
-        $tenantId = app()->has('tenant') ? tenant()->id : null;
-
-        $referer = request()->headers->get('referer');
-
-        if (!$referer || strpos($referer, $host) === false) {
-            return redirect('/');
+        if (!PublicStats::dariSitusIni(request())) {
+            return redirect('/')->header('Cache-Control', 'private, no-store');
         }
 
-        $ip = get_client_ip();
-        $agent = request()->header('User-Agent');
-
-        /* =========================
-           ONLINE USER
-        ==========================*/
-
-        $onlineQuery = DB::table('analytics_visitors')
-            ->where('domain', $host)
-            ->where('device', '!=', 'bot')
-            ->whereBetween('last_seen_at', [$now->copy()->subMinutes(5), $now->copy()->addMinutes(5)]);
-
-        if ($tenantId) {
-            $onlineQuery->where('tenant_id', $tenantId);
-        }
-
-        $onlineVisitors = $onlineQuery->count();
-
-        /* =========================
-           RANGE
-        ==========================*/
-
-        $today = $now->toDateString();
-        $yesterday = $now->copy()->subDay()->toDateString();
-        $weekStart = $now->copy()->startOfWeek()->toDateString();
-        $monthStart = $now->copy()->startOfMonth()->toDateString();
-
-        /* =========================
-           PAGEVIEW
-        ==========================*/
-
-        $baseQuery = DB::table('analytics_daily')
-            ->where('domain', $host);
-
-        if ($tenantId) {
-            $baseQuery->where('tenant_id', $tenantId);
-        }
-
-        $todayViews = (clone $baseQuery)
-            ->where('type', 'page_view')
-            ->where('date', $today)
-            ->sum('count');
-
-        $yesterdayViews = (clone $baseQuery)
-            ->where('type', 'page_view')
-            ->where('date', $yesterday)
-            ->sum('count');
-
-        $weekViews = (clone $baseQuery)
-            ->where('type', 'page_view')
-            ->where('date', '>=', $weekStart)
-            ->sum('count');
-
-        $monthViews = (clone $baseQuery)
-            ->where('type', 'page_view')
-            ->where('date', '>=', $monthStart)
-            ->sum('count');
-
-        /* =========================
-           UNIQUE VISITOR
-        ==========================*/
-
-        $uniqueVisitorsToday = (clone $baseQuery)
-            ->where('type', 'unique_total')
-            ->where('key', 'site')
-            ->where('date', $today)
-            ->value('count') ?? 0;
-
-        /* =========================
-           DEVICE INFO
-        ==========================*/
-
-        $browser = $this->getBrowser($agent);
-        $device = $this->getDevice($agent);
-        $os = $this->getOS($agent);
-
-        /* =========================
-           GENERATE IMAGE
-        ==========================*/
-
-        $img = Image::createImage(800, 730)->fill('rgba(0,0,0,0.65)');
-        $fontPath = public_path('backend/fonts/captcha.ttf');
-
-        $y = 70;
-
-        $img->text('Statistik Pengunjung :', 30, $y, function ($font) use ($fontPath) {
-            $font->filename($fontPath);
-            $font->size(40);
-            $font->color('#ffffff');
-        });
-
-        $y += 60;
-
-        $data = [
-
-            'Sedang Online' => $onlineVisitors,
-            'Unik Hari ini' => $uniqueVisitorsToday,
-            '---------------------------------------' => null,
-
-            'Pageview Hari ini' => number_format($todayViews),
-            'Kemarin' => number_format($yesterdayViews),
-            'Minggu ini' => number_format($weekViews),
-            'Bulan ini' => number_format($monthViews),
-
-            '---------------------------------------' => null,
-
-            'IP Address' => $ip,
-            'Browser' => $browser,
-            'Perangkat' => $device,
-            'Sistem Operasi' => $os,
-
-        ];
-
-        foreach ($data as $label => $value) {
-
-            $img->text($label, 30, $y, function ($font) use ($fontPath) {
-                $font->filename($fontPath);
-                $font->size(32);
-                $font->color('#ffffff');
-            });
-
-            if (!is_null($value)) {
-
-                $img->text($value, 770, $y, function ($font) use ($fontPath) {
-                    $font->filename($fontPath);
-                    $font->size(32);
-                    $font->color('#ffdd00');
-                    $font->align('right');
-                });
-
-            }
-
-            $y += 55;
-        }
-
-        $output = $img->encodeUsingFileExtension('png')->toString();
-        return response($output)->header('Content-Type', 'image/png');
+        return response(PublicStats::gambar(request()->query('latar') === 'terang'), 200, ['Content-Type' => 'image/webp'] + self::SEBENTAR);
     }
 
-
-    private function getBrowser($agent)
+    /** Angka terbaru untuk halaman yang berasal dari cache. */
+    public function angka()
     {
-        return \Leazycms\Web\Support\DeviceDetector::browser($agent);
-    }
+        if (!PublicStats::dariSitusIni(request())) {
+            return response()->json([], 404, ['Cache-Control' => 'private, no-store']);
+        }
 
-    private function getDevice($agent)
-    {
-        if (preg_match('/Mobile/i', $agent))
-            return 'Mobile';
-        if (preg_match('/Tablet/i', $agent))
-            return 'Tablet';
-        return 'Desktop';
+        return response()->json(array_map([PublicStats::class, 'teks'], PublicStats::angka()), 200, self::SEBENTAR);
     }
-
-    private function getOS($agent)
-    {
-        return \Leazycms\Web\Support\DeviceDetector::os($agent);
-    }
-
 }
