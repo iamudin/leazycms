@@ -17,6 +17,7 @@ class LogReader
         'error' => ['Kesalahan', 'fa-exclamation-triangle', '#b42318', 'Halaman atau proses yang gagal dijalankan'],
         'keamanan' => ['Keamanan', 'fa-shield', '#b45309', 'Akses yang ditolak dan kiriman berbahaya'],
         'masuk' => ['Login', 'fa-sign-in', '#6d28d9', 'Percobaan masuk ke panel, berhasil maupun gagal'],
+        'akun' => ['Akun & akses', 'fa-key', '#be185d', 'Reset password, perubahan akun, dan hak akses'],
         'aktivitas' => ['Aktivitas', 'fa-pencil', '#2563eb', 'Data yang ditambah, diubah, atau dihapus'],
         'media' => ['Media', 'fa-picture-o', '#0f766e', 'Berkas yang diunggah dan dihapus'],
         'backup' => ['Backup', 'fa-database', '#15803d', 'Pembuatan backup, pemulihan, dan Google Drive'],
@@ -61,7 +62,7 @@ class LogReader
     private const MAKS_BACA = 64 * 1048576;
 
     private const LABEL = [
-        'url' => 'Alamat', 'ip' => 'Alamat IP', 'method' => 'Cara kirim', 'hasil' => 'Kode hasil', 'kolom' => 'Kolom yang dikirim', 'user' => 'Pengguna', 'user_id' => 'Pengguna', 'userId' => 'Pengguna',
+        'gps' => 'Lokasi GPS', 'akun' => 'Akun', 'url' => 'Alamat', 'ip' => 'Alamat IP', 'method' => 'Cara kirim', 'hasil' => 'Kode hasil', 'kolom' => 'Kolom yang dikirim', 'user' => 'Pengguna', 'user_id' => 'Pengguna', 'userId' => 'Pengguna',
         'request_id' => 'Kode laporan', 'message' => 'Pesan', 'referer' => 'Dari halaman', 'path' => 'Lokasi berkas', 'situs' => 'Website', 'sebab' => 'Sebab', 'browser' => 'Browser', 'os' => 'Sistem operasi', 'username' => 'Username',
         'info' => 'Keterangan', 'data' => 'Data', 'berubah' => 'Yang berubah', 'juga' => 'Juga', 'jawaban' => 'Jawaban sistem', 'isian_salah' => 'Isian yang salah', 'cara' => 'Cara', 'pengaman' => 'Salinan sebelumnya', 'batas' => 'Batas', 'file' => 'Berkas', 'line' => 'Baris', 'berkas' => 'Berkas',
     ];
@@ -193,7 +194,7 @@ class LogReader
             }
             foreach (self::telusuri($b['lokasi'], $maks) as [, , $tingkat, $pesan, $baris]) {
                 $waktu = substr($baris, 1, 10) . ' ' . substr($baris, 12, 8);
-                if ($waktu < $batas || !in_array($jenis = self::kenali($pesan, $tingkat, $baris)[0], ['masuk', 'aktivitas', 'keamanan'], true) || !preg_match(self::KEPALA, $baris, $c)) {
+                if ($waktu < $batas || !in_array($jenis = self::kenali($pesan, $tingkat, $baris)[0], ['masuk', 'akun', 'aktivitas', 'keamanan'], true) || !preg_match(self::KEPALA, $baris, $c)) {
                     continue;
                 }
                 [$teks, $konteks] = self::pisah(substr($baris, strlen($c[0])));
@@ -252,7 +253,12 @@ class LogReader
         [$pesan, $konteks, $jejak] = self::pisah($sisa);
         [$jenis, $judul] = self::kenali($pesan, $c[3], strtok($teks, "\n") ?: '');
         $aksi = isset($konteks['jenis']);
-        unset($konteks['jenis']);
+        $gps = $konteks['gps'] ?? null;
+        $gps = is_array($gps) && is_numeric($gps['lat'] ?? null) && is_numeric($gps['lon'] ?? null) ? ['lat' => (float) $gps['lat'], 'lon' => (float) $gps['lon'], 'akurasi' => (int) ($gps['akurasi'] ?? 0)] : null;
+        if ($gps) {
+            $konteks['gps'] = "{$gps['lat']}, {$gps['lon']} (ketelitian {$gps['akurasi']} m)";
+        }
+        unset($konteks['jenis'], $konteks['perihal'], $konteks['tenant_id']);
         $konteks = LogSensor::isi($konteks);
         $galat = $konteks['galat'] ?? null;
         unset($konteks['galat']);
@@ -296,7 +302,7 @@ class LogReader
             'waktu' => Carbon::parse("$c[1] $c[2]"), 'tingkat' => self::tingkat($c[3]), 'jenis' => $jenis,
             'judul' => $judul ?: Str::limit($pesan, 90), 'uraian' => $judul || $aksi ? Str::limit(trim($uraian), 260) : (mb_strlen($pesan) > 90 ? Str::limit($pesan, 260) : ''),
             'perangkat' => implode(', ', array_filter([(string) ($konteks['browser'] ?? ''), (string) ($konteks['os'] ?? '')])),
-            'siapa' => $siapa, 'ip' => (string) ($konteks['ip'] ?? ''), 'situs' => (string) ($konteks['situs'] ?? ''),
+            'siapa' => $siapa, 'ip' => (string) ($konteks['ip'] ?? ''), 'peta' => $gps ? SignupOrigin::peta($gps) : null, 'situs' => (string) ($konteks['situs'] ?? ''),
             'rincian' => ($judul && $pesan !== $uraian && !preg_match('/^[A-Z][A-Za-z ]+$/', $pesan) ? ['Pesan lengkap' => $pesan] : []) + $rincian,
             'jejak' => array_map('strval', array_slice($jejak, 0, 12)), 'kali' => 1, 'sejak' => null,
         ];

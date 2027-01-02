@@ -10,7 +10,7 @@
     </div>
     @include('cms::backend.layout.error')
     <div class="usr-kolom">
-    <form class="tnt-kotak usr-bagian" action="{{ route('user.account') }}" method="post" enctype="multipart/form-data" data-kirim>
+    <form class="tnt-kotak usr-bagian" action="{{ route('user.account') }}" method="post" enctype="multipart/form-data" data-kirim data-lokasi-akun="email,username">
         @csrf
         <input type="hidden" name="bagian" value="profil">
         <h2><i class="fa fa-user" style="color:#2563eb" aria-hidden="true"></i>Profil</h2>
@@ -19,7 +19,7 @@
     </form>
 
     <div>
-    <form class="tnt-kotak usr-bagian" action="{{ route('user.account') }}" method="post" data-kirim>
+    <form class="tnt-kotak usr-bagian" action="{{ route('user.account') }}" method="post" data-kirim data-lokasi-akun>
         @csrf
         <input type="hidden" name="bagian" value="sandi">
         <h2><i class="fa fa-lock" style="color:#7c3aed" aria-hidden="true"></i>Password</h2>
@@ -44,5 +44,6 @@
 </div>
 @push('scripts')
     @include('cms::backend.layout.js')
+    @include('cms::share.lokasi-akun')
 @endpush
 @endsection

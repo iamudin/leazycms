@@ -36,10 +36,16 @@
             @endforeach
         </select>
         @if(count($domains) > 1)
-            <select name="domain" class="tnt-isian" aria-label="Website">
-                <option value="">Semua website</option>
-                @foreach($domains as $d)<option value="{{ $d }}" @selected($domain === $d)>{{ $d }}</option>@endforeach
-            </select>
+            <div class="dsb-situs">
+                <input type="hidden" name="domain" value="{{ $domain }}">
+                <input type="text" class="tnt-isian" data-cari-situs value="{{ $domain }}" data-semula="{{ $domain }}" placeholder="Semua website" role="combobox" aria-label="Cari website" aria-expanded="false" aria-autocomplete="list" aria-controls="dsb-situs-daftar" autocomplete="off" autocapitalize="none" spellcheck="false">
+                <i class="fa fa-search" aria-hidden="true"></i>
+                <ul id="dsb-situs-daftar" role="listbox" aria-label="Website" hidden>
+                    <li role="option" id="dsb-situs-semua" data-nilai="" aria-selected="{{ $domain === '' ? 'true' : 'false' }}">Semua website</li>
+                    @foreach($domains as $d)<li role="option" id="dsb-situs-{{ $loop->index }}" data-nilai="{{ $d }}" aria-selected="{{ $domain === $d ? 'true' : 'false' }}">{{ $d }}</li>@endforeach
+                    <li class="tnt-redup" data-kosong role="presentation" hidden>Tidak ada website yang cocok.</li>
+                </ul>
+            </div>
         @endif
         <button type="button" class="tnt-tombol tnt-tombol--ikon" data-muat aria-label="Perbarui statistik" title="Perbarui"><i class="fa fa-refresh" aria-hidden="true"></i></button>
     </form>

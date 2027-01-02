@@ -10,6 +10,9 @@
     .dsb-nama > i { flex: none; display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: var(--l); color: var(--w); font-size: 17px; }
     .dsb-saring { display: flex; flex-wrap: wrap; gap: 8px; }
     .dsb-saring .tnt-isian { width: auto; max-width: 100%; }
+    .dsb-situs { position: relative; } .dsb-saring .dsb-situs .tnt-isian { width: 280px; padding-right: 36px; text-overflow: ellipsis; } .dsb-situs > i { position: absolute; top: 50%; right: 13px; transform: translateY(-50%); color: #475569; pointer-events: none; }
+    .dsb-situs ul { position: absolute; z-index: 20; top: calc(100% + 4px); right: 0; left: 0; max-height: 300px; margin: 0; padding: 6px; overflow-y: auto; list-style: none; border: 1px solid var(--tnt-garis); border-radius: 11px; background: #fff; box-shadow: 0 12px 30px rgba(15, 23, 42, .16); font-size: 14px; }
+    .dsb-situs li { padding: 9px 10px; border-radius: 7px; overflow-wrap: anywhere; } .dsb-situs li[role=option] { cursor: pointer; } .dsb-situs li[aria-selected=true] { font-weight: 700; } .dsb-situs li.sorot, .dsb-situs li[role=option]:hover { background: #e8f0fe; }
     /* Garis antar kotak adalah latar petak yang terlihat lewat celah 1px, jadi selalu menyatu */
     .dsb-jam { display: flex; gap: 10px; align-items: center; padding: 5px 14px 5px 11px; border: 1px solid var(--tnt-garis); border-radius: 10px; background: #fff; }
     .dsb-jam > i { color: #2563eb; font-size: 20px; }
@@ -99,10 +102,10 @@
     .plf-temuan + .plf-temuan, .plf-baris + .plf-baris, .plf-sisa { border-top: 1px solid var(--tnt-garis); }
     .plf-temuan > i { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; } .plf-temuan > div, .plf-baris > :first-child { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
     .plf-temuan .tnt-tombol { min-height: 34px; padding: 4px 12px; } .plf-temuan details a { display: block; padding: 3px 0; } .plf-dua summary { color: var(--tnt-utama); cursor: pointer; font-size: 13px; } .plf-sisa > summary { padding: 10px 0; }
-    .plf-baris { display: flex; gap: 14px; justify-content: space-between; padding: 9px 0; font-size: 14px; } .plf-baris a { color: inherit; } .plf-baris a:hover { color: var(--tnt-utama); } .plf-baris time, .plf-hitung { flex: none; text-align: right; font-size: 13px; }
+    .plf-baris { display: flex; gap: 14px; justify-content: space-between; padding: 9px 0; font-size: 14px; } .plf-baris a > b { color: inherit; } .plf-baris a:has(> b) { color: inherit; } .plf-baris a:hover { color: var(--tnt-utama); } .plf-baris time, .plf-hitung { flex: none; text-align: right; font-size: 13px; }
     .plf-kosong { margin: 0; padding: 18px 0; color: #475569; } .plf-kosong i { color: #15803d; }
     @media (max-width: 991px) { .plf-dua { grid-template-columns: minmax(0, 1fr); } .plf-kanan { border-left: 0; border-top: 1px solid var(--tnt-garis); } }
-    @media (max-width: 575px) { .plf-angka { grid-template-columns: 1fr 1fr; } .plf-angka > div { padding: 12px 16px; } .plf-angka b { font-size: 21px; } .plf-kanan .tnt-tab { overflow-x: auto; } }
+    @media (max-width: 1399px) { .plf-kanan .tnt-tab { overflow-x: auto; } .plf-kanan .tnt-tab button { white-space: nowrap; } } @media (max-width: 575px) { .plf-angka { grid-template-columns: 1fr 1fr; } .plf-angka > div { padding: 12px 16px; } .plf-angka b { font-size: 21px; } .plf-kanan .tnt-tab { overflow-x: auto; } }
     .dsb-dua { columns: 2 340px; column-gap: 40px; }
     .dsb-dua .dsb-baris { break-inside: avoid; }
     .dsb-panel { padding: 8px 20px 16px; }
@@ -139,7 +142,7 @@
         .dsb-isi .nama { display: contents; }
         .dsb-isi .judul-modul { grid-column: 1 / -1; }
         .dsb-kanvas { height: 230px; }
-        .dsb-saring, .dsb-saring .tnt-isian { width: 100%; }
+        .dsb-saring, .dsb-situs, .dsb-saring .tnt-isian, .dsb-saring .dsb-situs .tnt-isian { width: 100%; }
     }
 </style>
 @endpush
@@ -371,14 +374,77 @@
       var kini = function () { return location.search.replace(/^\?/, ''); };
       wadah.addEventListener('change', function (e) {
         var form = e.target.closest('#visitor-filter-form');
-        if (!form) return;
+        if (!form || e.target.matches('[data-cari-situs]')) return;
         var saring = $(form).serialize();
         history.replaceState(history.state, '', location.pathname + '?' + saring);
         muat(saring);
       });
       wadah.addEventListener('submit', function (e) { e.preventDefault(); });
+
+      // Pencarian website: ketik sebagian domainnya, lalu pilih dengan klik atau Enter
+      var situs = function (e) { return e.target.matches && e.target.matches('[data-cari-situs]') ? e.target : null; };
+      var daftarSitus = function (i) { return i.parentElement.querySelector('ul'); };
+      var sorot = function (i, li) {
+        daftarSitus(i).querySelectorAll('.sorot').forEach(function (x) { x.classList.remove('sorot'); });
+        if (!li) return i.removeAttribute('aria-activedescendant');
+        li.classList.add('sorot');
+        li.scrollIntoView({ block: 'nearest' });
+        i.setAttribute('aria-activedescendant', li.id);
+      };
+      var saringSitus = function (i, kata) {
+        var ul = daftarSitus(i), ada = [];
+        kata = kata.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+        ul.querySelectorAll('[role=option]').forEach(function (li) {
+          li.hidden = kata !== '' && (!li.dataset.nilai || li.dataset.nilai.toLowerCase().indexOf(kata) < 0);
+          if (!li.hidden) ada.push(li);
+        });
+        ul.querySelector('[data-kosong]').hidden = ada.length > 0;
+        ul.hidden = false;
+        i.setAttribute('aria-expanded', 'true');
+        sorot(i, kata === '' ? ul.querySelector('[aria-selected=true]') : ada[0]);
+      };
+      var tutupSitus = function (i) {
+        daftarSitus(i).hidden = true;
+        i.setAttribute('aria-expanded', 'false');
+        i.removeAttribute('aria-activedescendant');
+        i.value = i.dataset.semula;
+      };
+      var pilihSitus = function (i, li) {
+        var isi = i.parentElement.querySelector('[name=domain]'), beda = isi.value !== li.dataset.nilai;
+        i.dataset.semula = isi.value = li.dataset.nilai;
+        tutupSitus(i);
+        i.blur();
+        if (beda) isi.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      wadah.addEventListener('focusin', function (e) { var i = situs(e); if (i && daftarSitus(i).hidden) { saringSitus(i, ''); i.select(); } });
+      wadah.addEventListener('focusout', function (e) { var i = situs(e); if (i) tutupSitus(i); });
+      wadah.addEventListener('input', function (e) { var i = situs(e); if (i) saringSitus(i, i.value); });
+      wadah.addEventListener('mousedown', function (e) {
+        var ul = e.target.closest('.dsb-situs ul');
+        if (ul) return e.preventDefault(); // kotak pencarian tetap terpilih selagi daftarnya ditekan atau digulir
+        var i = situs(e);
+        if (i && document.activeElement === i && daftarSitus(i).hidden) saringSitus(i, '');
+      });
+      wadah.addEventListener('keydown', function (e) {
+        var i = situs(e);
+        if (!i || e.isComposing) return;
+        var ul = daftarSitus(i), li = ul.querySelector('.sorot');
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (ul.hidden) return saringSitus(i, '');
+          var ada = Array.prototype.filter.call(ul.querySelectorAll('[role=option]'), function (x) { return !x.hidden; }), ke = ada.indexOf(li) + (e.key === 'ArrowDown' ? 1 : -1);
+          if (ada.length) sorot(i, ada[(ke + ada.length) % ada.length]);
+        } else if (e.key === 'Enter') {
+          e.preventDefault();
+          if (!ul.hidden && li && !li.hidden) pilihSitus(i, li);
+        } else if (e.key === 'Escape' && !ul.hidden) {
+          tutupSitus(i);
+        }
+      });
       wadah.addEventListener('click', function (e) {
         if (e.target.closest('[data-muat]')) return muat(kini());
+        var li = e.target.closest('.dsb-situs li[role=option]');
+        if (li) return pilihSitus(li.closest('.dsb-situs').querySelector('[data-cari-situs]'), li);
         var tab = e.target.closest('[role=tab], [data-buka]');
         if (!tab) return;
         var nama = tab.dataset.tab || tab.dataset.buka;

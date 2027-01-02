@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
  */
 class PlatformPulse
 {
-    private const CACHE = 'kondisi_platform';
+    private const CACHE = 'kondisi_platform_2';
 
     private const MENIT = 10;
 
@@ -27,6 +27,8 @@ class PlatformPulse
     private const GAGAL_MASUK = 10;
 
     private const AKSES_DITOLAK = 10;
+
+    private const MINTA_SANDI = 3;
 
     private const PENUH = 85;
 
@@ -85,7 +87,7 @@ class PlatformPulse
             ->filter(fn ($t) => $t['aksi'] + $t['konten'] > 0)->sortByDesc(fn ($t) => [$t['aksi'] + $t['konten'], $t['orang']])->take(6)->values()->all();
         $pendaftar = $tenant->sortByDesc(fn ($t) => [$t->created_at, $t->id])->take(6);
         $asal = SignupOrigin::untuk($pendaftar->keys()->all(), 6);
-        $lokasi = IpLocation::banyak(array_merge(array_column($log['terbaru'], 'ip'), array_values($log['ipAkhir'])), 6);
+        $lokasi = IpLocation::banyak(array_merge(array_column($log['terbaru'], 'ip'), array_column($log['akun'], 'ip'), array_values($log['ipAkhir'])), 6);
 
         return [
             'waktu' => $kini->format('Y-m-d H:i:s'),
@@ -97,6 +99,7 @@ class PlatformPulse
             'temuan' => $temuan,
             'teratas' => array_map(fn ($t) => $t + ['lokasi' => $lokasi[$log['ipAkhir'][$t['id']] ?? '']['teks'] ?? null], $teratas),
             'terbaru' => array_map(fn ($a) => $a + ['tenant' => (string) $tenant[$a['id']]->name, 'lokasi' => $lokasi[$a['ip']]['teks'] ?? null], $log['terbaru']),
+            'akun' => array_map(fn ($a) => $a + ['tenant' => $a['id'] ? (string) $tenant[$a['id']]->name : null, 'lokasi' => $lokasi[$a['ip']]['teks'] ?? null], $log['akun']),
             'pendaftar' => $pendaftar->map(fn ($t) => ['id' => $t->id, 'nama' => (string) $t->name, 'domain' => $t->domain, 'waktu' => (string) $t->created_at, 'asal' => $asal[$t->id]])->values()->all(),
         ];
     }
@@ -104,15 +107,36 @@ class PlatformPulse
     /** @param array<string,int> $milik host => nomor tenant */
     private static function bacaLog(Carbon $sejak, array $milik): array
     {
-        $h = ['aksi' => [], 'gagal' => [], 'ditahan' => [], 'ipGagal' => [], 'bahaya' => [], 'ditolak' => [], 'masuk' => [], 'ipAkhir' => [], 'terbaru' => []];
+        $h = ['aksi' => [], 'gagal' => [], 'ditahan' => [], 'ipGagal' => [], 'bahaya' => [], 'ditolak' => [], 'masuk' => [], 'ipAkhir' => [], 'terbaru' => [], 'akun' => [], 'minta' => [], 'ipMinta' => [], 'asing' => []];
         $waktuIp = [];
         foreach (LogReader::sejak($sejak) as $c) {
             $k = $c['konteks'];
             $id = $milik[strtolower((string) (is_scalar($k['situs'] ?? null) ? $k['situs'] : ''))] ?? null;
+            $ip = is_string($k['ip'] ?? null) ? $k['ip'] : '';
+            if ($c['jenis'] === 'akun') {
+                // Reset password terjadi di website utama, jadi pemiliknya dari catatan, bukan dari alamat halamannya
+                $nomor = (int) (is_numeric($k['tenant_id'] ?? null) ? $k['tenant_id'] : 0);
+                $dikenali = !empty($k['akun']);
+                $milikTenant = $nomor ? in_array($nomor, $milik, true) : (bool) $id;
+                $id = $nomor ? ($milikTenant ? $nomor : null) : $id;
+                $minta = in_array('minta_sandi', (array) ($k['perihal'] ?? []), true);
+                if ($minta && !$dikenali) {
+                    $ip && $h['asing'][$ip] = ($h['asing'][$ip] ?? 0) + 1;
+                } elseif (!$id) {
+                    continue;
+                } elseif ($minta) {
+                    $h['minta'][$id] = ($h['minta'][$id] ?? 0) + 1;
+                    $ip && $h['ipMinta'][$id][$ip] = ($h['ipMinta'][$id][$ip] ?? 0) + 1;
+                } elseif ($ip && !str_ends_with($c['pesan'], ' gagal')) {
+                    $h['masuk'][$id][$ip] = ($h['masuk'][$id][$ip] ?? 0) + 1;
+                }
+                $gps = is_array($k['gps'] ?? null) && is_numeric($k['gps']['lat'] ?? null) && is_numeric($k['gps']['lon'] ?? null) ? SignupOrigin::peta($k['gps']) : null;
+                $h['akun'][] = ['id' => $id, 'waktu' => $c['waktu'], 'aksi' => Str::limit($c['pesan'], 90), 'akun' => Str::limit(is_string($k['akun']['username'] ?? null) ? $k['akun']['username'] : '', 50), 'ip' => $ip, 'peta' => $gps, 'gps' => is_string($k['gps'] ?? null) ? $k['gps'] : ''];
+                count($h['akun']) > 200 && $h['akun'] = self::akhir($h['akun'], 6);
+            }
             if (!$id) {
                 continue;
             }
-            $ip = is_string($k['ip'] ?? null) ? $k['ip'] : '';
             $dikenal = !empty($k['user']) || !empty($k['user_id']);
             if ($c['jenis'] === 'masuk') {
                 if (str_starts_with($c['pesan'], 'Gagal login')) {
@@ -126,7 +150,7 @@ class PlatformPulse
             } elseif ($c['jenis'] === 'keamanan' && $dikenal) {
                 $jenis = preg_match('/^(Potentially dangerous|Malicious file|SafeViewEngine)/', $c['pesan']) ? 'bahaya' : 'ditolak';
                 $h[$jenis][$id] = ($h[$jenis][$id] ?? 0) + 1;
-            } elseif ($c['jenis'] === 'aktivitas' && $dikenal) {
+            } elseif (in_array($c['jenis'], ['aktivitas', 'akun'], true) && $dikenal) {
                 $h['aksi'][$id] = ($h['aksi'][$id] ?? 0) + 1;
                 $user = is_array($k['user'] ?? null) ? $k['user'] : [];
                 $h['terbaru'][] = ['id' => $id, 'waktu' => $c['waktu'], 'siapa' => Str::limit((string) ($user['name'] ?? ''), 40), 'aksi' => Str::limit($c['pesan'], 90), 'data' => Str::limit(is_scalar($k['data'] ?? null) ? (string) $k['data'] : '', 90), 'ip' => $ip];
@@ -140,6 +164,7 @@ class PlatformPulse
             }
         }
         $h['terbaru'] = self::akhir($h['terbaru'], 6);
+        $h['akun'] = self::akhir($h['akun'], 6);
 
         return $h;
     }
@@ -175,7 +200,7 @@ class PlatformPulse
             $rumah = ($asal[$id]['lokasi']['negara'] ?? '') ?: 'id';
             unset($negara[$rumah]);
             if ($negara) {
-                $tambah('negara', 1, $tenant[$id], 'Ada yang masuk dari negara lain: ' . implode('; ', array_slice($negara, 0, 3)) . '.', $form($id) . '#akun');
+                $tambah('negara', 1, $tenant[$id], 'Ada yang masuk atau mengubah akun dari negara lain: ' . implode('; ', array_slice($negara, 0, 3)) . '.', $form($id) . '#akun');
             }
         }
         foreach ($log['gagal'] + $log['ditahan'] as $id => $n) {
@@ -189,6 +214,16 @@ class PlatformPulse
             $ip = (string) array_key_first($ip);
             $letak = $ip !== '' ? IpLocation::banyak([$ip], 1)[$ip]['teks'] ?? '' : '';
             $tambah('masuk', 1, $tenant[$id], "$gagal kali gagal masuk" . ($tahan ? ", $tahan kali ditahan sementara" : '') . ($ip !== '' ? ". Terbanyak dari IP $ip" . ($letak ? " ($letak)" : '') : '') . '.', $catatan($tenant[$id], 'masuk'));
+        }
+        foreach (array_filter($log['minta'], fn ($n) => $n >= self::MINTA_SANDI) as $id => $n) {
+            arsort($log['ipMinta'][$id]);
+            $ip = (string) array_key_first($log['ipMinta'][$id] ?? ['' => 0]);
+            $letak = $ip !== '' ? IpLocation::banyak([$ip], 1)[$ip]['teks'] ?? '' : '';
+            $tambah('akun', 1, $tenant[$id], "Reset password diminta $n kali" . ($ip !== '' ? ", terbanyak dari IP $ip" . ($letak ? " ($letak)" : '') : '') . '.', route('panel.logs', ['hari' => 'semua', 'status' => 'akun', 'cari' => $ip]));
+        }
+        foreach (array_slice(array_filter($log['asing'], fn ($n) => $n >= self::MINTA_SANDI), 0, 5, true) as $ip => $n) {
+            $letak = IpLocation::banyak([$ip], 1)[$ip]['teks'] ?? '';
+            $tambah('akun', 1, null, "IP $ip" . ($letak ? " ($letak)" : '') . " meminta reset password $n kali tanpa akun yang cocok.", route('panel.logs', ['hari' => 'semua', 'status' => 'akun', 'cari' => $ip]));
         }
         foreach (array_filter($log['ditolak'], fn ($n) => $n >= self::AKSES_DITOLAK) as $id => $n) {
             $tambah('ditolak', 1, $tenant[$id], "Penggunanya $n kali membuka halaman yang dilarang.", $catatan($tenant[$id], 'keamanan'));
@@ -239,7 +274,7 @@ class PlatformPulse
             $k = $c['konteks'];
             $alamat = $k['ip'] ?? null;
             $masuk = $c['jenis'] === 'masuk' && str_starts_with($c['pesan'], 'Login berhasil') && ($k['cara'] ?? '') !== 'Lewat tautan sekali pakai';
-            if (!is_string($alamat) || !is_string($k['situs'] ?? null) || !isset($milik[strtolower($k['situs'])]) || (!$masuk && ($c['jenis'] !== 'aktivitas' || empty($k['user'])))) {
+            if (!is_string($alamat) || !is_string($k['situs'] ?? null) || !isset($milik[strtolower($k['situs'])]) || (!$masuk && (!in_array($c['jenis'], ['aktivitas', 'akun'], true) || empty($k['user'])))) {
                 continue;
             }
             $ip[$alamat] ??= ['ip' => $alamat, 'masuk' => 0, 'aksi' => 0, 'akhir' => '', 'siapa' => []];

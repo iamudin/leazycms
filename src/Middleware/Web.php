@@ -363,7 +363,7 @@ document.addEventListener("lazybeforeunveil", function(e){
             'strict-origin-when-cross-origin'
         );
 
-        // Browser Permissions. Lokasi hanya untuk website utama multisite, yang menanyakannya di formulir pendaftaran; browser tetap minta izin dulu
+        // Browser Permissions. Lokasi hanya untuk website utama multisite (panel tidak memakai aturan ini), yang menanyakannya saat mendaftar dan saat akun diubah; browser tetap minta izin dulu
         $response->headers->set(
             'Permissions-Policy',
             'accelerometer=(), autoplay=(), camera=(), display-capture=(), geolocation=' . (config('modules.multisite_enabled') && is_main_domain() ? '(self)' : '()') . ', gyroscope=(), magnetometer=(), microphone=(), payment=(), publickey-credentials-get=(self), usb=(), xr-spatial-tracking=()'

@@ -22,6 +22,11 @@ class SignupOrigin
         return ['lat' => round((float) $c[1], 5), 'lon' => round((float) $c[2], 5), 'akurasi' => (int) $c[3]];
     }
 
+    public static function peta(array $gps): string
+    {
+        return 'https://www.google.com/maps?q=' . (float) $gps['lat'] . ',' . (float) $gps['lon'];
+    }
+
     public static function simpan(int $tenant, ?string $ip, ?array $gps): void
     {
         $tulis = fn (string $nama, array $isi) => DB::table('options')->updateOrInsert(['tenant_id' => $tenant, 'name' => $nama], ['value' => json_encode($isi, JSON_UNESCAPED_UNICODE), 'autoload' => 0]);
@@ -54,7 +59,7 @@ class SignupOrigin
             return [
                 'ip' => $ip, 'lokasi' => $lokasi, 'gps' => $gps,
                 'jarak' => $gps && isset($lokasi['lat'], $lokasi['lon']) ? IpLocation::jarak($gps['lat'], $gps['lon'], (float) $lokasi['lat'], (float) $lokasi['lon']) : null,
-                'peta' => $gps ? 'https://www.google.com/maps?q=' . $gps['lat'] . ',' . $gps['lon'] : null,
+                'peta' => $gps ? self::peta($gps) : null,
             ];
         }, $opsi);
     }

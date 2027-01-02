@@ -7,7 +7,7 @@
         <a wire:navigate href="{{ route('user') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar pengguna</a>
     </div>
     @include('cms::backend.layout.error')
-    <form id="usr-form" action="{{ $user ? route('user.update', $user->id) : route('user.store') }}" method="post" enctype="multipart/form-data" autocomplete="off" data-kirim>
+    <form id="usr-form" action="{{ $user ? route('user.update', $user->id) : route('user.store') }}" method="post" enctype="multipart/form-data" autocomplete="off" data-kirim data-lokasi-akun="email,username,password,level,status">
         @csrf
         @if($user) @method('PUT') @endif
         <div class="usr-kolom"><div>
@@ -92,5 +92,6 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 @push('scripts')
     @include('cms::backend.layout.js')
+    @include('cms::share.lokasi-akun')
 @endpush
 @endsection

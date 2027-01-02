@@ -18,7 +18,7 @@
             @endforeach
         </nav>
 
-        <form class="tnt-kotak" id="usr-izin" action="{{ route('role.update') }}" method="post" data-kirim>
+        <form class="tnt-kotak" id="usr-izin" action="{{ route('role.update') }}" method="post" data-kirim data-lokasi-akun>
             @csrf
             <input type="hidden" name="level" value="{{ $pilih }}">
             <div class="usr-cepat">
@@ -95,5 +95,6 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 @push('scripts')
     @include('cms::backend.layout.js')
+    @include('cms::share.lokasi-akun')
 @endpush
 @endsection

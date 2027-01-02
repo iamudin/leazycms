@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Leazycms\Web\Models\Post;
+use Leazycms\Web\Models\User;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -63,6 +64,11 @@ class LogAksi
 
     private static bool $merekam = false;
 
+    /** Kolom akun yang berubah dan akunnya, untuk AccountTrail. */
+    private static array $kolomAkun = [];
+
+    private static ?Model $akun = null;
+
     /** @var array<string,array{aksi:string,model:Model,jumlah:int,data:array<int,string>,ubah:array<int,string>}> */
     private static array $tersentuh = [];
 
@@ -70,7 +76,8 @@ class LogAksi
 
     public static function mulai(Request $request): void
     {
-        self::$tersentuh = [];
+        self::$tersentuh = self::$kolomAkun = [];
+        self::$akun = null;
         self::$merekam = !$request->isMethodSafe();
         if (self::$merekam && self::$dipasangDi !== spl_object_id(app('events'))) {
             self::$dipasangDi = spl_object_id(app('events'));
@@ -84,6 +91,11 @@ class LogAksi
     {
         if (!self::$merekam || in_array(class_basename($m), self::ABAIKAN, true)) {
             return;
+        }
+        if ($m instanceof User) {
+            $kolom = $aksi === 'updated' ? array_intersect(array_keys($m->getChanges()), array_keys(AccountTrail::KOLOM)) : [];
+            self::$akun = $kolom || !self::$kolomAkun ? $m : self::$akun;
+            self::$kolomAkun = [...self::$kolomAkun, ...$kolom];
         }
         $ubah = [];
         if ($aksi === 'updated') {
@@ -162,23 +174,32 @@ class LogAksi
         if (!$gagal && $request->hasHeader('X-Simpan-Otomatis') && (!$pertama || ($pertama['model'] instanceof Post && $pertama['model']->status === 'draft'))) {
             return;
         }
-        $kalimat = self::kalimat($request, $rute, $pertama, (bool) $user) . ($gagal ? ' gagal' : '');
+        $jejak = AccountTrail::kenali($request, $rute, self::$kolomAkun, self::$akun);
+        $kalimat = ($jejak ? AccountTrail::kalimat($jejak['perihal']) : self::kalimat($request, $rute, $pertama, (bool) $user)) . ($gagal ? ' gagal' : '');
+        $ip = get_client_ip();
         $lain = array_map(fn ($r) => ['created' => 'menambah', 'updated' => 'mengubah', 'deleted' => 'menghapus', 'restored' => 'mengembalikan'][$r['aksi']] . ' ' . $r['jumlah'] . ' ' . self::sebut($r['model']), array_slice($utama, 1, 6));
 
         Log::channel('daily')->{$gagal || $request->isMethod('DELETE') || ($pertama['aksi'] ?? '') === 'deleted' ? 'warning' : 'info'}($kalimat, array_filter([
-            'jenis' => 'aktivitas',
-            'data' => $pertama ? implode(', ', $pertama['data']) . ($pertama['jumlah'] > 10 ? ', dan ' . ($pertama['jumlah'] - 10) . ' lagi' : '') : self::dariAlamat($request),
+            'jenis' => $jejak ? 'akun' : 'aktivitas',
+            'perihal' => $jejak['perihal'] ?? null,
+            'tenant_id' => $jejak['tenant'] ?? null,
+            'akun' => $jejak['akun'] ?? null,
+            'gps' => $jejak ? AccountTrail::gps($request, !Route::is('tenant.*', 'user.status', 'user.destroy')) : null,
+            'data' => $jejak && !$pertama && !$user ? ($jejak['akun'] ? 'Akun ' . $jejak['akun']['username'] : 'Akun yang diminta tidak ditemukan') : ($pertama ? implode(', ', $pertama['data']) . ($pertama['jumlah'] > 10 ? ', dan ' . ($pertama['jumlah'] - 10) . ' lagi' : '') : self::dariAlamat($request)),
             'berubah' => $pertama['ubah'] ?? null,
             'juga' => $lain ? implode(', ', $lain) : null,
             'jawaban' => $jawaban,
             'isian_salah' => $salah,
             'kolom' => $pertama && !$gagal ? null : LogSensor::kolom($request->all()),
             'user' => $user ? ['id' => $user->getAuthIdentifier(), 'name' => $user->name, 'peran' => $user->level] : null,
-            'ip' => get_client_ip(),
+            'ip' => $ip,
             'url' => $request->path(),
             'method' => $request->method(),
             'hasil' => $balasan->getStatusCode(),
         ]));
+        if ($jejak) {
+            AccountTrail::awasi($jejak, (string) $ip, $gagal);
+        }
     }
 
     private static function kalimat(Request $request, string $rute, ?array $data, bool $dikenal): string
@@ -251,9 +272,10 @@ class LogAksi
                     break;
                 }
             }
-            if (in_array('errors', $baru, true) && ($e = $sesi->get('errors')) && method_exists($e, 'keys')) {
+            if (in_array('errors', $baru, true) && ($e = $sesi->get('errors'))) {
+                $e = $e instanceof \Illuminate\Support\ViewErrorBag ? $e->getBag('default') : $e;
                 $gagal = true;
-                $salah = $e->keys();
+                $salah = $e instanceof \Illuminate\Contracts\Support\MessageBag ? $e->keys() : null;
             }
         }
 
