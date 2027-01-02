@@ -2,9 +2,7 @@
 namespace Leazycms\Web\Http\Controllers;
 use App\Http\Controllers\Controller;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
@@ -950,6 +948,9 @@ class WebController extends Controller
         }
 
         if ($request->ajax() && $request->isMethod('post')) {
+            if (!empty($detail->password) && !\Leazycms\Web\Support\PostLock::terbuka($request, $detail)) {
+                return response()->json(['error' => 'Locked', 'message' => 'Masukkan kode aksesnya dulu. Muat ulang halaman ini.'], 403);
+            }
             if (!\Leazycms\Web\Support\PublicComments::terbuka($detail, $modul)) {
                 return response()->json(['error' => 'Closed', 'message' => 'Komentar ditutup.'], 403);
             }
@@ -1038,59 +1039,8 @@ class WebController extends Controller
             return redirect($detail->redirect_to);
         }
 
-        if (!empty($detail->password)) {
-
-            $sessionKey = "post_access_{$detail->id}";
-
-            // Kalau belum submit
-            if (!$request->isMethod('post')) {
-                if (Session::has($sessionKey)) {
-                    $expiredAt = Session::get($sessionKey);
-                    if (Carbon::now()->lt($expiredAt)) {
-
-                    } else {
-
-                        Session::forget($sessionKey);
-                        return redirect()->to($request->url());
-                    }
-                } else {
-                    return response(protectedContentView($slug));
-                }
-            } else {
-
-
-                // Validasi input
-                $request->validate([
-                    'secret_key' => 'required|digits:4'
-                ]);
-
-                // Batasi percobaan PIN (4 digit mudah di-brute force).
-                $pinLimiterKey = 'post_pin:' . $detail->id . ':' . get_client_ip();
-                if (\Illuminate\Support\Facades\RateLimiter::tooManyAttempts($pinLimiterKey, 5)) {
-                    $seconds = \Illuminate\Support\Facades\RateLimiter::availableIn($pinLimiterKey);
-                    return response(protectedContentView(
-                        $slug,
-                        null,
-                        'Terlalu banyak percobaan. Coba lagi dalam ' . $seconds . ' detik.'
-                    ), 429);
-                }
-
-                // Cek password
-                if (!hash_equals((string) dec64($detail->password), (string) $request->secret_key)) {
-                    \Illuminate\Support\Facades\RateLimiter::hit($pinLimiterKey, 300);
-                    return response(protectedContentView(
-                        $slug,
-                        null,
-                        'Kode salah, coba lagi.'
-                    ));
-                }
-                \Illuminate\Support\Facades\RateLimiter::clear($pinLimiterKey);
-
-                session([
-                    $sessionKey => Carbon::now()->addMinutes(1)
-                ]);
-                return redirect()->to($request->url());
-            }
+        if (!empty($detail->password) && ($kunci = \Leazycms\Web\Support\PostLock::periksa($request, $detail))) {
+            return $kunci;
         }
 
         return $this->halamanTulisan($detail, $modul);

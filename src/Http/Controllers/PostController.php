@@ -1143,7 +1143,7 @@ class PostController extends Controller implements HasMiddleware
                 }
             }
         }
-        $data['password'] = $request->password ? (!empty($post->password) ? $post->password : rtrim(enc64(rand(0000, 9999)), '=')) : null;
+        $data['password'] = $request->password ? (!empty($post->password) ? $post->password : \Leazycms\Web\Support\PostLock::buatKode()) : null;
 
         if (isset($data['category_id']) && !is_numeric($data['category_id']) && $data['category_id'] !== '') {
             $catName = $data['category_id'];

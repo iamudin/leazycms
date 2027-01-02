@@ -101,7 +101,10 @@ class Web
         }
 
 
-        if (str($response->headers->get('Content-Type'))->lower() == 'text/html; charset=utf-8') {
+        if (\Leazycms\Web\Support\PostLock::halamanKode($request)) {
+            // Tanpa meta, iklan, dan sisipan lain: meta halamannya memuat ringkasan tulisan yang dikunci
+            $response->setContent(\Leazycms\Web\Support\AdminBar::pasang((string) $response->getContent(), $response, $request));
+        } elseif (str($response->headers->get('Content-Type'))->lower() == 'text/html; charset=utf-8') {
             $content = $response->getContent();
 
             // Navigasi SPA frontend (wire:navigate) untuk template yang mendukung.
@@ -324,7 +327,8 @@ document.addEventListener("lazybeforeunveil", function(e){
             get_option('cache_web') === 'Y' &&
             $isCacheableRequest &&
             !$isExcludedRoute &&
-            !\Leazycms\Web\Support\AdminBar::tampil($request)
+            !\Leazycms\Web\Support\AdminBar::tampil($request) &&
+            !\Leazycms\Web\Support\PostLock::terbatas($request)
         ) {
             $response->setPublic();
             $response->setMaxAge(86400);
