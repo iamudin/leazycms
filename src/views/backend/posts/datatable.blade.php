@@ -304,12 +304,13 @@ window.addEventListener('DOMContentLoaded', function () {
     });
     // Mencentang baris tidak ikut membuka rincian baris di layar sempit
     $(table.table().body()).on('click', '.dt-checkbox', function (e) { e.stopPropagation(); });
-    // Layar HP: tombol tiap baris diringkas menjadi satu menu di bagian bawah layar
+    // Menu semua tindakan satu baris: di dekat tombolnya, atau di bagian bawah layar pada HP
     $('.datatable').on('click', '.pos-lagi', function (e) {
         e.stopPropagation();
         var pemicu = this, menu = document.createElement('dialog'), judul = document.createElement('h2');
-        var tutup = function () { menu.close(); menu.remove(); pemicu.removeAttribute('aria-expanded'); };
-        menu.className = 'pos-menu';
+        var dekat = matchMedia('(min-width: 768px)').matches, henti = new AbortController();
+        var tutup = function () { henti.abort(); menu.close(); menu.remove(); pemicu.removeAttribute('aria-expanded'); };
+        menu.className = 'pos-menu' + (dekat ? ' pos-menu--dekat' : '');
         judul.textContent = pemicu.dataset.nama || 'Data tanpa judul';
         judul.id = 'pos-menu-judul';
         menu.setAttribute('aria-labelledby', judul.id);
@@ -327,14 +328,27 @@ window.addEventListener('DOMContentLoaded', function () {
         var batal = document.createElement('button');
         batal.type = 'button'; batal.className = 'pos-menu-batal'; batal.textContent = 'Batal';
         batal.addEventListener('click', tutup);
-        menu.appendChild(batal);
+        if (!dekat) menu.appendChild(batal);
         menu.addEventListener('cancel', function (e) { e.preventDefault(); tutup(); pemicu.focus(); });
-        menu.addEventListener('click', function (e) { if (e.target === menu && e.clientY < menu.getBoundingClientRect().top) tutup(); });
+        menu.addEventListener('click', function (e) { var k = menu.getBoundingClientRect(); if (e.target === menu && (e.clientY < k.top || dekat && (e.clientY > k.bottom || e.clientX < k.left || e.clientX > k.right))) tutup(); });
+        menu.addEventListener('keydown', function (e) {
+            var arah = { ArrowDown: 1, ArrowUp: -1 }[e.key], pilihan = $(menu).find('button').get(), di = pilihan.indexOf(document.activeElement);
+            if (!arah) return;
+            e.preventDefault();
+            pilihan[di < 0 ? (arah > 0 ? 0 : pilihan.length - 1) : (di + arah + pilihan.length) % pilihan.length].focus();
+        });
         document.addEventListener('livewire:navigating', function () { if (menu.isConnected) tutup(); }, { once: true });
         pemicu.setAttribute('aria-expanded', 'true');
         document.body.appendChild(menu);
         menu.tabIndex = -1;
         menu.showModal();
+        if (dekat) {
+            var k = pemicu.getBoundingClientRect(), tinggi = menu.offsetHeight;
+            menu.style.left = Math.max(8, Math.min(k.right - menu.offsetWidth, document.documentElement.clientWidth - menu.offsetWidth - 8)) + 'px';
+            menu.style.top = Math.max(8, k.bottom + 4 + tinggi <= innerHeight - 8 ? k.bottom + 4 : k.top - 4 - tinggi) + 'px';
+            addEventListener('scroll', tutup, { capture: true, passive: true, signal: henti.signal });
+            addEventListener('resize', tutup, { signal: henti.signal });
+        }
         menu.focus(); // supaya pilihan pertama tidak tampak seperti sudah dipilih
     });
     $('.datatable').on('click', '[data-salin]', function () { copy(this.dataset.salin); });

@@ -52,8 +52,9 @@
     .pos-waktu, .pos-angka { white-space: nowrap; font-variant-numeric: tabular-nums; }
     .pos-deret { display: flex; gap: 4px; justify-content: flex-end; }
     .pos-aksi { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; color: #475569 !important; font-size: 15px; cursor: pointer; text-decoration: none !important; }
-    .pos-lagi { display: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: #334155; font-size: 18px; }
-    .pos-lagi:active, .pos-lagi[aria-expanded=true] { background: #e2e8f0; } .pos-lagi:focus-visible { outline: 2px solid var(--tnt-utama); outline-offset: -2px; }
+    .pos-deret--menu .pos-aksi:not(.pos-aksi--pokok) { display: none; }
+    .pos-lagi { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 8px; background: none; color: #334155; font-size: 18px; }
+    .pos-lagi:hover, .pos-lagi:active, .pos-lagi[aria-expanded=true] { background: #e2e8f0; } .pos-lagi:focus-visible { outline: 2px solid var(--tnt-utama); outline-offset: -2px; }
     .pos-menu { width: 100%; max-width: 560px; max-height: 80vh; margin: auto auto 0; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); overflow: auto; border: 0; border-radius: 16px 16px 0 0; background: #fff; color: #0f172a; box-shadow: 0 -12px 40px rgba(15, 23, 42, .25); animation: pos-naik .16s ease-out; }
     .pos-menu:focus { outline: none; }
     .pos-menu::backdrop { background: rgba(15, 23, 42, .5); }
@@ -62,6 +63,14 @@
     .pos-menu button i { width: 22px; color: #475569; font-size: 16px; text-align: center; }
     .pos-menu button:active, .pos-menu button:hover { background: #f1f5f9; } .pos-menu button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
     .pos-menu .bahaya, .pos-menu .bahaya i { color: #b42318; } .pos-menu .pos-menu-batal { justify-content: center; margin-top: 6px; border-radius: 0 0 10px 10px; border-top: 1px solid #e2e8f0; font-weight: 600; }
+    /* Layar lebar: menunya kecil dan menempel di tombolnya */
+    .pos-menu--dekat { position: fixed; width: max-content; min-width: 200px; max-width: 300px; margin: 0; padding: 6px; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 12px 32px rgba(15, 23, 42, .18); animation: none; }
+    .pos-menu--dekat::backdrop { background: transparent; }
+    .pos-menu--dekat h2 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+    .pos-menu--dekat button { min-height: 38px; padding: 7px 10px; border-radius: 8px; font-size: 14px; }
+    .pos-menu--dekat .bahaya:not(:first-of-type) { margin-top: 6px; } .pos-menu--dekat .bahaya:not(:first-of-type)::before { content: ""; position: absolute; left: 6px; right: 6px; margin-top: -45px; border-top: 1px solid #e2e8f0; }
+    .pos-menu--dekat .bahaya:hover { background: #fdebe9; }
+    @media (min-width: 768px) and (pointer: coarse) { .pos-deret--menu :is(.pos-aksi, .pos-lagi) { width: 44px; height: 44px; } .pos-menu--dekat button { min-height: 44px; } }
     @keyframes pos-naik { from { transform: translateY(24px); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) { .pos-menu { animation: none; } }
     .pos-aksi:hover { background: #e2e8f0; color: #0f172a !important; }
@@ -91,8 +100,8 @@
         .pos-saklar b { display: none; }
         .pos-deret { gap: 0; }
         .pos-deret .pos-aksi[target=_blank] { display: none; }
-        .pos-deret--menu .pos-aksi { display: none; }
-        .pos-deret--menu .pos-lagi { display: inline-flex; margin: -6px -4px; }
+        .pos-deret--menu .pos-aksi.pos-aksi--pokok { display: none; }
+        .pos-deret--menu .pos-lagi { width: 44px; height: 44px; margin: -6px -4px; border-radius: 10px; }
         .pos-tabel thead th:last-child { width: 44px !important; }
         .pos-tabel .pos-aksi { width: 32px; }
         .pos-judul { min-width: 130px; }

@@ -1850,11 +1850,11 @@ class PostController extends Controller implements HasMiddleware
             $html = '';
             if ($row->trashed()) {
                 if ($pengguna->isAdmin() && Route::has($row->type . '.restore')) {
-                    $html .= $tombol('Pulihkan', 'fa-undo', 'href="' . route($row->type . '.restore', $row->id) . '" data-pulihkan');
+                    $html .= $tombol('Pulihkan', 'fa-undo', 'href="' . route($row->type . '.restore', $row->id) . '" data-pulihkan', 'pos-aksi--pokok');
                 }
             } else {
                 if ($bolehLihat) {
-                    $html .= $tombol(PostPreview::punyaHalaman($current_module) ? 'Pratinjau' : 'Lihat', 'fa-eye', 'wire:navigate href="' . route($row->type . '.show', $row->id) . '"');
+                    $html .= $tombol(PostPreview::punyaHalaman($current_module) ? 'Pratinjau' : 'Lihat', 'fa-eye', 'wire:navigate href="' . route($row->type . '.show', $row->id) . '"', $bolehUbah ? '' : 'pos-aksi--pokok');
                 }
                 if ($current_module->web->detail && $row->status == 'publish') {
                     $html .= $tombol('Lihat di website', 'fa-external-link', 'href="' . e($row->link) . '" target="_blank" rel="noopener"');
@@ -1863,14 +1863,14 @@ class PostController extends Controller implements HasMiddleware
                     $html .= $tombol('Cetak', 'fa-print', 'role="button" tabindex="0" data-cetak-satu="' . route($row->type . '.print_detail', $row->id) . '" data-nama="' . e(Str::limit(strip_tags((string) $row->title), 120)) . '"', 'pos-aksi--lebar');
                 }
                 if ($bolehUbah) {
-                    $html .= $tombol('Edit', 'fa-pencil', 'wire:navigate href="' . route($row->type . '.edit', $row->id) . '"');
+                    $html .= $tombol('Edit', 'fa-pencil', 'wire:navigate href="' . route($row->type . '.edit', $row->id) . '"', 'pos-aksi--pokok');
                 }
             }
             if ($bolehHapus) {
                 $html .= $tombol($row->trashed() ? 'Hapus permanen' : 'Hapus', 'fa-trash-o', 'role="button" tabindex="0" data-hapus="' . route($row->type . '.destroyer', $row->id) . '" data-nama="' . e(Str::limit(strip_tags((string) $row->title), 80)) . '"' . ($row->trashed() ? ' data-permanen' : ''), 'bahaya');
             }
 
-            // Di layar HP tombolnya diringkas menjadi satu menu; satu tombol saja tidak perlu menu
+            // Yang terlihat hanya tombol pokok dan menu berisi semuanya (di HP menunya saja); satu tombol saja tidak perlu menu
             $menu = substr_count($html, 'class="pos-aksi ') > 1;
 
             return '<div class="pos-deret' . ($menu ? ' pos-deret--menu' : '') . '">' . $html . ($menu ? '<button type="button" class="pos-lagi" aria-haspopup="dialog" aria-label="Tindakan untuk ' . e(Str::limit(strip_tags((string) $row->title), 80) ?: 'data tanpa judul') . '" data-nama="' . e(Str::limit(strip_tags((string) $row->title), 120)) . '"><i class="fa fa-ellipsis-v" aria-hidden="true"></i></button>' : '') . '</div>';
