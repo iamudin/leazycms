@@ -57,6 +57,13 @@
     .tnt-cap--inactive { background: #fdebe9; color: #a92019; }
     .tnt-tabel tr.berciri > td { border-bottom: 0; padding-bottom: 8px; }
     .tnt-ciri > td { padding-top: 0 !important; }
+    /* Satu tenant memakai dua baris (data dan status izinnya), jadi keduanya menyala bersama */
+    #tnt-daftar tbody td { transition: background-color .15s, box-shadow .15s; }
+    @media (hover: hover) and (min-width: 768px) {
+        #tnt-daftar tbody tr:is(:hover, :has(+ .tnt-ciri:hover)) > td, #tnt-daftar tbody tr:hover + .tnt-ciri > td { background: color-mix(in srgb, var(--tnt-utama) 5%, #fff); }
+        #tnt-daftar tbody tr:is(:hover, :has(+ .tnt-ciri:hover)) > td:first-child, #tnt-daftar tbody tr:hover + .tnt-ciri > td:first-child { box-shadow: inset 3px 0 var(--tnt-utama); }
+    }
+    @media (prefers-reduced-motion: reduce) { #tnt-daftar tbody td { transition: none; } }
     .tnt-ciri ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
     .tnt-ciri li { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border: 1px solid var(--tnt-garis); border-radius: 99px; color: #64748b; font-size: 12px; white-space: nowrap; }
     .tnt-ciri li.nyala { border-color: #bfe5cc; background: #e7f6ec; color: #17683a; font-weight: 600; }
