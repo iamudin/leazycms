@@ -54,7 +54,7 @@
         <div class="tnt-aksi">
             @if($tenant && $tenant->id !== 1)<a wire:navigate href="{{ route('backup', ['tenant' => $tenant->id]) }}" class="tnt-tombol">Backup</a>@endif
             @if($tenant && $tenant->id !== 1)<a href="{{ route('tenant.login', $tenant->id) }}" target="_blank" class="tnt-tombol">Masuk ke panelnya</a>@endif
-            <a wire:navigate href="{{ route('tenant.index') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar tenant</a>
+            <a wire:navigate href="{{ $tenant ? \Leazycms\Web\Http\Controllers\TenantController::alamatTab($tenant) : route('tenant.index') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar tenant</a>
         </div>
     </div>
 

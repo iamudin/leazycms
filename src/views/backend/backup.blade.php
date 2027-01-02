@@ -29,7 +29,7 @@
             <span class="tnt-redup">{{ $terakhir ? 'Terakhir ' . $terakhir->locale('id')->diffForHumans() : 'Belum pernah dibuat' }}</span>
         </div></div>
         <div class="tnt-aksi">
-            @if($tenant)<a wire:navigate href="{{ route('tenant.index') }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar tenant</a>@endif
+            @if($tenant)<a wire:navigate href="{{ \Leazycms\Web\Http\Controllers\TenantController::alamatTab($tenant) }}" class="tnt-tombol"><i class="fa fa-arrow-left" aria-hidden="true"></i> Daftar tenant</a>@endif
             <button type="button" class="tnt-tombol tnt-tombol--utama" id="bkp-mulai" @disabled($berjalan)><i class="fa fa-database" aria-hidden="true"></i> {{ $tenant ? 'Backup tenant ini' : 'Buat backup sekarang' }}</button>
         </div>
     </div>

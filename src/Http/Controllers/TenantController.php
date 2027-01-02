@@ -29,6 +29,22 @@ class TenantController extends Controller implements HasMiddleware
 
     public const STATUSES = ['active' => 'Aktif', 'maintenance' => 'Perbaikan', 'suspended' => 'Ditangguhkan', 'inactive' => 'Nonaktif'];
 
+    /** Tab di daftar tenant. Website demo hanya ada di tab Demo, apa pun statusnya; tab lain berisi tenant sungguhan. */
+    public const TAB = ['active' => 'Aktif', 'demo' => 'Demo', 'maintenance' => 'Perbaikan', 'suspended' => 'Ditangguhkan', 'inactive' => 'Nonaktif', 'semua' => 'Semua'];
+
+    /** Alamat daftar pada tab tempat tenant itu berada, supaya kembali dari formulir tidak berpindah tab. */
+    public static function alamatTab(Tenant $tenant): string
+    {
+        $tab = self::idDemo()->where('tenant_id', $tenant->id)->exists() ? 'demo' : $tenant->status;
+
+        return route('tenant.index', $tab === 'active' || !isset(self::TAB[$tab]) ? [] : ['status' => $tab]);
+    }
+
+    private static function idDemo(): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('options')->select('tenant_id')->where('name', 'akun_demo')->where('value', '1')->where('tenant_id', '>', 1);
+    }
+
     /** Status di daftar tenant: akun demo dan semua pilihan "Kapasitas & izin" di formulir. Opsi => [nama, penjelasan]. */
     public const CIRI = [
         'akun_demo' => ['Akun demo', 'Pengunjung bisa mencoba panelnya, data contoh terkunci'],
@@ -101,7 +117,19 @@ class TenantController extends Controller implements HasMiddleware
 
     public function index(Request $request)
     {
+        $text = fn (string $key) => is_string($request->query($key)) ? trim($request->query($key)) : '';
+        $kategori = $text('kategori');
+        $cari = $text('cari');
+        // Tautan yang langsung mencari nama mencari di semua tab; selain itu yang terbuka adalah tenant aktif
+        $status = isset(self::TAB[$text('status')]) ? $text('status') : ($cari . $kategori === '' ? 'active' : 'semua');
+        $perTab = fn ($query) => match ($status) {
+            'semua' => $query,
+            'demo' => $query->whereIn('tenants.id', self::idDemo()),
+            default => $query->where('tenants.status', $status)->whereNotIn('tenants.id', self::idDemo()),
+        };
+
         $stats = \Illuminate\Support\Facades\DB::table('tenants')
+            ->tap($perTab)
             ->leftJoin('options', function ($join) {
                 $join->on('tenants.id', '=', 'options.tenant_id')
                     ->where('options.name', '=', 'category');
@@ -115,15 +143,11 @@ class TenantController extends Controller implements HasMiddleware
             ->sortBy(fn ($item) => [$item->category === self::NO_CATEGORY, -$item->total, $item->category])
             ->values();
 
-        $text = fn (string $key) => is_string($request->query($key)) ? trim($request->query($key)) : '';
-        $status = isset(self::STATUSES[$text('status')]) ? $text('status') : '';
-        $kategori = $text('kategori');
-        $cari = $text('cari');
         $urut = in_array($text('urut'), ['terlama', 'nama'], true) ? $text('urut') : '';
 
         $tenants = Tenant::query()
             ->with(['options' => fn ($query) => $query->whereIn('name', ['category', 'template', 'parked_domain', 'parked_domain_status', ...array_keys(self::CIRI)])])
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->tap($perTab)
             ->when($kategori !== '', fn ($query) => $this->whereCategory($query, $kategori))
             ->when($cari !== '', function ($query) use ($cari) {
                 $like = '%' . addcslashes($cari, '%_\\') . '%';
@@ -136,6 +160,10 @@ class TenantController extends Controller implements HasMiddleware
             ->when($urut === '', fn ($query) => $query->latest()->orderByDesc('id'))
             ->paginate(20)
             ->withQueryString();
+
+        $jumlah = DB::table('tenants')->whereNotIn('id', self::idDemo())->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total);
+        $jumlah['demo'] = DB::table('tenants')->whereIn('id', self::idDemo())->count();
+        $jumlah['semua'] = $jumlah->sum();
 
         // Pemakaian penyimpanan semua host diambil sekali, bukan satu query per baris
         $usage = \Leazycms\FLC\Models\File::query()
@@ -153,7 +181,8 @@ class TenantController extends Controller implements HasMiddleware
             'terblokir' => TenantOwnerBlock::daftar($tenants->items()),
             'daftarCiri' => config('modules.ads_tools') ? self::CIRI : array_diff_key(self::CIRI, array_flip(self::IZIN_IKLAN)),
             'cekCiri' => self::menyala(...),
-            'jumlah' => DB::table('tenants')->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status')->map(fn ($total) => (int) $total),
+            'daftarTab' => self::TAB,
+            'jumlah' => $jumlah,
             'totalPakai' => (int) $usage->sum('total_size'),
             'ukuran' => function (int $bytes): string {
                 $unit = $bytes > 0 ? min(4, (int) floor(log($bytes, 1024))) : 0;
@@ -434,7 +463,7 @@ class TenantController extends Controller implements HasMiddleware
             ]);
         }
 
-        return to_route('tenant.index')->with('success', 'Tenant dan akun admin berhasil ditambah');
+        return redirect(self::alamatTab($tenant))->with('success', 'Tenant dan akun admin berhasil ditambah');
     }
 
     public function edit(Tenant $tenant)
@@ -758,7 +787,7 @@ class TenantController extends Controller implements HasMiddleware
             ]);
         }
 
-        return to_route('tenant.index')->with('success', 'Tenant dan akun admin berhasil diupdate');
+        return redirect(self::alamatTab($tenant))->with('success', 'Tenant dan akun admin berhasil diupdate');
     }
 
     public static function deleteOptionsDefault()

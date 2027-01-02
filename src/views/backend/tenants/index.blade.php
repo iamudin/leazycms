@@ -4,20 +4,21 @@
     $protokol = request()->secure() ? 'https://' : 'http://';
     $alamatDaftar = fn (array $ganti) => route('tenant.index', array_filter(array_merge(request()->only(['status', 'kategori', 'cari', 'urut']), $ganti)));
     $tab = [
-        '' => ['fa-globe', '#2563eb', 'Semua website tenant, apa pun statusnya'],
-        'active' => ['fa-check-circle', '#15803d', 'Website bisa dibuka pengunjung'],
+        'active' => ['fa-check-circle', '#15803d', 'Website bisa dibuka pengunjung, tidak termasuk website demo'],
+        'demo' => ['fa-flask', '#7c3aed', 'Website yang akun demonya menyala'],
         'maintenance' => ['fa-wrench', '#0f766e', 'Pengunjung melihat halaman perbaikan'],
         'suspended' => ['fa-pause-circle', '#b45309', 'Pengunjung melihat halaman ditangguhkan'],
         'inactive' => ['fa-ban', '#b42318', 'Website tidak dilayani'],
+        'semua' => ['fa-globe', '#2563eb', 'Semua website, termasuk website demo'],
     ];
-    $disaring = $cari !== '' || $kategori !== '' || $status !== '';
+    $disaring = $cari !== '' || $kategori !== '';
 @endphp
 @section('content')
 <div class="tnt" id="tnt-daftar">
     <div class="tnt-atas">
         <div class="tnt-kepala"><i class="fa fa-globe" aria-hidden="true"></i><div>
             <h1>Tenant</h1>
-            <div class="tnt-redup">{{ number_format($jumlah->sum(), 0, ',', '.') }} website, memakai {{ $ukuran($totalPakai) }} penyimpanan</div>
+            <div class="tnt-redup">{{ number_format($jumlah['semua'], 0, ',', '.') }} website, memakai {{ $ukuran($totalPakai) }} penyimpanan</div>
         </div></div>
         <div class="tnt-aksi">
             <div class="dropdown">
@@ -35,16 +36,15 @@
 
     <div class="tnt-kotak">
         <nav class="tnt-tab" aria-label="Saring menurut status">
-            <a wire:navigate href="{{ $alamatDaftar(['status' => null]) }}" class="{{ $status === '' ? 'kini' : '' }}" data-toggle="tooltip" data-trigger="hover" data-placement="bottom" title="{{ $tab[''][2] }}"><i class="fa {{ $tab[''][0] }}" style="color:{{ $tab[''][1] }}" aria-hidden="true"></i>Semua<b>{{ $jumlah->sum() }}</b></a>
-            @foreach($daftarStatus as $kunci => $nama)
-                @if($jumlah->get($kunci) || $status === $kunci || $kunci === 'active')
+            @foreach($daftarTab as $kunci => $nama)
+                @if($jumlah->get($kunci) || $status === $kunci || in_array($kunci, ['active', 'demo'], true))
                     <a wire:navigate href="{{ $alamatDaftar(['status' => $kunci]) }}" class="{{ $status === $kunci ? 'kini' : '' }}" data-toggle="tooltip" data-trigger="hover" data-placement="bottom" title="{{ $tab[$kunci][2] }}"><i class="fa {{ $tab[$kunci][0] }}" style="color:{{ $tab[$kunci][1] }}" aria-hidden="true"></i>{{ $nama }}<b>{{ $jumlah->get($kunci, 0) }}</b></a>
                 @endif
             @endforeach
         </nav>
 
         <form class="tnt-saring" method="get" action="{{ route('tenant.index') }}" id="tnt-saring">
-            @if($status !== '')<input type="hidden" name="status" value="{{ $status }}">@endif
+            <input type="hidden" name="status" value="{{ $status }}">
             <div class="cari"><input type="search" name="cari" value="{{ $cari }}" class="tnt-isian" placeholder="Cari nama atau domain" aria-label="Cari nama atau domain" autocomplete="off"></div>
             <select name="kategori" class="tnt-isian" aria-label="Kategori">
                 <option value="">Semua kategori</option>
@@ -63,10 +63,11 @@
         @if($tenants->isEmpty())
             <div class="tnt-kosong">
                 @if($disaring)
-                    <p>Tidak ada tenant yang cocok.</p>
-                    <a wire:navigate href="{{ route('tenant.index') }}" class="tnt-tombol"><i class="fa fa-times" aria-hidden="true"></i> Hapus saringan</a>
+                    <p>Tidak ada tenant yang cocok{{ $status === 'semua' ? '' : ' di tab ' . $daftarTab[$status] }}.</p>
+                    @if($status !== 'semua')<a wire:navigate href="{{ $alamatDaftar(['status' => 'semua']) }}" class="tnt-tombol"><i class="fa fa-search" aria-hidden="true"></i> Cari di semua tab</a>@endif
+                    <a wire:navigate href="{{ route('tenant.index', ['status' => $status]) }}" class="tnt-tombol"><i class="fa fa-times" aria-hidden="true"></i> Hapus saringan</a>
                 @else
-                    <p>Belum ada tenant.</p>
+                    <p>Tidak ada website di tab ini.</p>
                     <a wire:navigate href="{{ route('tenant.create') }}" class="tnt-tombol tnt-tombol--utama"><i class="fa fa-plus" aria-hidden="true"></i> Tambah tenant</a>
                 @endif
             </div>
